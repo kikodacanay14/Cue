@@ -74,7 +74,15 @@ function cueRfpSendTick_() {
  * html (the client welcome) goes as the styled email with its plain text beside it, and logo (the outbox's base64 Canvas logo)
  * rides inline as cid:canvaslogo, so it looks the way it did from info@. */
 function cueRfpSendOne_(x, logo) {
-  const to = (x.to || []).map(cueEmail_).filter(Boolean), cc = (x.cc || []).map(cueEmail_).filter(Boolean);
+  let to = (x.to || []).map(cueEmail_).filter(Boolean), cc = (x.cc || []).map(cueEmail_).filter(Boolean);
+  // CLIENT-QUESTION-2026-11-18 (Kiko 18 Nov 10:04:19Z: "ask Cue to reply in the email thread. The thread keeps the client details
+  // and whoever is CC'ed"): an agent's client question is a reply-all in the client's own thread; its recipients come from the
+  // thread, never from the outbox. No thread, no send.
+  if (x.kind === 'agentclient') {
+    if (!x.thread_id) throw new Error('No client email thread to reply in.');
+    const ra = cueRfpReplyAll_(x.thread_id); to = ra.to; cc = ra.cc;
+    if (!to.length) throw new Error('The client thread has no one to reply to.');
+  }
   if (!to.length) throw new Error('No supplier email to send it to.');
   const b64 = t => Utilities.base64Encode(Utilities.newBlob(String(t)).getBytes());
   const subject = cueStr_(x.subject, 300).replace(/[\r\n]+/g, ' ');
@@ -107,6 +115,21 @@ function cueRfpRich_(text, html, logo) {
   return 'Content-Type: multipart/related; boundary="r' + id + '"\r\n\r\n--r' + id + '\r\n' + alt + '--r' + id + '\r\n'
     + 'Content-Type: image/png; name="canvas.png"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <canvaslogo>\r\n'
     + 'Content-Disposition: inline; filename="canvas.png"\r\n\r\n' + wrap(png) + '\r\n--r' + id + '--\r\n';
+}
+
+/** Reply-all recipients of a thread's last email, as Gmail's Reply all: to = its Reply-To or From (or, when Kiko sent the last one,
+ * its To), cc = everyone else on To and Cc. Kiko's own address is left out. Throws when Gmail can't read the thread. */
+function cueRfpReplyAll_(threadId) {
+  const t = cueGmail_('/threads/' + encodeURIComponent(threadId) + '?format=metadata&metadataHeaders=From&metadataHeaders=Reply-To&metadataHeaders=To&metadataHeaders=Cc');
+  const last = (t.messages || []).slice(-1)[0];
+  if (!last) throw new Error('Could not read the client thread.');
+  const hs = (last.payload && last.payload.headers) || [], h = n => hs.filter(x => x.name.toLowerCase() === n).map(x => x.value).join(', ');
+  const list = v => String(v || '').split(',').map(s => cueEmail_((s.match(/<([^>]+)>/) || [])[1] || s.trim())).filter(Boolean);
+  const me = String(cueMe_() || '').toLowerCase(), seen = {}, uniq = a => a.filter(e => e.toLowerCase() !== me && !seen[e.toLowerCase()] && (seen[e.toLowerCase()] = 1));
+  const fromMe = list(h('from')).some(e => e.toLowerCase() === me);
+  const to = uniq(fromMe ? list(h('to')) : list(h('reply-to')).length ? list(h('reply-to')) : list(h('from')));
+  const cc = uniq((fromMe ? [] : list(h('to'))).concat(list(h('cc'))));
+  return { to, cc };
 }
 
 /** The Message-ID header of the last email in a thread, so the follow-up threads for the supplier too. '' when Gmail can't say. */

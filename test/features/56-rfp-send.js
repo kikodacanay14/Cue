@@ -118,3 +118,21 @@ test('RS8 a styled email without the logo still goes as text and html; a plain R
   assert.ok(/multipart\/alternative/.test(w) && !/multipart\/related/.test(w) && !/canvaslogo>/.test(w));
   assert.ok(/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n/.test(p) && !/multipart/.test(p));
 });
+
+test('RS-CQ a client question is a reply-all in the client\'s thread: To the client, everyone CC\'d kept, Kiko left out; no thread is not sent', () => {
+  const hdr = (n, v) => ({ name: n, value: v });
+  const t = sandbox({ rfpBox: [RFP_ITEM({ key: 'agentclient:DRF-0042:ana:mabc1300', kind: 'agentclient', supplier: 'Ana', to: ['wrong@canvas.example'], cc: [],
+      thread_id: '19c0ffee00000001', subject: 'Re: Booth brief' })],
+    threads: { '19c0ffee00000001': [{ id: 'm1', payload: { headers: [hdr('From', 'Ana Cruz <ana@client.example>'), hdr('To', 'Kiko <kiko@example.com>, ops@client.example'),
+      hdr('Cc', 'Ben <ben@client.example>, kiko@example.com'), hdr('Message-ID', '<c1@mail>')] } }] } });
+  t.ctx.cueMe_ = () => 'kiko@example.com';
+  const r = t.ctx.cueRfpSendTick_();
+  deq([r.sent, r.failed], [1, 0]);
+  const m = rfpMime(t)[0];
+  assert.ok(/^To: ana@client\.example\r\nCc: ops@client\.example, ben@client\.example\r\n/.test(m), m);
+  assert.ok(!/wrong@canvas/.test(m), 'recipients come from the thread, not the outbox');
+  deq(t.log.draftThreads, ['19c0ffee00000001']);
+  const u = sandbox({ rfpBox: [RFP_ITEM({ key: 'agentclient:DRF-0043:ana:mabc1301', kind: 'agentclient', thread_id: '' })] });
+  const q = u.ctx.cueRfpSendTick_();
+  deq([q.sent, q.failed], [0, 1]); assert.ok(/No client email thread/.test(u.log.rfpSent[0].note));
+});
