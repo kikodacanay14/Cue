@@ -996,6 +996,7 @@
       + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px;color:var(--white)">' + esc(req ? (A.project || A.project_id) + (A.project && A.project_id ? ' · ' + A.project_id : '') : A.item) + '</b>'
       + '<span class="tag' + (pill[0] ? ' ' + pill[0] : '') + '">' + esc(pill[1]) + '</span></div>'
       + '<div class="small muted" style="margin-top:4px">From ' + esc(agdLabel(A.agent)) + (A.door ? ' (' + esc(A.door) + ')' : '') + when + ' · ' + esc(A.draft_id) + (req ? ' · existing project' : '') + '</div>';
+    if (A.type === 'evidence_file') return h + agdEvdHtml(r, A, id, wait) + '</div>';   // EI07-CUE-EVIDENCE-2026-11-18
     if (req) {
       h += '<div class="scroll" style="margin-top:8px"><table><tr><th>#</th><th>Requirement</th><th>Qty</th><th>Days</th></tr>'
         + (A.lines || []).map(function (l, i) {
@@ -1039,6 +1040,24 @@
         + '<button class="btn ghost" data-act="agd-back" data-id="' + id + '">Send back to agent</button><button class="btn bad" data-act="agd-reject" data-id="' + id + '">Reject</button></div>';
     } else if (r.status === 'Sending') h += '<div class="small muted" style="margin-top:6px">Passing it to Canvas…</div>';
     return h + '</div>';
+  }
+  // EI07-CUE-EVIDENCE-2026-11-18: an emailed proof or receipt Finance matched to a payment request. Link files it in the project's
+  // Admin drive and attaches it on the request; Unlink takes that off again (the file stays).
+  function agdEvdHtml(r, A, id, wait) {
+    var e = {}, res = {}; try { e = JSON.parse(A.body || '{}') || {}; } catch (x) { e = {}; } try { res = JSON.parse(A.note || '{}') || {}; } catch (x) { res = {}; }
+    var d = e.fields || {}, v = function (x) { return x == null || String(x).trim() === '' ? 'missing' : esc(x); };
+    var f = [['Project', A.project ? esc(A.project) + (A.project_id ? ' · ' + esc(A.project_id) : '') : esc(A.project_id || 'None')], ['Payment request', esc(e.payment_request || A.item)],
+      ['File', esc(e.name || A.subject)], ['Matched on', esc(e.why || '')]];
+    f = f.concat(e.role === 'receipt' ? [['Invoice no.', v(d.invoice_number)], ['Legal name', v(d.legal_name)], ['Amount', v(d.amount)]]
+      : [['Payee', v(d.payee)], ['Bank', v(d.bank)], ['Confirmation no.', v(d.confirmation_number)]]);
+    var h = '<table class="facts" style="margin-top:8px">' + f.map(function (x) { return '<tr><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>'; }).join('') + '</table>';
+    if (res.url) h += '<div class="small" style="margin-top:6px">' + (res.linked ? 'Filed and linked' : 'Filed, not linked: ' + esc(res.why_not_linked || 'no open transfer line'))
+      + (A.unlinked ? ' · <b>unlinked</b>' : '') + ' · <a href="' + esc(res.url) + '" target="_blank" rel="noopener">open the file</a></div>';
+    if (r.error) h += '<div class="err">' + esc(r.error) + '</div>';
+    if (wait) h += '<div class="actions"><button class="btn" data-act="agd-save" data-id="' + id + '">Link</button><button class="btn bad" data-act="agd-reject" data-id="' + id + '">Reject</button></div>';
+    else if (r.status === 'Sending') h += '<div class="small muted" style="margin-top:6px">Filing it in Canvas…</div>';
+    else if (res.url && res.linked && !A.unlinked) h += '<div class="actions"><button class="btn ghost" data-act="agd-unlink" data-id="' + id + '">Unlink</button></div>';
+    return h;
   }
   function workflowCardHtml(r) {
     var W = r.workflow || {}, m = W.map, waiting = r.status === 'Needs you';
@@ -1644,6 +1663,7 @@
             b.disabled = true; running[id] = 1; schedule();
             return call('cueAgdDecide', [id, { decision: 'reply', note: tn }], function () { delete agdTick[id]; done(); }, fail);
           }
+          if (act === 'agd-unlink') { b.disabled = true; running[id] = 1; schedule(); return call('cueEvdUnlink', [id], done, fail); }   // EI07
           if (act === 'agd-reply' && !agNote) return alertErr(new Error('Type your reply in the box, then tap Reply.'), id);
           if (act === 'agd-back' && !agNote) return alertErr(new Error('Type what the agent should change in the box, then tap Send back to agent.'), id);
           var ago = { decision: { 'agd-send': 'send', 'agd-save': 'save', 'agd-back': 'send_back', 'agd-reject': 'reject', 'agd-read': 'read', 'agd-reply': 'reply' }[act], note: act === 'agd-read' ? '' : agNote };

@@ -1,5 +1,25 @@
 # Changelog
 
+## Cue (version from the deploy slot): Finance's emailed proofs and receipts filed and linked by Cue (not deployed)
+
+Asked by Kiko, 18 Nov 2026 (Email Intake step 07 thread): 14:08:43Z "We'll have Cue upload", 14:09:20Z "Finance can send message to
+Cue and then Cue logs it", 14:09:33Z "should return with URL", 14:10:24Z "let it upload i dont want to be a bottle neck - i will just
+review later on and if its wrong i will comment or ask to unlink"; 12:16:14Z "A" (link on its own only when the account and the amount
+match exactly one open payment request). Branch claude/ei07-cue-evidence on main 6cb665f. Needs the Canvas release with
+attach_request_evidence, unlink_request_evidence and the Agent Drafts type evidence_file (CanvasWorkspace claude/ei07-request-evidence,
+ADR-0219); test/fixtures/ZapBridge.gs is that branch's copy.
+
+- The Finance agent's message is an agent draft of the new type "Evidence file". When Finance marks it auto, Cue files it as soon as
+  it reads it: it takes the attachment from Kiko's Gmail only if its fingerprint (sha256) is the one Finance checked, Canvas saves it
+  in the project's Admin drive Payment Proof or Receipts folder and attaches it on the payment request with payee, bank and
+  confirmation number (or invoice number, legal name and amount). No payment is recorded and no filled cell changes.
+- The file's link goes back to Finance on the draft (Saved, with the link in the note). Cue's chat says what it filed where.
+- Any other evidence note waits on its card with Link and Reject. A linked card has Unlink: Canvas takes the link and the details
+  the agent wrote off again, the file stays, and the Finance agent is told.
+- Nothing is filed when the email no longer has that file; a Canvas refusal leaves the draft waiting and an auto note is tried again
+  after 15 minutes.
+- Tests: 948 (EVD1 to EVD5 new).
+
 ## Cue 1.28.102: Move in the ⋯ menu on each message; New mail's notes leave the chat (live as Version 271, 18 Nov 2026 14:00Z; rollback Version 270)
 
 Asked by Kiko, 18 Nov 2026 13:45:47Z: "maybe we should just add the Move function inside the ... in Cue". Slot cue-1.28.102,

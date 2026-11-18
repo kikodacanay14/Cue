@@ -17,7 +17,8 @@ const CUE_AGD_ = { every_min: 15, open_min: 2, prop: 'CUE_AGD_STATE', days: 3, i
 const CUE_AGD_STATUS_ = { 'Waiting for Kiko': 'Needs you', Sending: 'Sending', Sent: 'Done', Saved: 'Done', Failed: 'Failed', Rejected: 'Rejected',
   'Sent back': 'Closed', Dropped: 'Closed', Unread: 'Needs you', Read: 'Done', Replied: 'Done' };   // Replied: Kiko's card "Updates plus replies"   // AGENT-UPDATE-2026-11-13: an agent's update
 const CUE_AGD_TYPES_ = ['fsa_send', 'ar_send', 'payment_sent', 'invoice_request', 'invoice_chaser', 'ar_chaser', 'signature_chaser', 'accreditation_chaser', 'rfp', 'requirements', 'update',
-  'client_question'];   // CLIENT-QUESTION-2026-11-18: goes from Kiko's Gmail on his Send (CueRfpSend.gs), a reply-all when the client's thread is known
+  'client_question',   // CLIENT-QUESTION-2026-11-18
+  'evidence_file'];   // EI07-CUE-EVIDENCE-2026-11-18: Finance asks Cue to file and link an emailed proof or receipt (CueEvidence.gs): goes from Kiko's Gmail on his Send (CueRfpSend.gs), a reply-all when the client's thread is known
 
 function cueAgdLoad_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(CUE_AGD_.prop) || '{}') || {}; } catch (e) { return {}; } }
 function cueAgdSave_(st) { PropertiesService.getScriptProperties().setProperty(CUE_AGD_.prop, JSON.stringify(st)); }
@@ -146,7 +147,7 @@ function cueAgdLine_(a) {
 
 /** Adds a card for each new waiting draft and updates the cards whose Canvas status changed. Returns how many it added. */
 function cueAgdSync_(drafts) {
-  const said = [], alerts = [];
+  const said = [], alerts = [], autos = [];
   const added = cueLocked_(() => {
     const sh = cueSheet_('Requests'), R = cueAgdRecords_(sh);
     let n = 0;
@@ -163,12 +164,15 @@ function cueAgdSync_(drafts) {
           metrics: { ai_calls: 0, calls: [] }, notes: [] };
         sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s);
         R.by[a.draft_id] = { row: sh.getLastRow(), s }; if (!s.ref) R.roots[k] = id;
+        if (a.type === 'evidence_file' && (cueEvdNote_(a) || {}).auto === true) { autos.push(id); return; }   // EI07: logged below, no card wait
         alerts.push([R.roots[k] || id, id, cueAgdLabel_(a.agent) || 'Agent', upd ? 'Handover update: ' + a.item : a.type_label + ' waits for you: ' + a.item]);   // CUE-ALERTS-2026-11-16
         said.push([id, upd ? cueAgdLabel_(a.agent) + ' posted a handover update: ' + a.item + ' · ' + ((a.handover && a.handover.state) || 'Blocked') + (a.project ? ' (' + a.project + ')' : '') + '.'
           : cueAgdLabel_(a.agent) + ' drafted ' + (/^[aeiou]/i.test(a.type_label) ? 'an ' : 'a ') + a.type_label.toLowerCase() + ': ' + a.item + (a.project ? ' (' + a.project + ')' : '') + '. It waits for you.']);
         n++; return;
       }
       const s = x.s, was = s.agd.status;
+      // EI07: an auto note that could not be filed yet is tried again once its 15 minutes are up (Canvas still shows it waiting)
+      if (a.type === 'evidence_file' && a.status === 'Waiting for Kiko' && (cueEvdNote_(a) || {}).auto === true && s.status !== 'Sending' && cueNow_() >= (s.evd_next || 0)) autos.push(s.id);
       // A tap whose run died after Cue marked it Sending (the page closed, a time-out) while Canvas still shows it waiting: after
       // 5 minutes the card waits for Kiko again. Canvas never sends a draft twice, so tapping Send again is safe.
       if (s.status === 'Sending' && a.status === 'Waiting for Kiko' && !(cueNow_() - (s.tap_at || 0) < 5 * 60000)) {
@@ -196,6 +200,7 @@ function cueAgdSync_(drafts) {
   const fresh = said.filter(x => /It waits for you\.$/.test(x[1]));
   if (fresh.length) cueChat_('Cue', fresh.length === 1 ? fresh[0][1] : fresh.length + ' new agent drafts wait for you.', '>' + fresh[0][0]);
   alerts.forEach(([root, id, agent, line]) => { cueAlertAgent_(root, id, agent, line); });   // CUE-ALERTS-2026-11-16: Agent update (never throws)
+  cueEvdAuto_(autos);   // EI07-CUE-EVIDENCE-2026-11-18: Kiko 14:10:24Z "let it upload"; he reviews after and can unlink
   return added;
 }
 
@@ -206,7 +211,8 @@ function cueAgdView_(s) {
     recipient: a.recipient, subject: a.subject, body: a.body, lines: a.lines || [], created: a.created, status: a.status, decided: a.decided, sent: a.sent,
     gmail_url: /^[0-9a-f]{8,24}$/.test(String(a.gmail_thread || '')) ? 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(cueMe_()) + '#all/' + a.gmail_thread : '',
     note: a.note, reason: a.reason, edited: !!a.edited, rewritten: !!a.rewritten, waiting: a.status === 'Waiting for Kiko', unread: a.status === 'Unread', handover: a.handover || null,
-    replies: a.replies || [] };   // AGENT-REPLIES-2026-11-14: every reply Kiko sent on an update card
+    replies: a.replies || [],   // AGENT-REPLIES-2026-11-14: every reply Kiko sent on an update card
+    unlinked: !!a.unlinked };   // EI07-CUE-EVIDENCE-2026-11-18: Kiko unlinked this evidence (CueEvidence.gs)
 }
 
 /** Kiko's tap. o = { decision: send | save | send_back | reject, subject?, body?, note?, lines? }. Canvas decides once. */
@@ -227,6 +233,7 @@ function cueAgdDecide_(id, o) {
     // AGENT-REPLIES-2026-11-14 (Kiko's mockup, approved 14 Nov 16:46:11Z): an update takes as many replies as Kiko sends.
     if (!(dec === 'reply' && (a.status === 'Read' || a.status === 'Replied')) && a.status !== (a.type === 'update' ? 'Unread' : 'Waiting for Kiko')) throw new Error('This ' + (a.type === 'update' ? 'update' : 'draft') + ' is ' + a.status + ' in Canvas, not waiting for you.');
     if (L.s.status === 'Sending') throw new Error('Cue is already passing this draft to Canvas.');
+    if (dec === 'save' && a.type === 'evidence_file') return { evd: true };   // EI07: Link files it through CueEvidence.gs
     if (dec === 'save' && a.type !== 'requirements') throw new Error('Only a requirements list is saved.');
     if (dec === 'send' && a.type === 'requirements') throw new Error('A requirements list is saved, not sent.');
     if (dec === 'send') {
@@ -238,6 +245,7 @@ function cueAgdDecide_(id, o) {
     cueSave_(L.sh, L.row, L.s);
     return L;
   });
+  if (L.evd) return cueEvdLink_(id);
   const s = L.s, a = s.agd;
   const args = { request_id: cueStr_('agd:' + s.id.replace(/^cue-/, '') + ':' + s.tries, 80), draft_id: a.draft_id, decision: dec };
   if (note) args.note = note;
