@@ -119,7 +119,7 @@ test('RS8 a styled email without the logo still goes as text and html; a plain R
   assert.ok(/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n/.test(p) && !/multipart/.test(p));
 });
 
-test('RS-CQ a client question is a reply-all in the client\'s thread: To the client, everyone CC\'d kept, Kiko left out; no thread is not sent', () => {
+test('RS-CQ a client question is a reply-all in the client\'s thread: To the client, everyone CC\'d kept, Kiko left out; no thread: a new email to the client on file', () => {
   const hdr = (n, v) => ({ name: n, value: v });
   const t = sandbox({ rfpBox: [RFP_ITEM({ key: 'agentclient:DRF-0042:ana:mabc1300', kind: 'agentclient', supplier: 'Ana', to: ['wrong@canvas.example'], cc: [],
       thread_id: '19c0ffee00000001', subject: 'Re: Booth brief' })],
@@ -132,7 +132,12 @@ test('RS-CQ a client question is a reply-all in the client\'s thread: To the cli
   assert.ok(/^To: ana@client\.example\r\nCc: ops@client\.example, ben@client\.example\r\n/.test(m), m);
   assert.ok(!/wrong@canvas/.test(m), 'recipients come from the thread, not the outbox');
   deq(t.log.draftThreads, ['19c0ffee00000001']);
-  const u = sandbox({ rfpBox: [RFP_ITEM({ key: 'agentclient:DRF-0043:ana:mabc1301', kind: 'agentclient', thread_id: '' })] });
+  // no thread: a new email to the client contact Canvas put on the item, no In-Reply-To; no address either: Failed
+  const u = sandbox({ rfpBox: [RFP_ITEM({ key: 'agentclient:DRF-0043:ana:mabc1301', kind: 'agentclient', thread_id: '', to: ['ana@client.example'], cc: [] }),
+    RFP_ITEM({ key: 'agentclient:DRF-0044:none:mabc1302', kind: 'agentclient', thread_id: '', to: [], cc: [] })] });
   const q = u.ctx.cueRfpSendTick_();
-  deq([q.sent, q.failed], [0, 1]); assert.ok(/No client email thread/.test(u.log.rfpSent[0].note));
+  deq([q.sent, q.failed], [1, 1]);
+  const nm = rfpMime(u)[0];
+  assert.ok(/^To: ana@client\.example\r\nSubject/.test(nm) && !/In-Reply-To/.test(nm), nm);
+  assert.ok(/No client email thread and no client email/.test(u.log.rfpSent[1].note));
 });

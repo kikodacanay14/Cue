@@ -77,12 +77,13 @@ function cueRfpSendOne_(x, logo) {
   let to = (x.to || []).map(cueEmail_).filter(Boolean), cc = (x.cc || []).map(cueEmail_).filter(Boolean);
   // CLIENT-QUESTION-2026-11-18 (Kiko 18 Nov 10:04:19Z: "ask Cue to reply in the email thread. The thread keeps the client details
   // and whoever is CC'ed"): an agent's client question is a reply-all in the client's own thread; its recipients come from the
-  // thread, never from the outbox. No thread, no send.
-  if (x.kind === 'agentclient') {
-    if (!x.thread_id) throw new Error('No client email thread to reply in.');
+  // thread, never from the outbox. No thread (Kiko 10:18:37Z "a new email will be sent"): a new email to the client contact Canvas
+  // put on the outbox item.
+  if (x.kind === 'agentclient' && x.thread_id) {
     const ra = cueRfpReplyAll_(x.thread_id); to = ra.to; cc = ra.cc;
     if (!to.length) throw new Error('The client thread has no one to reply to.');
   }
+  if (x.kind === 'agentclient' && !to.length) throw new Error('No client email thread and no client email to send it to.');
   if (!to.length) throw new Error('No supplier email to send it to.');
   const b64 = t => Utilities.base64Encode(Utilities.newBlob(String(t)).getBytes());
   const subject = cueStr_(x.subject, 300).replace(/[\r\n]+/g, ' ');
