@@ -248,6 +248,15 @@ function cueSendWith_(text, files, mode, ref, forced, reply, mid) {
   // message that starts with "@" and an agent's name goes to that agent only. The main chat keeps it on rows marked "@<thread>", which
   // Cue's assistant never reads. It wins over a Reply on a Cue bubble (scope assumption 6).
   if (!ref) {
+    const command = /^\s*@(record\s+project\s+expense|save\s+personal\s+expense)(?=$|[\s:—–-])/i.exec(String(text || ''));
+    if (command && !exactReply) {
+      const details = text.slice(command[0].length).replace(/^\s*[:—–-]?\s*/, '');
+      if (!details && !has) throw new Error('Attach a receipt or add expense details after the command.');
+      if (has && files.some(f => !f || !f.data)) throw new Error('Attach the original receipt directly to the command.');
+      if (/^save/i.test(command[1])) return cuePersonalStart_(details, files, '', true);
+      cueExpenseStart_(details, files, '', true);
+      return { chat: true, suggest_intake: false };
+    }
     const tg = cueAgdTag_(text);
     if (tg && tg.miss !== undefined) throw new Error('No agent is called "' + tg.miss + '". Pick one from the list, or delete the @ to ask Cue. Nothing was sent.');
     if (tg) {

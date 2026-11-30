@@ -324,7 +324,7 @@
       });
     });
   }
-  $('attach').onclick = function () { hostFiles('files'); $('picker').click(); };
+  $('general-picker').onchange = function () { hostFiles('files'); addFiles(this.files); this.value = ''; };
   $('tattach').onclick = function () { hostFiles('tfiles'); $('picker').click(); };
   $('picker').onchange = function () { addFiles($('picker').files); $('picker').value = ''; };
   [['box', 'composer', 'files'], ['tbox', 'tcomposer', 'tfiles']].forEach(function (k) {
@@ -486,12 +486,13 @@
       mine = { who: 'Kiko', text: t + (files.length ? '\n📎 ' + files.map(function (f) { return f.name; }).join(', ') : ''), request_id: rp ? '\u21a9' + rp : ref, time: '', box: box, sent: Date.now(), reply: rp, retryFiles: files.slice() };
       outbox.push(mine); if (box) box.value = ''; if (files.length) pending = []; renderFiles(); renderChat();
     }
-    if (!mine.reply) {
+    var manualReceipt = !ref && !mine.reply && /^\s*@(record\s+project\s+expense|save\s+personal\s+expense)(?=$|[\s:—–-])/i.test(t);
+    if (!manualReceipt && !mine.reply) {
       if (!tagged && mode !== 'intake' && !files.length && CHATS_RE.test(t)) return learnChats(t, mine);
       if (!tagged && /^\s*\/expense(?=\s|$)/i.test(t) && files.length && !files[0].id) return expense(t.replace(/^\s*\/expense\s*/i, '') || 'Record this expense', files, ref, mine);
       if (!tagged && mode !== 'intake' && isExpense(t) && !/^\s*\//.test(t) && !(files[0] && files[0].id)) return expense(t, files, ref, mine);
     }
-    if (files.length && !files[0].id) return upload(t, files, mode, ref, mine);
+    if (!manualReceipt && files.length && !files[0].id) return upload(t, files, mode, ref, mine);
     var dots = { who: 'Cue', text: '…', request_id: ref, time: '' }; outbox.push(dots); renderChat();
     var mid = agmMid(mine && mine.box, t);   // AGENT-REPLIES-2026-11-14: used only when this goes to an agent (a Reply in the main chat)
     call('cueSend', [t, files, mode, ref, (mine && mine.reply) || '', mid], function (r) {
@@ -548,6 +549,7 @@
   }
   // The same match as the server: the longest agent name that the text starts with, ending at a word break.
   function tagMatch(t) {
+    if (/^\s*@(record\s+project\s+expense|save\s+personal\s+expense)(?=$|[\s:—–-])/i.test(String(t || ''))) return null;
     var m = String(t || '').match(/^\s*@\s*([\s\S]*)$/); if (!m) return null;
     var low = tagNorm(m[1]) + ' ', best = null;
     tagAgents().forEach(function (a) { [agdLabel(a.agent), a.agent].forEach(function (x) { var n = tagNorm(x); if (n && low.slice(0, n.length) === n && !/[\p{L}\p{N}]/u.test(low.charAt(n.length)) && (!best || n.length > best.n.length)) best = { a: a, n: n }; }); });

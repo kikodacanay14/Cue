@@ -84,6 +84,10 @@ const CUE_EP_SYSTEM_ = 'You are BSE\'s finance admin (Blank Space Events, Philip
 
 /** Kiko sent an expense. files = [{name, type, data (base64)}], kept in the page. Runs the whole read in this one call. */
 function cueExpense(text, files, ref) {
+  return cueExpenseStart_(text, files, ref, false);
+}
+
+function cueExpenseStart_(text, files, ref, receiptOcr) {
   cueOwner_();
   const t = String(text || '').trim(), fs = cueExpFiles_(files);
   if (t.length < 3 && !fs.length) throw new Error('Say what the expense is for, or attach the receipt or proof.');
@@ -100,7 +104,7 @@ function cueExpense(text, files, ref) {
   if (!ref) { cueChat_('Kiko', line, ''); cueChat_('Cue', 'On it. I started a thread to record this expense.', '>' + id); }
   cueChat_('Kiko', line, id);
   cueChat_('Cue', 'Recording an expense. GPT is reading it first; nothing is saved until you approve.', id);
-  try { cueExpenseRun_(s, fs, save); }
+  try { cueExpenseRun_(s, fs, save, receiptOcr); }
   catch (e) { s.status = 'Failed'; s.error = cueStr_((e && e.message) || e, 500); cueChat_('Cue', 'The expense stopped: ' + s.error, id); }
   delete s.lease_until; cueMetrics_(s); save();
   return cueView_(s);
@@ -123,9 +127,9 @@ function cueExpFiles_(files) {
   });
 }
 
-function cueExpenseRun_(s, fs, save) {
+function cueExpenseRun_(s, fs, save, receiptOcr) {
   // AI call 1: GPT reads Kiko's line and the files.
-  const parts = fs.map(f => /^image\//.test(f.type) ? { type: 'input_image', image_url: 'data:' + f.type + ';base64,' + f.data, detail: 'high' }
+  const parts = receiptOcr ? cueReceiptOcrParts_(fs) : fs.map(f => /^image\//.test(f.type) ? { type: 'input_image', image_url: 'data:' + f.type + ';base64,' + f.data, detail: 'high' }
     : { type: 'input_file', filename: f.name, file_data: 'data:application/pdf;base64,' + f.data });
   const r = cueAiAll_(s, [cueGpt_({ step: 'read', name: 'expense', system: CUE_EX_SYSTEM_, schema: CUE_EX_SCHEMA_, maxTokens: 3000,
     user: '<kiko>\n' + s.text + '\n</kiko>' + (fs.length ? '\nAttached: ' + fs.map(f => f.name).join(', ') : ''), parts })])[0];
@@ -162,6 +166,15 @@ function cueExpenseRun_(s, fs, save) {
     cueChat_('Cue', s.error, s.id); return;
   }
   if (!/^\d{3}$/.test(String(ev.project.number || ''))) s.notes.push(ev.project.name + ' has no Project Number yet, so Canvas will refuse it until its intake is done.');
+  if (receiptOcr && fs.length === 1 && !ev.guessed) {
+    const filed = cueFiledProjectReceipt_(s,ev,fs[0].sha);
+    if (filed) {
+      s.status = 'Done'; s.stage = 'Done'; s.ready_at = cueNow_();
+      s.canvas = {request_id: filed, replayed: true};
+      cueChat_('Cue','Already recorded: ' + filed,s.ref || '');
+      return;
+    }
+  }
   // AI call 2: Claude proposes the plan from the records.
   s.stage = 'Claude matching'; save();
   const c = cueAiAll_(s, [cueClaude_({ step: 'match', system: CUE_EP_SYSTEM_, schema: CUE_EP_SCHEMA_, maxTokens: 4000,
@@ -326,4 +339,51 @@ function cueExpView_(s) {
     requirements: (e.requirements || []).map(r => ({ id: r.id, category: r.category })), scopes: (e.scopes || []).map(x => ({ id: x.id, category: x.category, description: x.description, status: x.status })),
     entries: (e.entries || []).map(x => ({ id: x.id, scope_id: x.scope_id, supplier: x.supplier, amount: x.amount, awarded: x.awarded })),
     requests: (e.requests || []).map(q => ({ id: q.id, item: q.item, payee: q.payee, amount: q.amount, payment: q.payment })), canvas: s.canvas || null };
+}
+
+/** Transcribe a receipt with Email Intake's Gemini request before extracting expense fields. */
+function cueReceiptOcrParts_(files) {
+  return files.map(file => {
+    const body = {
+      contents: [{parts: [
+        {text: 'Transcribe all text in this file exactly as written. Do not summarise, translate or add anything. If there is no text, answer NO TEXT.'},
+        {inline_data: {mime_type: file.type, data: file.data.replace(/-/g, '+').replace(/_/g, '/')}}
+      ]}],
+      generationConfig: {temperature: 0}
+    };
+    const response = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: {'x-goog-api-key': cueKey_('GEMINI_API_KEY')}, payload: JSON.stringify(body)
+    });
+    if (response.getResponseCode() !== 200) throw new Error('Receipt transcription failed for ' + file.name + ' (HTTP ' + response.getResponseCode() + ').');
+    const candidate = (JSON.parse(response.getContentText()).candidates || [])[0];
+    const transcript = candidate && candidate.finishReason === 'STOP' && candidate.content &&
+      (candidate.content.parts || []).filter(part => !part.thought).map(part => part.text || '').join('').trim();
+    if (!transcript || transcript === 'NO TEXT') throw new Error('No readable receipt text in ' + file.name + '.');
+    return {type: 'input_text', text: JSON.stringify({receipt: file.name, transcription: transcript})};
+  });
+}
+/** Return a Canvas ID only when the bytes match evidence still linked to that request. */
+function cueFiledProjectReceipt_(s, evidence, digest) {
+  if (!/^[a-f0-9]{64}$/.test(digest)) return '';
+  const ids = [...new Set((evidence.requests || []).concat(evidence.matches || []).map(r=>r.id).filter(id=>/^AP-[A-Za-z0-9-]{3,40}$/.test(id)))];
+  const found = [];
+  const checksums = {};
+  for (const rid of ids) {
+    const result = cueBridge_(s,'request_evidence',{payment_request:rid},evidence.project.id);
+    if (!result || result.payment_request !== rid || !Array.isArray(result.lines)) throw new Error('Could not verify filed receipt for '+rid+'.');
+    const links = result.lines.flatMap(line=>(line.receipt_links || []).concat(line.proof_links || []));
+    if (links.some(link=>{
+      const match = /^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/.exec(link);
+      if (!match) return false;
+      const id=match[1];
+      if (!(id in checksums)) {
+        const file=cueDrive_('get',CUE_DRIVE_+'/'+id+'?fields=id,trashed,sha256Checksum&supportsAllDrives=true');
+        checksums[id]=file.id===id && !file.trashed ? file.sha256Checksum : '';
+      }
+      return checksums[id]===digest;
+    })) found.push(rid);
+  }
+  if (found.length>1) throw new Error('This receipt is linked to multiple Canvas requests. Review the existing links.');
+  return found[0] || '';
 }
