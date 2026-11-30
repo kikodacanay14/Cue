@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ctx = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/CuePersonal.gs'),'utf8'),ctx);
+const digest = 'ab'.repeat(32);
+const saved = 'Saved by Cue (cue-personal-1234) after Kiko approved. Checked ledger.';
+const marker = 'Receipt SHA-256: ' + digest;
+const lookup = (...values) => ctx.cuePersonalFiledReceipt_(digest,{col:()=>0,rows:values.map(v=>[v])});
+assert.equal(lookup(saved+'\n'+marker),'cue-personal-1234');
+assert.equal(lookup(saved),null);
+assert.equal(lookup(saved+'\n'+marker+'0'),null);
+assert.throws(()=>lookup('Pending approval\n'+marker),/reconciliation/);
+assert.throws(()=>lookup(saved+'\n'+marker,saved+'\n'+marker),/reconciliation/);
+console.log('Personal receipt lookup: exact approved match, missing fingerprint, partial hash, unapproved and ambiguous rows passed.');
