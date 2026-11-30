@@ -34,7 +34,7 @@ test('OB6 a channel\'s chat box is General\'s: paper clip, text box and a Send b
   const t = index.slice(index.indexOf('<div class="tcomposer" id="tcomposer"'), index.indexOf('</aside>', index.indexOf('id="tcomposer"')));
   assert.ok(/<div class="row">\s*<button class="btn ghost attach" id="tattach"[^>]*>📎<\/button>\s*<textarea id="tbox"[^>]*><\/textarea>\s*<button class="btn" id="tsend">Send<\/button>\s*<\/div>/.test(t), t);
   assert.ok(!/class="rbox"|class="rtools"/.test(t), 'the old boxed input and the tools row are gone');
-  assert.ok(/<button class="btn ghost attach" id="attach"[^>]*>📎<\/button>/.test(index) && /<button class="btn" id="send">Send<\/button>/.test(index), 'General uses the same controls');
+  assert.ok(/<label class="btn ghost attach" id="attach"[^>]*>📎<input [^>]*type="file"[^>]*id="general-picker"[^>]*><\/label>/.test(index) && /<button class="btn" id="send">Send<\/button>/.test(index), 'General uses the same controls');
   assert.ok(/\n  \.tcomposer \{ flex:none; background:var\(--head\); border-top:1px solid var\(--line\); padding:10px 16px; \}/.test(css) && /\n  \.composer \{ background:var\(--head\); border-top:1px solid var\(--line\); padding:10px 16px; \}/.test(css), 'same ground, line and padding');
   assert.ok(OB.page.includes("$('tsend').onclick = function () { if (openThread) sendFrom($('tbox'), 'tfiles', threadRef()); };") && OB.page.includes("$('tattach').onclick = function () { hostFiles('tfiles'); $('picker').click(); };"), 'send and attach still do what they did');
 });
