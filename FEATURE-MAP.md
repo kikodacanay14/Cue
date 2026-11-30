@@ -178,7 +178,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueDates.gs` | `number` |  | 0 | 0 | 27 | 1 |
 | `CueEdit.gs` | `contains`, `question` |  | 0 | 1 | 4 | 6 |
 | `CueEditLog.gs` |  | Canvas edits | 0 | 0 | 3 | 5 |
-| `CueExpense.gs` | `expense_evidence`, `number`, `occurrence`, `record_expense` | Requests | 1 | 1 | 4 | 7 |
+| `CueExpense.gs` | `expense_evidence`, `number`, `occurrence`, `record_expense` | Requests, ocr_ | 1 | 1 | 4 | 7 |
 | `CueFiles.gs` | `save_project_file` |  | 0 | 0 | 17 | 3 |
 | `CueFinance.gs` | `finance_snapshot`, `number`, `source`, `status` | Requests | 1 | 1 | 3 | 3 |
 | `CueFlags.gs` |  | Dismissed, Flagged | 0 | 0 | 2 | 2 |
@@ -265,8 +265,8 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueRows_` | `Cue.gs` | 16 |
 | `cueSummary_` | `Cue.gs` | 15 |
 | `cueGmailSend_` | `CueGmail.gs` | 12 |
-| `cueKey_` | `CueAi.gs` | 12 |
 | `cueMe_` | `Cue.gs` | 12 |
+| `cueKey_` | `CueAi.gs` | 11 |
 | `cueAskOpen_` | `CueRoute.gs` | 10 |
 | `cueMnlDay_` | `CueDates.gs` | 10 |
 | `cueName_` | `CueText.gs` | 10 |

@@ -349,27 +349,36 @@ function cueExpView_(s) {
     requests: (e.requests || []).map(q => ({ id: q.id, item: q.item, payee: q.payee, amount: q.amount, payment: q.payment })), canvas: s.canvas || null };
 }
 
-/** Transcribe a receipt with Email Intake's Gemini request before extracting expense fields. */
+/** Each request uses a private, short-lived sheet. Email Intake owns the OCR credential. */
 function cueReceiptOcrParts_(files) {
-  return files.map(file => {
-    const body = {
-      contents: [{parts: [
-        {text: 'Transcribe all text in this file exactly as written. Do not summarise, translate or add anything. If there is no text, answer NO TEXT.'},
-        {inline_data: {mime_type: file.type, data: file.data.replace(/-/g, '+').replace(/_/g, '/')}}
-      ]}],
-      generationConfig: {temperature: 0}
-    };
-    const response = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
-      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      headers: {'x-goog-api-key': cueKey_('GEMINI_API_KEY')}, payload: JSON.stringify(body)
-    });
-    if (response.getResponseCode() !== 200) throw new Error('Receipt transcription failed for ' + file.name + ' (HTTP ' + response.getResponseCode() + ').');
-    const candidate = (JSON.parse(response.getContentText()).candidates || [])[0];
-    const transcript = candidate && candidate.finishReason === 'STOP' && candidate.content &&
-      (candidate.content.parts || []).filter(part => !part.thought).map(part => part.text || '').join('').trim();
-    if (!transcript || transcript === 'NO TEXT') throw new Error('No readable receipt text in ' + file.name + '.');
-    return {type: 'input_text', text: JSON.stringify({receipt: file.name, transcription: transcript})};
-  });
+  const book = SpreadsheetApp.openById('1dFxORuUudUDKdOW7xcdkXE84663Z2ksRuA8jZ3kyg3o');
+  const jobs = [];
+  try {
+    for (const file of files) {
+      const sheet = book.insertSheet('ocr_' + Utilities.getUuid().replace(/-/g, ''));
+      jobs.push({file, sheet});
+      const chunks = file.data.match(/.{1,40000}/g);
+      if (!chunks || !chunks.length) throw new Error('Empty receipt.');
+      sheet.getRange(2, 1, chunks.length, 1).setValues(chunks.map(chunk => ['.' + chunk]));
+      sheet.getRange(1, 1, 1, 4).setValues([['ready', file.type, file.size, Date.now()]]);
+    }
+    SpreadsheetApp.flush();
+    const until = Date.now() + 120000;
+    while (Date.now() < until) {
+      for (const job of jobs.filter(job => !job.result)) {
+        const value = String(job.sheet.getRange('E1').getValue());
+        if (!value) continue;
+        const result = JSON.parse(value);
+        if (!result.text) throw new Error('Email Intake could not transcribe ' + job.file.name + '.');
+        job.result = {type: 'input_text', text: JSON.stringify({receipt: job.file.name, transcription: result.text})};
+      }
+      if (jobs.every(job => job.result)) return jobs.map(job => job.result);
+      Utilities.sleep(2500);
+    }
+    throw new Error('Email Intake did not finish receipt OCR in time. Retry the receipt.');
+  } finally {
+    for (const job of jobs) book.deleteSheet(job.sheet);
+  }
 }
 /** Return a Canvas ID only when the bytes match evidence still linked to that request. */
 function cueFiledProjectReceipt_(s, evidence, digest) {

@@ -1,17 +1,23 @@
-const {readFileSync}=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
-const file={name:'receipt.pdf',type:'application/pdf',data:'-_8='};
-const plan=[{json:{name:file.name,mime:file.type,ocr:true}}], input=[{json:{data:file.data}}];
-const [{json:{body}}]=Function('$','$input',process.env.CUE_INTAKE_OCR)(()=>({all:()=>plan}),{all:()=>input});
-let status=200, transcription='Receipt 097';
-const ctx={cueKey_:()=> 'test',UrlFetchApp:{fetch(url,req){
-  assert.equal(url,process.env.CUE_OCR_URL);
-  assert.deepEqual(JSON.parse(req.payload),body);
-  return {getResponseCode:()=>status,getContentText:()=>JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:transcription}]}}]})};
-}}};
-vm.runInNewContext(readFileSync('src/CueExpense.gs','utf8'),ctx);
-assert.equal(JSON.parse(ctx.cueReceiptOcrParts_([file])[0].text).transcription,transcription);
-transcription='NO TEXT';
-assert.throws(()=>ctx.cueReceiptOcrParts_([file]),/No readable/);
-status=503;
-assert.throws(()=>ctx.cueReceiptOcrParts_([file]),/HTTP 503/);
-console.log('PASS: Cue OCR endpoint and body equal active Email Intake output. Empty OCR and HTTP failure stop processing.');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const rows = [];
+let deleted = 0;
+let response = JSON.stringify({text:'Verified receipt text'});
+const sheet = {getRange(row) {return {
+ setValues(values) {rows.push([row,values]);},
+ getValue() {return response;}
+};}};
+const book = {insertSheet:()=>sheet,deleteSheet:()=>deleted++};
+const ctx = {SpreadsheetApp:{openById:()=>book,flush(){}},Utilities:{getUuid:()=>'12345678',sleep(){}}};
+vm.runInNewContext(fs.readFileSync('src/CueExpense.gs','utf8'),ctx);
+const receipt={name:'receipt.pdf',type:'application/pdf',size:31000,data:'A'.repeat(41336)};
+const parts=ctx.cueReceiptOcrParts_([receipt]);
+assert.equal(JSON.parse(parts[0].text).transcription,'Verified receipt text');
+assert.equal(rows[0][1].map(c=>c[0].slice(1)).join(''),receipt.data);
+assert.equal(rows[1][1][0][0],'ready');
+assert.equal(deleted,1);
+response=JSON.stringify({error:'Unusable transcription'});
+assert.throws(()=>ctx.cueReceiptOcrParts_([receipt]),/could not transcribe/);
+assert.equal(deleted,2);
+console.log('Shared OCR handoff, chunk integrity, failure and cleanup passed.');
