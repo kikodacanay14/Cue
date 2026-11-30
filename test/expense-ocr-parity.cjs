@@ -6,16 +6,16 @@ let deleted = 0;
 let response = JSON.stringify({text:'Verified receipt text'});
 const sheet = {getName:()=>'ocr_test',getRange(row) {return {
  setValues(values) {rows.push([row,values]);},
- getValue() {return response;}
+ setNumberFormat(format) {assert.equal(format,'0');},
+ createTextFinder(prefix) {
+   assert.equal(row,'E1');
+   assert.equal(prefix,'{');
+   return {findNext:()=>++reads===1?null:{getValue:()=>response}};
+ }
 };}};
 const book = {getId:()=>'test',insertSheet:()=>sheet,deleteSheet:()=>deleted++};
 const ctx = {SpreadsheetApp:{openById:()=>book,flush(){}},Utilities:{getUuid:()=>'12345678',sleep(){}}};
 let reads=0;
-ctx.cueDrive_=(method,url)=>{
- assert.equal(method,'get');
- assert.match(url,/\/test\/values\/ocr_test!E1\?valueRenderOption=UNFORMATTED_VALUE$/);
- return ++reads===1?{}:{values:[[response]]};
-};
 vm.runInNewContext(fs.readFileSync('src/CueExpense.gs','utf8'),ctx);
 const receipt={name:'receipt.pdf',type:'application/pdf',size:31000,data:'A'.repeat(41336)};
 const parts=ctx.cueReceiptOcrParts_([receipt]);

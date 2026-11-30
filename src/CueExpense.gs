@@ -360,20 +360,17 @@ function cueReceiptOcrParts_(files) {
       const chunks = file.data.match(/.{1,40000}/g);
       if (!chunks || !chunks.length) throw new Error('Empty receipt.');
       sheet.getRange(2, 1, chunks.length, 1).setValues(chunks.map(chunk => ['.' + chunk]));
+      sheet.getRange(1, 3, 1, 2).setNumberFormat('0');
       sheet.getRange(1, 1, 1, 4).setValues([['ready', file.type, file.size, Date.now()]]);
     }
     SpreadsheetApp.flush();
     const until = Date.now() + 120000;
     while (Date.now() < until) {
       for (const job of jobs.filter(job => !job.result)) {
-        // The worker writes outside this Apps Script execution. Read its live value
-        // through Sheets so repeated polls cannot reuse SpreadsheetApp's read cache.
-        const range = encodeURIComponent(job.sheet.getName() + '!E1');
-        const reply = cueDrive_('get', 'https://sheets.googleapis.com/v4/spreadsheets/' +
-          book.getId() + '/values/' + range + '?valueRenderOption=UNFORMATTED_VALUE');
-        const value = reply.values && reply.values[0] && reply.values[0][0];
-        if (!value) continue;
-        const result = JSON.parse(value);
+        // Search the live sheet for the worker's JSON before reading E1 for the first time.
+        const ready = job.sheet.getRange('E1').createTextFinder('{').findNext();
+        if (!ready) continue;
+        const result = JSON.parse(ready.getValue());
         if (!result.text) throw new Error('Email Intake could not transcribe ' + job.file.name + '.');
         job.result = {type: 'input_text', text: JSON.stringify({receipt: job.file.name, transcription: result.text})};
       }
