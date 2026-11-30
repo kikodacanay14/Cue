@@ -66,6 +66,27 @@ function cuePersonalFiledReceipt_(digest, ledger) {
   return id[1];
 }
 
+/** Recognize a historical email filing only when the receipt's independent identifiers agree. */
+function cueEmailReceiptId_(receipt, ledger) {
+  const ref = cuePeKey_(receipt.ref);
+  const amount = receipt.total != null ? receipt.total : receipt.principal;
+  const payee = cuePeKey_(receipt.payee);
+  if (ref.length < 6 || !receipt.date || !(amount > 0) || !payee || receipt.unsure) return '';
+  const pe = ledger || cuePeTab_(SpreadsheetApp.openById(cueProp_('CUE_PERSONAL_SHEET', CUE_PE_SHEET_)), cueProp_('CUE_PERSONAL_TAB', CUE_PE_TAB_));
+  const cols = ['Request Source','Reference Number','Date','Supplier / Payee','Amount (PHP)','Total Charged (PHP)','Request ID','Receipt Match Details'].map(pe.col);
+  if (cols.some(c => c < 0)) throw new Error('Cannot verify the original email expense. Check the ledger columns.');
+  const matches = pe.rows.filter(r => /email/i.test(r[cols[0]]) && cuePeKey_(r[cols[1]]) === ref &&
+    cuePeDay_(r[cols[2]]) === receipt.date && cuePeKey_(r[cols[3]]) === payee &&
+    [cols[4],cols[5]].some(c => cuePeNum_(r[c]) === amount));
+  if (!matches.length) return '';
+  if (matches.length !== 1) throw new Error('More than one email expense matches this receipt. Review the original entries.');
+  const row = matches[0], id = String(row[cols[6]] || '').trim();
+  if (/^(?:AP-|cue-)[a-z0-9-]+$/i.test(id)) return id;
+  const approved = /^Saved by Cue \((cue-[a-z0-9-]+)\) after Kiko approved\./i.exec(String(row[cols[7]]));
+  if (approved) return approved[1];
+  throw new Error('This email receipt is already filed but its original ID is missing. Review the ledger entry.');
+}
+
 function cuePersonalStart_(t, files, ref, receiptOcr) {
   const now = cueNow_(), d = new Date(now);
   const id = 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0');
@@ -112,6 +133,12 @@ function cuePersonalRun_(s, save) {
     s.stage = 'Checking records'; save();
   }
   if (s.stage === 'Checking records') {
+    const filed = s.receiptDigest && s.items.length === 1 && cueEmailReceiptId_(s.items[0]);
+    if (filed) {
+      s.status = 'Done'; s.stage = 'Done'; s.original_expense_id = filed; save();
+      cueChat_('Cue', 'Already recorded: ' + filed, s.id);
+      return;
+    }
     cuePeCheck_(s);
     s.status = 'Needs you'; s.stage = 'Needs you'; s.card_at = cueNow_(); save();
     const n = s.items.filter(x => x.selected).length;

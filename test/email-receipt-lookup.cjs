@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ctx = {cueR2_: n => Math.round(n * 100) / 100, CUE_DATE_RE_: /^\d{4}-\d{2}-\d{2}$/};
+vm.runInNewContext(fs.readFileSync('src/CuePersonal.gs','utf8'),ctx);
+const columns = ['Request Source','Reference Number','Date','Supplier / Payee','Amount (PHP)','Total Charged (PHP)','Request ID','Receipt Match Details'];
+const row = ['Email receipt','TX-983652','2026-11-30','Test Shop',123,123,'AP-EXAMPLE-1',''];
+const receipt = {ref:'TX-983652',date:'2026-11-30',payee:'Test Shop',principal:123};
+const lookup = (rows, item=receipt) => ctx.cueEmailReceiptId_(item,{rows,col:k=>columns.indexOf(k)});
+assert.equal(lookup([row]),row[6]);
+for (const field of ['date','payee','ref','principal']) assert.equal(lookup([row],{...receipt,[field]:field==='principal'?124:'different'}),'');
+assert.throws(()=>lookup([row,row]),/More than one/);
+const missing = row.slice(); missing[6]='';
+assert.throws(()=>lookup([missing]),/ID is missing/);
+missing[7]='Saved by Cue (cue-example-1) after Kiko approved.';
+assert.equal(lookup([missing]),'cue-example-1');
+assert.equal(lookup([row],{...receipt,unsure:true}),'');
+console.log('Email receipt lookup tests passed.');

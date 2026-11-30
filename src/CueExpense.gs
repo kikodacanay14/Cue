@@ -139,6 +139,14 @@ function cueExpenseRun_(s, fs, save, receiptOcr) {
     unit: cueStr_(x.unit, 40), supplier: cueStr_(x.supplier, 200), payee: cueStr_(x.payee, 200), amount: cueR2_(Math.max(0, Number(x.amount) || 0)),
     date: CUE_DATE_RE_.test(String(x.date || '')) ? String(x.date) : '', ref: cueStr_(x.ref, 120), ref_type: cueStr_(x.ref_type, 20),
     paid_evidence: x.paid_evidence === true, files: (x.files || []).slice(0, 8).map(f => ({ name: cueStr_(f.name, 120), kind: cueStr_(f.kind, 40) })), notes: cueStr_(x.notes, 600) };
+  if (receiptOcr && fs.length === 1) {
+    const filed = cueEmailReceiptId_({ref: s.read.ref, date: s.read.date, principal: s.read.amount, payee: s.read.payee || s.read.supplier});
+    if (filed) {
+      s.status = 'Done'; s.stage = 'Done'; s.original_expense_id = filed; s.ready_at = cueNow_();
+      cueChat_('Cue', 'Already recorded: ' + filed, s.id);
+      return;
+    }
+  }
   // 1.25.1 (PC test 20:33Z): "Record project expense 979 ... for <project>" with no file read as PHP 0. Kiko's typed amount counts.
   if (!s.read.amount) { const m = String(s.text).replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ').match(/(?:₱|php|p)?\s*\b(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\b/i);
     if (m && Number((m[1] + (m[2] || '')).replace(/,/g, '')) > 0) s.read.amount = cueR2_(Number((m[1] + (m[2] || '')).replace(/,/g, ''))); }

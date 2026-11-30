@@ -3,7 +3,7 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 86 server files, 1739 top-level names, 45 task kinds, 36 word checks before the
+Counts: 86 server files, 1740 top-level names, 45 task kinds, 36 word checks before the
 chat call, 19 background jobs in the 5-minute trigger, 116 page-to-server functions, 92 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
@@ -178,7 +178,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueDates.gs` | `number` |  | 0 | 0 | 27 | 1 |
 | `CueEdit.gs` | `contains`, `question` |  | 0 | 1 | 4 | 6 |
 | `CueEditLog.gs` |  | Canvas edits | 0 | 0 | 3 | 5 |
-| `CueExpense.gs` | `expense_evidence`, `number`, `occurrence`, `record_expense` | Requests | 1 | 1 | 4 | 6 |
+| `CueExpense.gs` | `expense_evidence`, `number`, `occurrence`, `record_expense` | Requests | 1 | 1 | 4 | 7 |
 | `CueFiles.gs` | `save_project_file` |  | 0 | 0 | 17 | 3 |
 | `CueFinance.gs` | `finance_snapshot`, `number`, `source`, `status` | Requests | 1 | 1 | 3 | 3 |
 | `CueFlags.gs` |  | Dismissed, Flagged | 0 | 0 | 2 | 2 |
@@ -204,7 +204,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueMorning.gs` | `client_status`, `pay_day_due`, `status` | Requests | 0 | 0 | 10 | 13 |
 | `CueMsgTemplates.gs` |  |  | 0 | 0 | 1 | 6 |
 | `CueNewMail.gs` | `get_project_board`, `inbox_new`, `mail_waiting`, `project` | Requests, Triage log, Triage rules | 0 | 0 | 7 | 8 |
-| `CuePersonal.gs` | `number`, `project` | Requests | 1 | 3 | 5 | 6 |
+| `CuePersonal.gs` | `number`, `project` | Requests | 1 | 3 | 6 | 6 |
 | `CueProjectLog.gs` | `from`, `subject` |  | 0 | 0 | 5 | 5 |
 | `CueReady.gs` | `find_similar_projects`, `get_readiness`, `list_project_files`, `project`, `search_projects` | Requests | 1 | 1 | 5 | 7 |
 | `CueRelnotes.gs` |  | Release Notes, Requests | 0 | 1 | 6 | 6 |
