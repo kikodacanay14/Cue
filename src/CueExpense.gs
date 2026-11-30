@@ -366,7 +366,12 @@ function cueReceiptOcrParts_(files) {
     const until = Date.now() + 120000;
     while (Date.now() < until) {
       for (const job of jobs.filter(job => !job.result)) {
-        const value = String(job.sheet.getRange('E1').getValue());
+        // The worker writes outside this Apps Script execution. Read its live value
+        // through Sheets so repeated polls cannot reuse SpreadsheetApp's read cache.
+        const range = encodeURIComponent(job.sheet.getName() + '!E1');
+        const reply = cueDrive_('get', 'https://sheets.googleapis.com/v4/spreadsheets/' +
+          book.getId() + '/values/' + range + '?valueRenderOption=UNFORMATTED_VALUE');
+        const value = reply.values && reply.values[0] && reply.values[0][0];
         if (!value) continue;
         const result = JSON.parse(value);
         if (!result.text) throw new Error('Email Intake could not transcribe ' + job.file.name + '.');
