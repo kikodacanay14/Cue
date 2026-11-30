@@ -1425,7 +1425,7 @@
       var open = file.file_id ? 'https://drive.google.com/file/d/' + esc(file.file_id) + '/view' : mailUrl ? esc(mailUrl) : '';   // a picture Cue cannot show still opens, as on the intake card
       if ((!drive && !mailUrl) || have === 'none') return '<li class="cue-r1-file">' + (open ? '<a href="' + open + '" target="_blank" rel="noopener">' + esc(file.name) + '</a>' : esc(file.name)) + '</li>';
       return '<li class="cue-r1-pic"><button type="button" class="cue-r1-thumb" data-inquiry-pic="' + at + '" data-id="' + id + '" data-name="' + esc(file.name)
-        + '" title="Zoom ' + esc(file.name) + '" aria-label="Zoom ' + esc(file.name) + '"><img alt="" src="' + (have ? esc(have) : drive
+        + '" title="Zoom ' + esc(file.name) + '" aria-label="Zoom ' + esc(file.name) + '"><img style="object-fit:contain" alt="' + esc(file.name) + '" src="' + (have ? esc(have) : drive
           || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" onload="cueInquiryThumb(this,\'' + id + '\',' + at + ')')
         + '"><span class="cue-r1-zoom-mark" aria-hidden="true">⌕</span></button><span>' + esc(file.name) + '</span></li>';
     }).join('');
