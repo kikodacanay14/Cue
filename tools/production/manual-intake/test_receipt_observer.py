@@ -51,7 +51,9 @@ class ReceiptTest(unittest.TestCase):
 
     def test_unmatched_review_and_failed_correlation(self):
         self.line(None,'not_routed')
-        self.assertEqual(self.read()['status'],'review')
+        review=self.read()
+        self.assertEqual(review['status'],'review')
+        self.assertEqual(review['intakeReceipt'],dict(messageId=self.mid,threadId=self.mid,state='done',cardLineKinds=['not_routed']))
         self.delivery()
         self.assertEqual(self.read()['status'],'pending')
         self.out.execute('DELETE FROM handoffs');self.out.commit()

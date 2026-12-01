@@ -64,7 +64,8 @@ def inspect(root,q):
     routes=[dict(receiver=r['receiver'],purpose=r['purpose'],eligible=True,handoff_key=r['handoff_key']) for r in receipts]
     purpose,receiver=(receipts[0]['purpose'],receipts[0]['receiver']) if receipts else ('review',None)
     return {**base,'status':'routed' if receipts else 'review','receiver':receiver,'purpose':purpose,
-            'routes':routes,'deliveryReceipts':receipts}
+            'routes':routes,'deliveryReceipts':receipts,'intakeReceipt':{'messageId':mid,
+            'threadId':msg[1],'state':msg[0],'cardLineKinds':sorted({kind for kind,_ in lines})}}
 
 
 class Handler(BaseHTTPRequestHandler):
