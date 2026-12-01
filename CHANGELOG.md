@@ -1,6 +1,6 @@
 # Changelog
 
-## Cue 1.28.114: failed-job alerts show the real error code, and a failing Messenger relay alerts once (not deployed)
+## Cue 1.28.115: failed-job alerts show the real error code, and a failing Messenger relay alerts once (not deployed)
 
 Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Job failed: Messenger sign links / Canvas did not answer msgr_due (HTTan amount)"), sent by the Dev Ops coordinator. A bug fix: the alert text is wrong, no business rule changes.
 
@@ -8,7 +8,16 @@ Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Jo
 - What the alerts were: Cue's Job Runs tab shows msgr_due and read_rows each failed once (05:23Z and 05:20Z on 25 Nov), inside a window from 00:38Z to 06:14Z when Canvas answered several jobs with HTTP 500 or timed out. Every run of both jobs since then passed (last checked 19:58Z).
 - Messenger inbox alerts (Kiko 26 Nov 2026: "The messenger is frequent not a one time blip"): since 21 Nov 16:46Z the Messenger relay answers 403 to every collection, because the key Cue holds no longer matches the relay's (fixed by Connect Facebook, then Finish, in Settings › Connections › Messenger). The alert should sound once per outage, but the 5-minute tick that found the 1-minute run already collecting wrote an OK row without reaching the relay, which reset the alert, so the next failure alerted again. That tick is now skipped (no row), so a failing relay alerts once until a real collection works.
 
-Tests: `node test/cue.test.js` 1,046 passed (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+Tests: `node test/cue.test.js` 1,049 passed after merging main on 1 Dec 2026 (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+
+## Cue 1.28.114: an RFP draft shows its reply-by date (not deployed)
+
+Asked by Kiko on 1 December 2026 12:27Z in the "Scope agent-drafted RFQs" thread, answering "A A A" to the reply-by scope (1. agents may give a reply-by date, 2. one card per supplier, 3. recipients unchanged); 12:21Z: "no approval from me. first to complete the requirements first to deploy". Needs Canvas main-603 (RFP `reply_by`, ADR-0266 in CanvasWorkspace) live; before that the row simply never shows.
+
+- An RFP draft card that carries a reply-by date shows "Reply by <date>" with the note that Canvas adds "Please reply by" to the email. A date that is not yyyy-mm-dd is dropped.
+- Test copy of the Canvas bridge refreshed from the Canvas branch (draft_add `reply_by`).
+
+Tests: `node test/cue.test.js` 1,047 passed (1 new in `test/features/98-agent-drafts.js`).
 
 ## Cue 1.28.113: add a requirement, split into scopes as boxes, blank Qty on the requirement list (not deployed)
 
@@ -33,6 +42,21 @@ Asked by Kiko on 25 November 2026 in the n8n2 session: "shouldnt i be able to re
 - Test copy of the Canvas bridge refreshed to V582.
 
 Tests: `node test/cue.test.js` 1,040 passed (5 new in `test/features/99-email-route-held.js`). The Email Intake (n8n) part that writes suggestions and rules is not built yet.
+## Cue 1.28.111: bug report lines name the application (live as Version 299, 1 Dec 2026)
+
+Asked by Kiko on 25 Nov 2026 in the Canvas thread "Add application and expected behavior to bug form": the Report a bug form
+in Canvas now asks which application the bug is in (07:04:49Z, list 07:08:17Z), and he approved the mockup with "yes build A"
+at 09:15:10Z. The approved scope says Cue's chat line for a new report names the application.
+
+- The "New bug report" line in Cue's chat now starts its brackets with the application, for example
+  "New bug report BUG-0005 from ... (Charter, Projects, S-6133716KI): ...". Reports sent before Canvas asked for the
+  application read as before. Canvas V578 (live 25 Nov 2026 09:48Z) carries the application through the bridge.
+- The line does not show the expected behaviour; that stays in Service Desk. Kiko chose "B" (add "Expected: ...") on
+  25 Nov 2026 16:30Z, then on 1 Dec 2026 12:21:36Z answered "A" to the rule "Cue's line shows the application only", which
+  replaces it.
+- Shipped on 1 Dec 2026 as Version 299 (rollback Version 297) from release branch claude/project-thread-2ayguj, which is
+  live Version 297 plus this change only; 1.28.112 and 1.28.113 on main are not live.
+- Tests: SD4 and SD5 in `test/features/89-service-desk.js`.
 
 ## Cue 1.28.110: Project Intake Phase 1 cards (not deployed)
 

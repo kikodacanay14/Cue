@@ -257,8 +257,12 @@ const ZB_ACTIONS_ = {
    * log and project-done lock). A line whose cost changed since the card was read is refused, not overwritten. Nothing else on
    * the CE changes: no price, quantity, line, filed CE version or active CE. */
   ce_lines: {
-    kind: 'read', needsProject: true, schema: {},
-    run: (r) => zbCeLines_(r.project_id)
+    kind: 'read', needsProject: true, schema: { include_active_links: { type: 'boolean' } },
+    run: (r) => {
+      const result = zbCeLines_(r.project_id);
+      if (r.args && r.args.include_active_links) result.active_links = zbActiveCeLinks_(r.project_id);
+      return result;
+    }
   },
   ce_update_costs: {
     kind: 'queue', needsProject: true,
@@ -315,7 +319,7 @@ const ZB_ACTIONS_ = {
     // Read only: no item, review, exception or gate approval is written. gate 'auto' (default) = Closeout once the event
     // date has passed or the project is in Closure; Pre-Event Readiness before that.
     kind: 'read', needsProject: true, schema: { gate: { type: 'string', oneOf: ['auto', 'pre', 'close'] },
-      max_age_minutes: { type: 'number', min: 1, max: 360 } },
+      max_age_minutes: { type: 'number', min: 0, max: 360 } },
     run: (r) => zbRdCached_(r.project_id, r.args.gate || 'auto', r.args.max_age_minutes)   // GPT-READINESS-CACHE-2026-10-23
   },
   supplier_lookup: {
@@ -470,8 +474,9 @@ const ZB_ACTIONS_ = {
     kind: 'read', needsProject: false,
     schema: { name: { type: 'string', required: true, nonBlank: true, max: 200 }, display_name: { type: 'string', max: 200 },
       tin: { type: 'string', max: 40 }, emails: { type: 'array', maxItems: 10, items: { email: { type: 'string', required: true, max: 200 } } },
-      business_type: { type: 'string', max: 100 } },
-    run: (r) => aiSupplierCheck_(Object.assign({}, r.args, { emails: (r.args.emails || []).map(e => e.email) }))
+      business_type: { type: 'string', max: 100 },
+      phones: { type: 'array', maxItems: 10, items: { phone: { type: 'string', required: true, max: 40 } } } },   // SUPPLIER-MERGE-2026-11-26 (R37)
+    run: (r) => aiSupplierCheck_(Object.assign({}, r.args, { emails: (r.args.emails || []).map(e => e.email), phones: (r.args.phones || []).map(p => p.phone) }))
   },
   register_supplier: {
     kind: 'queue', needsProject: false,
@@ -807,6 +812,7 @@ function zbGptDoorRun_(raw, now, seen) {
   let r; try { r = JSON.parse(raw); } catch (e) { return zbOut_('Rejected', {}, { error: 'body is not JSON' }); }
   if (!r || typeof r !== 'object' || Array.isArray(r)) return zbOut_('Rejected', {}, { error: 'body must be a JSON object' });
   seen.action = r.action;
+  if (bsIsBoardKey_(r.key)) { seen.task = 'board store'; return bsDoor_(r, now); }   // BOARD-STORE-2026-11-25 (src/BoardStore.gs): per-chat board keys
   const props = PropertiesService.getScriptProperties();
   const secret = String(props.getProperty('GPT_DOOR_KEY') || ''), roKey = String(props.getProperty(ZB_GPT_RO_PROP_) || '');
   const boardKey = String(props.getProperty(ZB_GPT_BOARD_PROP_) || '');   // BOARD-KEY-2026-11-17
@@ -1261,6 +1267,20 @@ function zbCeLines_(pid) {
   });
   const ce = getCheckCe(pid) || {};
   return { project_id: pid, ce_no: ce.ceNo || '', ce_url: ce.url || '', lines: lines.slice(0, 200), more: lines.length > 200 };
+}
+// The ordinary ce_lines result describes Requirements rows. Independent checklist
+// audits can also request the stable links saved in the exact active CE version.
+function zbActiveCeLinks_(projectId) {
+  const source = ckcSources_(projectId);
+  const ce = source.ce();
+  if (!ce) return {ce_no: '', status: 'no_active_ce', items: []};
+  const version = source.ceVer(ce);
+  if (version.none) return {ce_no: ce.ceNo, status: 'unavailable', items: []};
+  const lines = version.lines.filter(line => line && line.section !== 'unc');
+  return {ce_no: ce.ceNo, status: 'available', more: lines.length > 200,
+    items: lines.slice(0, 200).map(line => ({
+      item_id: ckcId_(line.id), requirement_id: ckcId_(line.reqId)
+    }))};
 }
 /** Writes the approved unit costs. Each line's cost must still be what Cue showed Kiko (was), else that line is refused.
  * Every line is read back after the save. Returns { ok, saved, lines: [{req_id, before, after, ok, why}] }. */
@@ -1770,9 +1790,9 @@ function zbRdTime_(pid, gate, ms) {
   } catch (e) { console.error('Readiness timings: ' + e); }
 }
 function zbRdCached_(pid, gate, maxAge) {
-  const lim = (maxAge || ZB_RD_FRESH_MIN_) * 60000;
+  const lim = (maxAge == null ? ZB_RD_FRESH_MIN_ : maxAge) * 60000;
   let c = null; try { const s = CacheService.getScriptCache().get(zbRdKey_(pid, gate)); c = s ? JSON.parse(s) : null; } catch (e) { c = null; }
-  if (c && Date.now() - Date.parse(c.as_of) < lim)
+  if (lim > 0 && c && Date.now() - Date.parse(c.as_of) < lim)
     return Object.assign(c, { cached: true, stale: Date.now() - Date.parse(c.as_of) >= ZB_RD_FRESH_MIN_ * 60000 });
   const t0 = Date.now(); CKC_SW_.t = {};
   const out = Object.assign(tmemo_(ZB_RD_TABS_(), () => zbReadiness_(pid, gate)), { as_of: new Date().toISOString(), cached: false });
@@ -2569,6 +2589,23 @@ ZB_ACTIONS_.supplier_add = {
     : { ok: true, evidence: { supplier: res && res.supplier, added: !!(res && res.added), contact: res && res.contact } }
 };
 ZB_GPT_ACTIONS_.push('supplier_add');
+// SUPPLIER-MERGE-2026-11-26 (SupplierMerge.gs; rules R27, R32, R33, R39; Kiko "A" 26 Nov 2026): the Admin agent merges two records of one
+// supplier, and can undo a merge. Until Kiko switches it to the real sheets it writes only the test copies in SUPM_BOOKS_.
+ZB_ACTIONS_.supplier_merge = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { request_id: ZB_CRM_RID_, keep: { type: 'string', required: true, nonBlank: true, max: 40 }, drop: { type: 'string', required: true, nonBlank: true, max: 40 },
+    details: { type: 'object', fields: { 'Company Email': { type: 'string', max: 200 }, 'Common / Display Name': { type: 'string', max: 150 }, 'Main Service': { type: 'string', max: 150 },
+      'Supplier Type': { type: 'string', max: 200 }, City: { type: 'string', max: 80 }, Province: { type: 'string', max: 80 }, 'Website/Social Media': { type: 'string', max: 500 } } } },
+  run: (r) => supmMerge_(r.args),
+  check: (r, res) => res && res.refused ? { ok: false, rejected: true, error: res.refused } : { ok: true, evidence: res }
+};
+ZB_ACTIONS_.supplier_merge_undo = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { request_id: ZB_CRM_RID_, merge_request_id: ZB_CRM_RID_ },
+  run: (r) => supmUndo_(r.args),
+  check: (r, res) => res && res.refused ? { ok: false, rejected: true, error: res.refused } : { ok: true, evidence: res }
+};
+ZB_GPT_ACTIONS_.push('supplier_merge', 'supplier_merge_undo');
 
 /* GPT-CLIENT-ADD-2026-11-17 (Kiko 17 Nov 2026 07:37Z "check and add" to "does the connector support adding contacts for supplier,
  * client, crew?"; 07:47Z "go ahead" to the scope, project files connector-contacts/scope.md, card connector-client-add).
@@ -2948,6 +2985,133 @@ ZB_ACTIONS_.timeline_time_save = {
 };
 ZB_GPT_ACTIONS_.push('timeline_times', 'timeline_time_save');
 
+function zbProjectTimelineRows_(pid) {
+  const table = zbTtTable_(tlSheet_(pid, true), 'Project timeline');
+  if (!table) throw new Error('Project Timeline table was not found.');
+  return { columns: table.columns, rows: table.rows };
+}
+ZB_ACTIONS_.project_timeline_rows = {
+  kind: 'read', needsProject: true, schema: {},
+  run: r => zbProjectTimelineRows_(r.project_id)
+};
+ZB_ACTIONS_.project_timeline_task_save = {
+  kind: 'write', needsProject: true, retrySafe: false,
+  schema: {
+    name: { type: 'string', required: true, nonBlank: true, max: 200 },
+    previous_task: { type: 'string', nonBlank: true, max: 200 }
+  },
+  run: r => {
+    const pid = r.project_id, name = r.args.name.trim(), previous = (r.args.previous_task || '').trim();
+    if (/^[=+@-]/.test(name)) throw new Error('Use a plain text task name.');
+    projectDoneLock_(pid);
+    const savedRow = locked_(() => {
+      tlPid_ = pid;
+      const sh = tlSheet_(pid, true), table = tlFind_(sh, 'Project timeline');
+      const match = s => table.rows.filter(row => norm_(row.task) === norm_(s));
+      const original = previous ? match(previous) : [];
+      if (previous && original.length !== 1) throw new Error('Expected exactly one matching original task.');
+      if (match(name).some(row => !original.length || row._r !== original[0]._r)) throw new Error('Task name already exists.');
+      const row = previous ? original[0]._r : tlNewRow_(sh, table, '');
+      const skipped = tlWrite_(sh, table, row, {task: name}, true);
+      if (skipped.length) throw new Error('Task cell is protected by a formula.');
+      SpreadsheetApp.flush();
+      return row;
+    });
+    tsTouch_(pid, TS_TITLE_);
+    const food = fcFollow_(pid, fcTlChanges_([{before: {task: previous}, values: {task: name}}]));
+    const found = zbProjectTimelineRows_(pid).rows.filter(item => item.task === name);
+    return fcOrphansOut_({verified: found.length === 1 && found[0]._r === savedRow, row: savedRow, task: name}, food);
+  },
+  check: (r, result) => ({ ok: result.verified === true, evidence: result })
+};
+ZB_GPT_ACTIONS_.push('project_timeline_rows', 'project_timeline_task_save');
+
+function zbTimelineTables_(pid, title) {
+  const range = tlSheet_(pid, true).getDataRange();
+  const tables = timelineTables_(range.getDisplayValues(), range.getFormulas());
+  if (!title) return {tables: tables.map(t => ({title: t.title, columns: t.columns}))};
+  const matches = tables.filter(t => t.title === title);
+  if (matches.length !== 1) throw new Error('Select one existing Timeline table by its exact title.');
+  return matches[0];
+}
+ZB_ACTIONS_.timeline_tables = {
+  kind: 'read', needsProject: true, schema: {table: {type: 'string', nonBlank: true, max: 80}},
+  run: r => {
+    const t = zbTimelineTables_(r.project_id, r.args.table);
+    return r.args.table ? {title: t.title, columns: t.columns, rows: t.rows} : t;
+  }
+};
+function zbTimelineValueMatches_(column, shown, wanted) {
+  if (tlSameShown_(shown, wanted)) return true;
+  if (/date/.test(column)) {
+    const iso = /^(\d{4})-(\d\d)-(\d\d)$/.exec(wanted);
+    const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(shown);
+    if (iso && us) return +iso[1] === +us[3] && +iso[2] === +us[1] && +iso[3] === +us[2];
+  }
+  return /^(time|start|end|start time|end time)$/.test(column) &&
+    /^t\d+$/.test(zbTtKey_('TIME', shown)) && zbTtKey_('TIME', shown) === zbTtKey_('TIME', wanted);
+}
+ZB_ACTIONS_.timeline_row_save = {
+  kind: 'write', needsProject: true, retrySafe: false,
+  schema: {table: {type: 'string', required: true, max: 80}, key_column: {type: 'string', required: true, max: 100},
+    values: {type: 'object', required: true, minKeys: 1}, before: {type: 'object', minKeys: 1},
+    row: {type: 'number', min: 1}},
+  run: r => {
+    const a = r.args, pid = r.project_id, key = norm_(a.key_column);
+    projectDoneLock_(pid);
+    const saved = locked_(() => {
+      const t = zbTimelineTables_(pid, a.table), sh = tlSheet_(pid, true);
+      const headers = t.columns.map(norm_);
+      if (new Set(headers).size !== headers.length || !headers.includes(key)) throw new Error('Ambiguous or missing identity column.');
+      const values = Object.create(null);
+      for (const [label, value] of Object.entries(a.values)) {
+        const k = norm_(label);
+        if (!headers.includes(k) || Object.hasOwn(values,k) || ['task id','__proto__','constructor','prototype'].includes(k)) throw new Error('Invalid editable column: ' + label);
+        if (typeof value !== 'string' || value.length > 2000 || /^\s*[=+@]/.test(value)) throw new Error('Use plain text cell values.');
+        values[k] = value;
+      }
+      if (!values[key] || !values[key].trim()) throw new Error('Include a nonblank identity value.');
+      const rows = t.rows.filter(x => !x._group);
+      let previous;
+      if (a.row !== undefined || a.before !== undefined) {
+        previous = rows.find(x => x._r === a.row);
+        if (!previous || !a.before || !headers.every(k => Object.hasOwn(a.before,k) && previous[k] === a.before[k])) throw new Error('Row changed. Read the table again.');
+        if ((previous._f || []).some(k => Object.hasOwn(values,k))) throw new Error('The edit includes a formula column.');
+      }
+      if (rows.some(x => (!previous || x._r !== previous._r) && norm_(x[key]) === norm_(values[key]))) throw new Error('Identity already exists.');
+      // CAN-TIM-002 and CAN-FOOD-001: linked Food Count activities use the task name.
+      if (t.title === TS_TITLE_ && (!previous || Object.hasOwn(values,'task'))) {
+        if (!String(values.task || '').trim()) throw new Error('A task name is required.');
+        if (rows.some(x => x._r !== (previous && previous._r) && norm_(x.task) === norm_(values.task))) throw new Error('Task name already exists.');
+      }
+      tlPid_ = pid;
+      const native = tlFind_(sh,t.title);
+      tlDates_(native,previous ? previous._r : 0,values);
+      if (t.title === CT_TITLE_ && !previous) {
+        if (key !== 'name') throw new Error('Use NAME to identify a Call Time row.');
+        const cells = native.keys.map(k => values[k] || '');
+        const row = tlPut_(sh,native,[cells],'append');
+        auditNote_('Added',{sheet:sh.getParent().getName(),tab:sh.getName() + ' › ' + t.title,row:row},
+          'Call Time rows',pid,'(rows)',String(native.rows.length),String(native.rows.length + 1));
+        SpreadsheetApp.flush();
+        return {row:row,before:{},values:values};
+      }
+      const row = previous ? previous._r : tlNewRow_(sh,native,'');
+      const skipped = tlWrite_(sh,native,row,values,true);
+      SpreadsheetApp.flush();
+      if (skipped.length) throw new Error('Formula cells skipped. Read the row before retrying.');
+      return {row: row, before: previous || {}, values: values};
+    });
+    tsTouch_(pid,a.table);
+    const food = a.table === TS_TITLE_ ? fcFollow_(pid,fcTlChanges_([saved])) : null;
+    const matches = zbTimelineTables_(pid,a.table).rows.filter(x => !x._group && norm_(x[key]) === norm_(saved.values[key]));
+    const verified = matches.length === 1 && matches[0]._r === saved.row && Object.keys(saved.values).every(k => zbTimelineValueMatches_(k,matches[0][k],saved.values[k]));
+    return fcOrphansOut_({table:a.table,row:saved.row,verified:verified},food);
+  },
+  check: (r,result) => ({ok: result.verified === true, evidence: result})
+};
+ZB_GPT_ACTIONS_.push('timeline_tables','timeline_row_save');
+
 /* GPT-CATALOG-READS-2026-11-13 (Kiko 12 Nov 23:30Z "Please add supplier details in mcp", 23:30Z "Read only"; 13 Nov 00:51Z card:
  * "Selling prices only"). ChatGPT reads, never writes, three things:
  * - supplier_lookup: Cue's existing supplier search (AiVendor.gs; no bank details, TINs or phones), now open to ChatGPT too.
@@ -3084,7 +3248,8 @@ ZB_ACTIONS_.draft_add = {
     project_id: { type: 'string', re: ZB_PID_RE_ }, item: { type: 'string', max: 300 }, supplier: { type: 'string', max: 150 },
     thread_id: { type: 'string', re: /^[0-9a-f]{6,32}$/i },   // CLIENT-QUESTION-2026-11-18: the client's Gmail thread in Kiko's mailbox, when known
     subject: { type: 'string', max: 250 }, body: { type: 'string', max: 6000 },
-    lines: { type: 'array', minItems: 1, maxItems: 100, items: ZB_AGD_LINE_ }, replaces: { type: 'string', re: /^DRF-\d{4,6}$/ } },
+    lines: { type: 'array', minItems: 1, maxItems: 100, items: ZB_AGD_LINE_ }, replaces: { type: 'string', re: /^DRF-\d{4,6}$/ },
+    reply_by: { type: 'string', re: /^\d{4}-\d{2}-\d{2}$/ } },   // RFQ-REPLY-BY-2026-12-01: an RFP's reply-by date (AgentDrafts.gs)
   run: (r) => { try { return agdAdd_(r); } catch (e) { return zbGptRefusal_(e); } },
   check: (r, res) => res && res.refused ? { ok: false, rejected: true, error: res.refused }
     : res && res.draft_id ? { ok: true, evidence: { draft_id: res.draft_id, status: res.status } } : { ok: false, error: 'the draft save gave no answer' }
