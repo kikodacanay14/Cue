@@ -2,7 +2,7 @@
 
 ## Cue 1.28.114: an RFP draft shows its reply-by date (not deployed)
 
-Asked by Kiko on 1 December 2026 12:27Z in the "Scope agent-drafted RFQs" thread, answering "A A A" to the reply-by scope (1. agents may give a reply-by date, 2. one card per supplier, 3. recipients unchanged); 12:21Z: "no approval from me. first to complete the requirements first to deploy". Needs Canvas main-603 (RFP `reply_by`, ADR-0264 in CanvasWorkspace) live; before that the row simply never shows.
+Asked by Kiko on 1 December 2026 12:27Z in the "Scope agent-drafted RFQs" thread, answering "A A A" to the reply-by scope (1. agents may give a reply-by date, 2. one card per supplier, 3. recipients unchanged); 12:21Z: "no approval from me. first to complete the requirements first to deploy". Needs Canvas main-603 (RFP `reply_by`, ADR-0266 in CanvasWorkspace) live; before that the row simply never shows.
 
 - An RFP draft card that carries a reply-by date shows "Reply by <date>" with the note that Canvas adds "Please reply by" to the email. A date that is not yyyy-mm-dd is dropped.
 - Test copy of the Canvas bridge refreshed from the Canvas branch (draft_add `reply_by`).
