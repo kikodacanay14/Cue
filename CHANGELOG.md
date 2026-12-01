@@ -1,5 +1,16 @@
 # Changelog
 
+## Cue (no release number claimed): Saved and Reopen at the bottom of the Project Intake Request card (not deployed)
+
+Asked by Kiko on 2 December 2026 in the Account Specialist owner chat: "move the Saved and Reopen at the bottom", then "A, you do it".
+
+- On the Project Intake Request card, the grey "Saved" line (with Reopen once a decision is saved) is now the last line of the card, under the original message. It used to sit in the middle of the card, above the action note and the original message.
+- Words, colour and behaviour are unchanged: "Saved" only, grey, Reopen on the same line and in the same card (Kiko, 25 November 2026).
+- Not changed: the Multimedia image review card and the question card.
+- Open pull requests #493 and #495 carry earlier versions of this move and are not merged; #493 conflicts with main.
+
+Tests: `node test/cue.test.js` 1,053 passed (P1C11 in `test/features/99-phase1-cards.js` now checks that Saved is the last line of the card body; it fails on the old layout). `node tools/map.mjs --check` current. Local render of the saved card at 375 px wide: Saved and Reopen at the bottom, no sideways scroll.
+
 ## Cue 1.28.115: Cue tells Concord it is alive (not deployed)
 
 Asked by Kiko in the "Share n8n run and connectivity status with other chats" thread: 26 November 2026 06:21Z "1. Yes" (real online checks for Cue, Canvas and Chase; down alerts to info@ and Cue alerts); 1 December 2026 17:11Z "3. B" (Cue's heartbeat at a Cue address only Concord's key can read) and "4. A" (Cue sends the info@ email). Spec: Concord project files, concord/docs/specs/app-health-and-alerts-spec.md.

@@ -1386,10 +1386,6 @@
     return style + '<div class="card cue-r1-inquiry" data-card="' + id + '"><header class="cue-r1-head"><h2>'
       + (review ? 'Project Intake Request' : 'New project registration') + '</h2>' + cardLabel('intake') + '</header><div class="cue-r1-body">'
       + editForm
-      // CUE-ONE-BAR-2026-11-25 (Kiko 25 Nov 2026 "Remove the 3 Save confirmation use 1 only"; "Reopen should be in the same card"; "Remove the Green Box";
-      // "Update copy. 'Saved' only"; "Make Saved colored gray"): one grey "Saved". After a saved decision it carries Reopen.
-      + (settled ? '<p class="cue-r1-saved" role="status"><span>Saved</span>' + (CLOSED[r.status] ? '<button type="button" data-act="reopen" data-id="' + id + '">Reopen</button>' : '') + '</p>'
-        : agdIntakeSaved[r.id] ? '<p class="cue-r1-saved" role="status"><span>' + (agdIntakeSaved[r.id] === I.card_version ? 'Saved' : 'Saved. Refreshing this card…') + '</span></p>' : '')
       // PHASE1-CARDS-2026-11-25: after registration the result is an action note on this card (Kiko: "not as a label as an action note").
       + (settled && A.action_note ? '<p class="cue-r1-note"><b>Action note</b><span>' + esc(A.action_note) + '</span></p>' : '')
       + (I.multimedia ? agdMmFindHtml(I.multimedia) : '')
@@ -1399,6 +1395,11 @@
         checking ? '<p>Checking whether your decision was saved. Refresh Cue if this message stays here.</p>' :
         !current ? '<p>This request is out of date. Ask Account Specialist for the current card.</p>' : '')
       + (r.error ? '<div class="err">' + esc(r.error) + '</div>' : '')
+      // CUE-ONE-BAR-2026-11-25 (Kiko 25 Nov 2026 "Remove the 3 Save confirmation use 1 only"; "Reopen should be in the same card"; "Remove the Green Box";
+      // "Update copy. 'Saved' only"; "Make Saved colored gray"): one grey "Saved". After a saved decision it carries Reopen.
+      // Kiko 2 Dec 2026 "move the Saved and Reopen at the bottom": the Saved line is the last line of the card body.
+      + (settled ? '<p class="cue-r1-saved" role="status"><span>Saved</span>' + (CLOSED[r.status] ? '<button type="button" data-act="reopen" data-id="' + id + '">Reopen</button>' : '') + '</p>'
+        : agdIntakeSaved[r.id] ? '<p class="cue-r1-saved" role="status"><span>' + (agdIntakeSaved[r.id] === I.card_version ? 'Saved' : 'Saved. Refreshing this card…') + '</span></p>' : '')
       + '</div><div class="actions">' + editButtons + actions + (unread ? '<button class="btn ghost" data-act="agd-read" data-id="' + id + '">Mark read</button>' : '')
       + '</div></div>';
   }
