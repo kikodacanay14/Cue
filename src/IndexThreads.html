@@ -382,14 +382,25 @@
       if (!original || !original.size || original.size > MAX.each) return addLocal('Cue', 'Attach an original document up to 10 MB.');
       if (box.dataset.intakeReading) return;
       box.dataset.intakeReading = '1';
-      var reader = new FileReader();
-      reader.onload = function () {
-        delete box.dataset.intakeReading;
-        if (pending[0] !== attachment || box.value.trim() !== t) return;
-        send(t, [{name:original.name, type:original.type || attachment.type, data:String(reader.result).split(',')[1]}], '', '', undefined, box);
-      };
-      reader.onerror = function () { delete box.dataset.intakeReading; addLocal('Cue', 'Could not read ' + original.name + '.'); };
-      reader.readAsDataURL(original);
+      call('cueManualIntakePermission', [], function (access) {
+        if (pending[0] !== attachment || box.value.trim() !== t) { delete box.dataset.intakeReading; return; }
+        if (access.status !== 'granted' && access.status !== 'staging') {
+          delete box.dataset.intakeReading;
+          $('manual-intake-status').textContent = access.message + ' ';
+          $('manual-intake-settings').href = access.pageUrl;
+          $('manual-intake-access').hidden = false;
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          delete box.dataset.intakeReading;
+          if (pending[0] !== attachment || box.value.trim() !== t) return;
+          $('manual-intake-access').hidden = true;
+          send(t, [{name:original.name, type:original.type || attachment.type, data:String(reader.result).split(',')[1]}], '', '', undefined, box);
+        };
+        reader.onerror = function () { delete box.dataset.intakeReading; addLocal('Cue', 'Could not read ' + original.name + '.'); };
+        reader.readAsDataURL(original);
+      }, function(e) { delete box.dataset.intakeReading; alertErr(e); });
       return;
     }
     if (files.some(function(f) { return !TYPES[f.type]; })) return addLocal('Cue', 'Use @manual intake for this document format.', ref);
@@ -584,6 +595,8 @@
     tagErr(''); return true;
   }
   function tagOpen() {
+    if (!manualIntake($('box').value)) $('manual-intake-access').hidden = true;
+    if ($('manual-intake-access').hidden) $('manual-intake-status').textContent = '';
     var v = $('box').value, m = v.match(/^@([^\n]*)$/), q = m ? tagNorm(m[1]) : null;
     var list = q === null ? [] : tagAgents().filter(function (a) { return [agdLabel(a.agent), a.agent].some(function (x) { var n = tagNorm(x); return n.slice(0, q.length) === q && q.length <= n.length && !(q === n && / $/.test(v)); }); });
     if (q !== null && q !== 'manual intake' && 'manual intake'.indexOf(q) === 0) list.push({agent:'manual intake'});

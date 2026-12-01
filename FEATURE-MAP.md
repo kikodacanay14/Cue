@@ -3,8 +3,8 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 88 server files, 1751 top-level names, 45 task kinds, 36 word checks before the
-chat call, 19 background jobs in the 5-minute trigger, 116 page-to-server functions, 92 bridge actions in the Canvas bridge copy.
+Counts: 89 server files, 1754 top-level names, 45 task kinds, 36 word checks before the
+chat call, 19 background jobs in the 5-minute trigger, 117 page-to-server functions, 92 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
 
@@ -148,7 +148,7 @@ not calls per run. "Used by" and "Uses" count other files.
 
 | File | Canvas bridge actions | Sheet tabs | GPT sites | Claude sites | Used by | Uses |
 |---|---|---|---|---|---|---|
-| `Cue.gs` | `from`, `project`, `requirement`, `search_projects`, `status` | Chat, Requests | 0 | 0 | 81 | 54 |
+| `Cue.gs` | `from`, `project`, `requirement`, `search_projects`, `status` | Chat, Requests | 0 | 0 | 82 | 55 |
 | `CueAccred.gs` | `from`, `subject` | Requests | 0 | 0 | 4 | 7 |
 | `CueAdmin.gs` | `number` | Job Runs, Triage rules | 0 | 0 | 5 | 11 |
 | `CueAdminCanvas.gs` | `mobile`, `run_now_list`, `run_now_send`, `sn_board`, `sn_items`, `sn_prepare`, `sn_send`, `subject` |  | 0 | 0 | 3 | 5 |
@@ -166,7 +166,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueCeCost.gs` | `ce_lines`, `ce_update_costs`, `number`, `search_projects`, `unit_cost` | Requests | 1 | 0 | 3 | 8 |
 | `CueChange.gs` | `list_project_files`, `project` | Requests | 1 | 0 | 4 | 7 |
 | `CueChannels.gs` |  | Chat | 0 | 0 | 3 | 1 |
-| `CueCheck.gs` | `accreditation_gaps`, `ar_email`, `canvas_link`, `ce_lines`, `claim_plan`, `client_check`, `client_status`, `crew_docs`, `crew_docs_job`, `crew_docs_send`, `expense_evidence`, `finance_snapshot`, `find_similar_projects`, `get_project`, `get_project_board`, `get_readiness`, `inbox_new`, `intake_evidence`, `list_project_files`, `list_unsigned_docs`, `mail_waiting`, `overdue_billings`, `rfp_outbox`, `search_projects`, `send_doc_reminder`, `send_payment_chasers`, `service_desk_new`, `status_digest`, `supplier_check`, `supplier_lookup` | Requests | 0 | 0 | 5 | 41 |
+| `CueCheck.gs` | `accreditation_gaps`, `ar_email`, `canvas_link`, `ce_lines`, `claim_plan`, `client_check`, `client_status`, `crew_docs`, `crew_docs_job`, `crew_docs_send`, `expense_evidence`, `finance_snapshot`, `find_similar_projects`, `get_project`, `get_project_board`, `get_readiness`, `inbox_new`, `intake_evidence`, `list_project_files`, `list_unsigned_docs`, `mail_waiting`, `overdue_billings`, `rfp_outbox`, `search_projects`, `send_doc_reminder`, `send_payment_chasers`, `service_desk_new`, `status_digest`, `supplier_check`, `supplier_lookup` | Requests | 0 | 0 | 5 | 42 |
 | `CueCheckKey.gs` |  |  | 0 | 0 | 2 | 0 |
 | `CueCheckPost.gs` |  |  | 0 | 0 | 0 | 2 |
 | `CueCommands.gs` | `status` |  | 0 | 0 | 3 | 37 |
@@ -200,8 +200,9 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueMailAlerts.gs` | `from`, `subject` |  | 0 | 0 | 2 | 6 |
 | `CueMailChat.gs` | `phone` | Requests | 0 | 1 | 3 | 9 |
 | `CueMailTypes.gs` |  | Triage rules, Triage types | 0 | 0 | 4 | 4 |
-| `CueManualIntake.gs` |  |  | 0 | 0 | 2 | 2 |
-| `CueManualMailbox.gs` |  |  | 0 | 0 | 1 | 2 |
+| `CueManualAccess.gs` |  |  | 0 | 0 | 3 | 2 |
+| `CueManualIntake.gs` |  |  | 0 | 0 | 3 | 2 |
+| `CueManualMailbox.gs` |  |  | 0 | 0 | 1 | 3 |
 | `CueMessenger.gs` | `mobile` | Chat, Requests | 0 | 0 | 6 | 7 |
 | `CueMorning.gs` | `client_status`, `pay_day_due`, `status` | Requests | 0 | 0 | 10 | 13 |
 | `CueMsgTemplates.gs` |  |  | 0 | 0 | 1 | 6 |
@@ -249,7 +250,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueSheet_` | `Cue.gs` | 47 |
 | `cueLocked_` | `Cue.gs` | 46 |
 | `cueBridge_` | `CueBridge.gs` | 42 |
-| `cueOwner_` | `Cue.gs` | 38 |
+| `cueOwner_` | `Cue.gs` | 39 |
 | `cueLoad_` | `Cue.gs` | 36 |
 | `cueProp_` | `Cue.gs` | 36 |
 | `cueSave_` | `Cue.gs` | 34 |
@@ -326,6 +327,7 @@ Server functions `Index.html` calls, by the file that holds them.
 - `CueGptTasks.gs`: `cueGtAct`, `cueGtClose`, `cueGtDraftAll`
 - `CueHelp.gs`: `cueHelpAct`
 - `CueMailTypes.gs`: `cueAdminTypeSender`, `cueAdminTypes`, `cueAdminTypesSave`
+- `CueManualAccess.gs`: `cueManualIntakePermission`
 - `CueMessenger.gs`: `cueMsgrConnect`, `cueMsgrFinish`, `cueMsgrKey`, `cueMsgrSave`
 - `CueMsgTemplates.gs`: `cueAdminTemplatePreview`, `cueAdminTemplateSave`, `cueAdminTemplateTest`, `cueAdminTemplates`
 - `CueNewMail.gs`: `cueNmItem`

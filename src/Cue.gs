@@ -47,6 +47,7 @@ const CUE_LEASE_MS_ = 5 * 60 * 1000;               // one run at a time per requ
 function doGet(e) {
   cueOwner_();
   const q = (e && e.parameter) || {};
+  if (q.view === 'manual-intake-access') return cueManualAccessPage_();
   if (q.code && q.state) return cueTtCallback_(q);   // TickTick sign-in comes back here (CueTickTick.gs)
   // CUE-TODAY: Canvas Home's hidden frame. It draws nothing; it hands the Today rows to Canvas, which draws the card (CueToday.gs).
   if (q.view === 'today') return HtmlService.createHtmlOutputFromFile('Today').setTitle('Cue Today').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);

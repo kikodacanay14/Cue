@@ -35,6 +35,15 @@ function manualMailboxHarness_() {
   const t=sandbox(), sheets=new Map(), inbox=[], checks={inserts:0,reads:0,ambiguous:false,searchFails:false,body:null};
   t.ctx.cueChat_=()=>{};
   t.ctx.ScriptApp.getScriptId=()=>'1YfI_9bhIFaEntRVR8EPNSYFUH2ZmoLo-oqtkr8b-qTj-FbBgkpsExq5d';
+  t.ctx.ScriptApp.AuthMode={FULL:'FULL'};
+  t.ctx.ScriptApp.AuthorizationStatus={REQUIRED:'REQUIRED',NOT_REQUIRED:'NOT_REQUIRED'};
+  t.ctx.ScriptApp.getAuthorizationInfo=(mode,scopes)=>{
+    assert.equal(mode,'FULL');
+    assert.deepStrictEqual(Array.from(scopes),['https://www.googleapis.com/auth/gmail.modify']);
+    return {getAuthorizationStatus:()=>checks.permissionRequired?'REQUIRED':'NOT_REQUIRED',
+      getAuthorizationUrl:()=>checks.grantUrl || 'https://accounts.google.com/o/oauth2/auth?state=synthetic'};
+  };
+  t.ctx.cueAccess_=()=>({checked:true,have:checks.scopeMismatch?['gmail.readonly']:['gmail.modify']});
   t.ctx.Utilities.Charset={UTF_8:'UTF-8'};
   t.ctx.SpreadsheetApp.openById=id=>{
     assert.equal(id,'1BYVoRfiOsDMEQhefnsH6m4K472vEeD7hADMtM-c9ino');
@@ -172,4 +181,26 @@ test('MI8: uncertain response and unsafe provider text preserve the original cla
   h.checks.rejection=null;
   assert.match(h.send().reply,/awaiting verification/);
   assert.equal(h.checks.inserts,0);
+});
+
+test('MI9: grant check retains existing permissions, only exposes Google consent URL on the targeted page and makes zero inbox changes',()=>{
+  const h=manualMailboxHarness_();
+  h.checks.permissionRequired=true;
+  assert.equal(h.ctx.cueManualIntakePermission().status,'required');
+  assert.equal(h.ctx.cueManualIntakePermission().url,undefined);
+  assert.match(h.ctx.cueManualGrant_(true).url,/^https:\/\/accounts\.google\.com\//);
+  h.checks.grantUrl='https://accounts.google.com.example.test/consent';
+  assert.equal(h.ctx.cueManualGrant_(true).url,undefined);
+  assert.throws(h.send,/Google requires your approval/);
+  h.checks.permissionRequired=false;
+  h.checks.scopeMismatch=true;
+  assert.equal(h.ctx.cueManualIntakePermission().status,'unverified');
+  assert.equal(h.ctx.cueManualGrant_(true).url,undefined);
+  assert.throws(h.send,/does not allow an inbox import/);
+  assert.equal(h.inbox.length,0);
+  assert.equal(h.sheets.size,0);
+  h.checks.scopeMismatch=false;
+  assert.equal(h.ctx.cueManualIntakePermission().status,'granted');
+  const page=cuePage();
+  assert.ok(page.indexOf("call('cueManualIntakePermission'") < page.indexOf('reader.readAsDataURL(original)'));
 });

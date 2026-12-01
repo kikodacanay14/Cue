@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><base target="_top"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{font:17px/1.5 "DM Sans",Arial,sans-serif;color:#24192d;max-width:36rem;margin:4rem auto;padding:0 1.5rem}h1{font-size:1.7rem}a{color:#542961}p{margin:1rem 0}</style>
+</head><body>
+<h1>Gmail access for manual intake</h1>
+<p role="status"><?= statusMessage ?></p>
+<? if (grantUrl) { ?><p><a href="<?= grantUrl ?>" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Authorize Gmail access for Cue</a></p><? } ?>
+<p><a href="<?= recheckUrl ?>">Check access again</a></p>
+</body></html>

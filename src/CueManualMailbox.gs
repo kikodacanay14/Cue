@@ -1,5 +1,7 @@
 /** Give Email Intake an actual inbox message and retrievable original attachment, without sending mail. */
 function cueLiveManualIntake_(p) {
+  const access = cueManualGrant_(false);
+  if (access.status !== 'granted') throw new Error(access.message + ' Open Check Gmail access in Cue General.');
   const mailbox = String(Gmail.Users.getProfile('me').emailAddress || '').toLowerCase();
   if (mailbox !== CUE_MI_OWNER_) throw new Error('Manual intake requires the configured Email Intake mailbox.');
   const book = SpreadsheetApp.openById(CUE_MI_BOOK_);
