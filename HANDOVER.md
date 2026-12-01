@@ -32,3 +32,5 @@ chat, Claude or Codex, leaves its work so the next chat can pick it up without a
 ## Open handover notes
 
 One line per note: date, chat, what the next chat must know, and the card or link. Remove a note once the card shows it.
+
+- 2026-12-01, Finance: `@manual intake` is built and tested on the isolated Cue staging project. The Atlas Harbor RFP reached the Account Specialist staging inbox and the Harbor Lantern brief went to review. The staging ledger retained one project and one personal expense. [Concord feature and staging evidence](http://127.0.0.1:8775/api/feature-card?id=F-C85D6146D8834B8986F27CABB8C41C05).
