@@ -54,21 +54,6 @@ function manualMailboxHarness_() {
       if (checks.searchFails) throw Error('Gmail search unavailable');
       return {messages:inbox.filter(m=>opts.q.includes(m.rfc)).map(m=>({id:m.id}))};
     },
-    insert(body,user){
-      assert.equal(user,'me');
-      assert.equal(Array.from(body.labelIds).join(','),'INBOX');
-      const source=Buffer.from(body.raw,'base64url').toString(), rfc=source.match(/Message-ID: <([^>]+)>/)[1];
-      const key=source.match(/X-Cue-Intake-Job: (mi_[a-f0-9]+)/)[1];
-      const lastPart=source.split('Content-Disposition: attachment;')[1];
-      const data=lastPart.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--cue_')[0].replace(/\s/g,'');
-      if (checks.rejection) throw Object.assign(Error('Rejected by Gmail'),{code:checks.rejection});
-      const filename=decodeURIComponent(source.match(/filename\*=UTF-8''([^\r]+)\r\n/)[1]);
-      const id='1920a2'+inbox.length;
-      inbox.push({id,rfc,key,data,source,filename});
-      checks.inserts++;
-      if (checks.ambiguous) throw Error('Unknown insert result');
-      return {id};
-    },
     get(user,id) {
       const m=inbox.find(m=>m.id===id);
       return {id,labelIds:['INBOX'],payload:{headers:[{name:'Message-ID',value:'<'+m.rfc+'>'},{name:'X-Cue-Intake-Job',value:m.key}],
@@ -79,6 +64,28 @@ function manualMailboxHarness_() {
       checks.reads++;
       return {data:checks.body || inbox.find(m=>m.id===id).data};
     }}
+  };
+  t.ctx.UrlFetchApp.fetch=(url,request)=>{
+    assert.equal(url,'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages?uploadType=multipart&internalDateSource=receivedTime&fields=id');
+    assert.equal(request.method,'post');
+    assert.equal(request.followRedirects,false);
+    assert.equal(request.muteHttpExceptions,true);
+    assert.equal(request.headers.Authorization,'Bearer oauth-token');
+    const boundary=request.contentType.match(/^multipart\/related; boundary="([^"]+)"$/)[1];
+    const parts=request.payload.split('--'+boundary);
+    assert.equal(parts.length,4);
+    assert.equal(JSON.parse(parts[1].split('\r\n\r\n')[1]).labelIds.join(','),'INBOX');
+    const source=parts[2].replace(/^\r\nContent-Type: message\/rfc822\r\n\r\n/,'');
+    const rfc=source.match(/Message-ID: <([^>]+)>/)[1], key=source.match(/X-Cue-Intake-Job: (mi_[a-f0-9]+)/)[1];
+    const lastPart=source.split('Content-Disposition: attachment;')[1];
+    const data=lastPart.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--cue_')[0].replace(/\s/g,'');
+    if (checks.rejection) return resp(checks.rejection,{error:{errors:[{reason:checks.reason || 'insufficientPermissions'}],message:'PRIVATE CONTENT'}});
+    const filename=decodeURIComponent(source.match(/filename\*=UTF-8''([^\r]+)\r\n/)[1]);
+    const id='1900000000000'+inbox.length;
+    inbox.push({id,rfc,key,data,source,filename});
+    checks.inserts++;
+    if (checks.ambiguous) throw Error('Unknown insert result');
+    return resp(200,{id});
   };
   t.ctx.Gmail={Users:{getProfile:()=>({emailAddress:'kikodacanay@blankspaceevent.com'}),Messages:messages}};
   const file={name:'Büro—brief.pdf',type:'application/pdf',data:Buffer.from('This is an event brief.').toString('base64')};
@@ -141,7 +148,8 @@ test('MI6: live routed status requires all real receiver receipts bound to this 
 test('MI7: explicit Gmail refusal is surfaced and can be retried; a 10 MiB original is preserved byte-for-byte',()=>{
   const h=manualMailboxHarness_();
   h.checks.rejection=403;
-  assert.throws(h.send,/Gmail refused the inbox import \(HTTP 403\)/);
+  assert.throws(h.send,/Gmail refused the inbox import \(HTTP 403 insufficientPermissions\)/);
+  assert.equal(Array.from(h.sheets.values())[0].row[8],'HTTP 403 insufficientPermissions');
   assert.equal(h.inbox.length,0);
   h.checks.rejection=null;
   assert.match(h.send().reply,/queued/);
@@ -151,4 +159,17 @@ test('MI7: explicit Gmail refusal is surfaced and can be retried; a 10 MiB origi
   h.file.data=Buffer.alloc(10*1024*1024+1,0xa7).toString('base64');
   assert.throws(h.send,/10 MB/);
   assert.equal(h.inbox.length,2);
+});
+
+test('MI8: uncertain response and unsafe provider text preserve the original claim without leaking content',()=>{
+  const h=manualMailboxHarness_();
+  h.checks.rejection=503;
+  h.checks.reason='Private user@example.com';
+  assert.throws(h.send,/did not confirm the inbox import \(HTTP 503\)/);
+  const s=Array.from(h.sheets.values())[0];
+  assert.equal(s.row[0],'inserting');
+  assert.equal(s.row[8],'HTTP 503');
+  h.checks.rejection=null;
+  assert.match(h.send().reply,/awaiting verification/);
+  assert.equal(h.checks.inserts,0);
 });

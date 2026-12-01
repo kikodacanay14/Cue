@@ -26,7 +26,9 @@ function cueLiveManualIntake_(p) {
     if (found.length) messageId = found[0].id;
     // After an ambiguous insert the stored claim can only recover the original. Never insert again.
     else if (claim.state === 'prepared') {
-      const raw = cueManualMime_(p, stableId);
+      const mimeMessage = cueManualMime_(p, stableId);
+      // Acquire the credential before claiming the irreversible inbox insertion.
+      const token = ScriptApp.getOAuthToken();
       const mayInsert = cueLocked_(() => {
         const cell = claim.sheet.getRange('A1');
         if (cell.getValue() !== 'prepared') return false;
@@ -34,18 +36,19 @@ function cueLiveManualIntake_(p) {
         return true;
       });
       if (mayInsert) {
-        try { messageId = Gmail.Users.Messages.insert({labelIds:['INBOX'],raw},'me').id; }
+        try { messageId = cueInsertManualMessage_(p.job, mimeMessage, token); }
         catch (e) {
-          // Retry only a definite rejection before Gmail accepted the body. Unknown outcomes must first find the copy by Message-ID.
-          const message = String(e && e.message || e);
-          const code = Number(e && (e.code || (e.details && e.details.code))) ||
-            Number((/\b(?:HTTP|status(?: code)?)\s*[:=]?\s*(400|401|403|413|415|429)\b/i.exec(message) || [])[1]);
-          if ([400,401,403,413,415,429].includes(code) || /insufficient (?:authentication scopes|permission)|invalid (?:argument|mime)|request entity too large|not authorized to call/i.test(message)) {
+          // Only a rejection returned by Google is evidence that Gmail did not accept the document.
+          const code = Number(e && e.httpStatus);
+          const diagnostic = code ? 'HTTP ' + code + (e.gmailReason ? ' ' + e.gmailReason : '') : 'No HTTP response';
+          claim.sheet.getRange('I1').setValue(diagnostic);
+          if ([400,401,403,404,405,411,413,414,415,422,429].includes(code)) {
             claim.sheet.getRange('A1').setValue('prepared');
             SpreadsheetApp.flush();
-            throw new Error('Gmail refused the inbox import' + (code ? ' (HTTP ' + code + ')' : '') + '. Check Gmail access and document size before retrying. Nothing was routed.');
+            throw new Error('Gmail refused the inbox import (' + diagnostic + '). Nothing was routed.');
           }
-          throw new Error('Gmail did not confirm the inbox import. Reattach the same document and context to check for the original copy.');
+          SpreadsheetApp.flush();
+          throw new Error('Gmail did not confirm the inbox import (' + diagnostic + '). Reattach the same document and context to check for the original copy.');
         }
       }
     }
@@ -58,6 +61,28 @@ function cueLiveManualIntake_(p) {
   claim.sheet.getRange('A1').setValue('ready');
   SpreadsheetApp.flush();
   return cueLiveManualReply_(p, String(messageId), claim.sheet.getRange('F1').getValue());
+}
+
+function cueInsertManualMessage_(job, mimeMessage, token) {
+  // Gmail's media insert API accepts RFC 822 data and label metadata in one request.
+  const boundary = 'cue_http_' + job;
+  const body = ['--' + boundary,'Content-Type: application/json; charset=UTF-8','',
+    JSON.stringify({labelIds:['INBOX']}),'--' + boundary,'Content-Type: message/rfc822','',
+    mimeMessage,'--' + boundary + '--',''].join('\r\n');
+  const response = UrlFetchApp.fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages?uploadType=multipart&internalDateSource=receivedTime&fields=id', {
+    method:'post',headers:{Authorization:'Bearer ' + token},contentType:'multipart/related; boundary="' + boundary + '"',
+    payload:body,muteHttpExceptions:true,followRedirects:false
+  });
+  const code = response.getResponseCode();
+  let result;
+  try { result = JSON.parse(response.getContentText()) || {}; } catch (ignored) { result = {}; }
+  if (code >= 200 && code < 300 && /^[a-f0-9]{12,32}$/i.test(String(result.id || ''))) return result.id;
+  const error = new Error('Gmail did not return a confirmed message ID.');
+  error.httpStatus = code;
+  const apiError = result.error || {};
+  const reasons = [].concat(apiError.errors || [],apiError.details || []).map(x=>x && x.reason).concat(apiError.status);
+  error.gmailReason = reasons.find(v=>typeof v === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(v)) || '';
+  throw error;
 }
 
 function cueManualMime_(p, stableId) {
@@ -73,7 +98,7 @@ function cueManualMime_(p, stableId) {
     '--' + boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',fold(base64(p.note || '')),
     '--' + boundary,'Content-Type: ' + mime,'Content-Disposition: attachment; filename="' + fallback + '";',
     " filename*=UTF-8''" + filename,'Content-Transfer-Encoding: base64','',fold(p.data),'--' + boundary + '--',''];
-  return Utilities.base64EncodeWebSafe(msg.join('\r\n'), Utilities.Charset.UTF_8);
+  return msg.join('\r\n');
 }
 
 function cueVerifyManualOriginal_(id, stableId, p) {
