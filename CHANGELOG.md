@@ -1,5 +1,16 @@
 # Changelog
 
+## Cue 1.28.115: Cue tells Concord it is alive (not deployed)
+
+Asked by Kiko in the "Share n8n run and connectivity status with other chats" thread: 26 November 2026 06:21Z "1. Yes" (real online checks for Cue, Canvas and Chase; down alerts to info@ and Cue alerts); 1 December 2026 17:11Z "3. B" (Cue's heartbeat at a Cue address only Concord's key can read) and "4. A" (Cue sends the info@ email). Spec: Concord project files, concord/docs/specs/app-health-and-alerts-spec.md.
+
+- Cue's 5-minute trigger posts a heartbeat to the cue-alerts Worker, at most every 15 minutes (src/CueConcord.gs).
+- While Concord is not paired, Cue opens a 10-minute pairing window on the Worker once a day; Concord hands over its own key. No key is pasted anywhere.
+- cue-alerts Worker: new routes /beat, /concord/open, /concord/pair, /concord/beat (Concord's key only), /concord/alert (phone alert plus a queued info@ email, one per outage) and /concord/mail (Cue only). Needs the "Deploy worker" workflow (worker=alerts).
+- Not in this release: Cue sending the info@ email. That waits for Kiko's yes to automatic alert emails, because Cue's mail rule is approve = send, per message.
+
+Tests: `node test/cue.test.js` 1,051 passed (4 new in `test/features/99-concord-health.js`); `node alerts/alerts-worker.test.mjs` 14 passed (2 new).
+
 ## Cue 1.28.114: an RFP draft shows its reply-by date (not deployed)
 
 Asked by Kiko on 1 December 2026 12:27Z in the "Scope agent-drafted RFQs" thread, answering "A A A" to the reply-by scope (1. agents may give a reply-by date, 2. one card per supplier, 3. recipients unchanged); 12:21Z: "no approval from me. first to complete the requirements first to deploy". Needs Canvas main-603 (RFP `reply_by`, ADR-0266 in CanvasWorkspace) live; before that the row simply never shows.

@@ -164,5 +164,41 @@ await t('CA12 the service worker runs: push text shows at once with the Cue look
   nextCalls = 0; readyAt = 99; waits.length = 0; await push(null);
   deepEq([shown[2].title, shown[2].body, shown[2].icon, nextCalls, waits], ['Cue', 'Open Cue to see what is new.', '/icon-192.png', 5, [2000, 5000, 10000, 20000]], 'generic line only after about 37 s');
 });
+await t('CA20 Concord: pairing needs Cue to open the window, works once, and a wrong or missing key is refused', async () => {
+  const KEY = 'concord-key-not-real-0123456789abcdef';
+  const concord = (path, o) => call(path, o, { Authorization: 'Bearer ' + KEY });
+  const getBeat = k => worker.fetch(new Request('https://alerts.example/concord/beat', k ? { headers: { Authorization: 'Bearer ' + k } } : {}), env);
+  assert.strictEqual((await call('/concord/pair', { key: KEY })).status, 403, 'closed until Cue opens it');
+  assert.strictEqual((await call('/concord/open')).status, 403, 'only Cue opens it');
+  deepEq(await (await cue('/concord/open')).json(), { paired: false, minutes: 10 });
+  assert.strictEqual((await call('/concord/pair', { key: 'short' })).status, 400);
+  deepEq(await (await call('/concord/pair', { key: KEY })).json(), { paired: true });
+  assert.strictEqual((await call('/concord/pair', { key: KEY + 'x' })).status, 409, 'second pairing refused');
+  deepEq(await (await cue('/concord/open')).json(), { paired: true }, 'no new window once paired');
+  for (const p of ['/concord/alert']) { assert.strictEqual((await call(p, {})).status, 403); assert.strictEqual((await cue(p, {})).status, 403, 'Cue key is not Concord key'); }
+  assert.strictEqual((await getBeat('')).status, 403); assert.strictEqual((await getBeat(env.CUE_ALERTS_KEY)).status, 403);
+  assert.strictEqual((await call('/beat')).status, 403, 'only Cue beats'); assert.strictEqual((await concord('/beat')).status, 403);
+  deepEq(await (await getBeat(KEY)).json(), { at: null }, 'no heartbeat yet');
+  const at = (await (await cue('/beat')).json()).at;
+  deepEq(await (await getBeat(KEY)).json(), { at });
+  assert.strictEqual((await call('/concord/mail', {})).status, 403); assert.strictEqual((await concord('/concord/mail', {})).status, 403);
+});
+await t('CA21 Concord alert: phones and the info@ mail queue, one per outage id, removed after Cue sends', async () => {
+  const KEY = 'concord-key-not-real-0123456789abcdef', concord = (path, o) => call(path, o, { Authorization: 'Bearer ' + KEY });
+  const c = await (await cue('/code')).json(); await call('/subscribe', { code: c.code, subscription: { endpoint: EP } });
+  assert.strictEqual((await concord('/concord/alert', { id: 'x', kind: 'sideways', name: 'Canvas' })).status, 400);
+  pushes.length = 0;
+  const down = { id: 'canvas@2026-12-01T06:00:00Z:down', kind: 'down', name: 'Canvas', detail: 'No answer', since: '2026-12-01T06:00:00Z' };
+  deepEq(await (await concord('/concord/alert', down)).json(), { phones: 1, sent: 1 });
+  deepEq(await (await concord('/concord/alert', down)).json(), { duplicate: true }, 'retry sends nothing twice');
+  assert.strictEqual(pushes.length, 1);
+  const a = (await (await call('/next', { endpoint: EP })).json()).alerts[0];
+  deepEq([a.title, a.body, a.tag], ['Canvas is offline', 'No answer', 'concord-Canvas']);
+  await concord('/concord/alert', { id: 'canvas@2026-12-01T06:00:00Z:up', kind: 'up', name: 'Canvas' });
+  const mails = (await (await cue('/concord/mail', {})).json()).mails;
+  deepEq(mails.map(m => m.title).sort(), ['Canvas is back online', 'Canvas is offline']);
+  deepEq(await (await cue('/concord/mail', { done: [down.id] })).json(), { removed: 1 });
+  deepEq((await (await cue('/concord/mail', {})).json()).mails.map(m => m.kind), ['up']);
+});
 function deepEq(a, b, m) { assert.deepStrictEqual(a, b, m); }
 console.log(n + ' alerts worker tests passed');
