@@ -1,6 +1,6 @@
 # Changelog
 
-## Cue 1.28.115: failed-job alerts show the real error code, and a failing Messenger relay alerts once (not deployed)
+## Cue 1.28.116: failed-job alerts show the real error code, and a failing Messenger relay alerts once (not deployed)
 
 Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Job failed: Messenger sign links / Canvas did not answer msgr_due (HTTan amount)"), sent by the Dev Ops coordinator. A bug fix: the alert text is wrong, no business rule changes.
 
@@ -8,7 +8,18 @@ Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Jo
 - What the alerts were: Cue's Job Runs tab shows msgr_due and read_rows each failed once (05:23Z and 05:20Z on 25 Nov), inside a window from 00:38Z to 06:14Z when Canvas answered several jobs with HTTP 500 or timed out. Every run of both jobs since then passed (last checked 19:58Z).
 - Messenger inbox alerts (Kiko 26 Nov 2026: "The messenger is frequent not a one time blip"): since 21 Nov 16:46Z the Messenger relay answers 403 to every collection, because the key Cue holds no longer matches the relay's (fixed by Connect Facebook, then Finish, in Settings › Connections › Messenger). The alert should sound once per outage, but the 5-minute tick that found the 1-minute run already collecting wrote an OK row without reaching the relay, which reset the alert, so the next failure alerted again. That tick is now skipped (no row), so a failing relay alerts once until a real collection works.
 
-Tests: `node test/cue.test.js` 1,049 passed after merging main on 1 Dec 2026 (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+Tests: `node test/cue.test.js` 1,055 passed after merging main on 1 Dec 2026 20:35Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+
+## Cue 1.28.115: Cue tells Concord it is alive (not deployed)
+
+Asked by Kiko in the "Share n8n run and connectivity status with other chats" thread: 26 November 2026 06:21Z "1. Yes" (real online checks for Cue, Canvas and Chase; down alerts to info@ and Cue alerts); 1 December 2026 17:11Z "3. B" (Cue's heartbeat at a Cue address only Concord's key can read) and "4. A" (Cue sends the info@ email). Spec: Concord project files, concord/docs/specs/app-health-and-alerts-spec.md.
+
+- Cue's 5-minute trigger posts a heartbeat to the cue-alerts Worker, at most every 15 minutes (src/CueConcord.gs).
+- While Concord is not paired, Cue opens a 10-minute pairing window on the Worker once a day; Concord hands over its own key. No key is pasted anywhere.
+- cue-alerts Worker: new routes /beat, /concord/open, /concord/pair, /concord/beat (Concord's key only), /concord/alert (phone alert plus a queued info@ email, one per outage) and /concord/mail (Cue only). Needs the "Deploy worker" workflow (worker=alerts).
+- Once paired, each tick Cue emails every queued Concord alert to info@blankspaceevent.com through its own Gmail (drafts/send), then tells the Worker it is done. Ids already mailed are remembered, so an alert is never emailed twice. This is the one exception to "approve = send, per message": Kiko, 1 December 2026 17:19Z, "Yes, auto-send alert emails only".
+
+Tests: `node test/cue.test.js` 1,053 passed (6 new in `test/features/99-concord-health.js`); `node alerts/alerts-worker.test.mjs` 14 passed (2 new).
 
 ## Cue 1.28.114: an RFP draft shows its reply-by date (not deployed)
 
