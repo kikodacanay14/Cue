@@ -108,20 +108,25 @@ function cueLiveManualReply_(p, messageId, value) {
   }
   const r = JSON.parse(value);
   const original = r.original || {};
+  const intake = r.intakeReceipt || {};
   const verified = r.job === p.job && r.sha256 === p.digest && r.messageId === messageId && Boolean(messageId)
     && original.verified === true && original.messageId === messageId && original.sha256 === p.digest
     && original.name === p.name && original.mime === p.mime && original.size === p.bytes.length
     && typeof original.attachmentId === 'string' && original.attachmentId.length > 0
     && ['inline','attachment'].includes(original.attachmentSource);
-  if (!verified || !Array.isArray(r.routes) || !r.routes.length) throw new Error('Email Intake returned an unverified routing record.');
+  if (!verified || intake.state !== 'done' || intake.messageId !== messageId || !intake.threadId
+      || !Array.isArray(intake.cardLineKinds) || !intake.cardLineKinds.length || !Array.isArray(r.routes))
+    throw new Error('Email Intake returned an unverified routing record.');
   const eligible = r.routes.filter(x=>x.eligible === true);
-  if (r.status === 'review' && !eligible.length) out.reply = p.name + ' needs review in Email Intake.';
+  if (r.status === 'review' && !r.receiver && !eligible.length && Array.isArray(r.deliveryReceipts) && !r.deliveryReceipts.length
+      && intake.cardLineKinds.every(k=>['not_routed','held','noise'].includes(k)))
+    out.reply = p.name + ' needs review in Email Intake.';
   else {
     const receipts = Array.isArray(r.deliveryReceipts) ? r.deliveryReceipts : [];
     const confirmed = eligible.every(x=>x.receiver && x.handoff_key && receipts.some(a=>
       a.verified === true && ['Dispatched','Acknowledged','Returned'].includes(a.state)
       && a.receiver === x.receiver && a.handoff_key === x.handoff_key && a.material === 'email:' + messageId));
-    if (r.status !== 'routed' || !eligible.length || !confirmed || !eligible.some(x=>x.receiver === r.receiver))
+    if (r.status !== 'routed' || !intake.cardLineKinds.includes('routed') || !eligible.length || !confirmed || !eligible.some(x=>x.receiver === r.receiver))
       throw new Error('Email Intake has not verified delivery to each receiving team.');
     out.reply = p.name + ' routed to ' + [...new Set(eligible.map(x=>x.receiver))].join(', ') + '.';
   }

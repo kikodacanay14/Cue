@@ -120,7 +120,8 @@ test('MI6: live routed status requires all real receiver receipts bound to this 
   const route={receiver:'AS',purpose:'RFP',eligible:true,handoff_key:'handoff-AS-1'};
   const receipt={receiver:'AS',handoff_key:route.handoff_key,verified:true,state:'Dispatched',material:'email:'+sheet.row[6]};
   const original={verified:true,messageId:sheet.row[6],name:h.file.name,mime:h.file.type,size:sheet.row[3],sha256:sheet.row[7],attachmentId:'attachment',attachmentSource:'attachment'};
-  const result={job:first.intake_job,sha256:sheet.row[7],messageId:sheet.row[6],original,receiver:'AS',purpose:'RFP',routes:[route],status:'routed',deliveryReceipts:[receipt]};
+  const intakeReceipt={state:'done',messageId:sheet.row[6],threadId:'thread-1',cardLineKinds:['routed']};
+  const result={job:first.intake_job,sha256:sheet.row[7],messageId:sheet.row[6],intakeReceipt,original,receiver:'AS',purpose:'RFP',routes:[route],status:'routed',deliveryReceipts:[receipt]};
   const write=(r)=>{sheet.row[5]=JSON.stringify(r);};
   for(const patch of [{messageId:'wrong'},{sha256:'other'},{original:{}},{job:'other'},{deliveryReceipts:[]},
     {deliveryReceipts:[{...receipt,state:'Prepared'}]},{deliveryReceipts:[{...receipt,material:'email:other'}]},{routes:[route,{...route,receiver:'MM'}]}]){
@@ -129,7 +130,10 @@ test('MI6: live routed status requires all real receiver receipts bound to this 
   }
   write(result);
   assert.match(h.send().reply,/routed to AS/);
-  write({...result,status:'review',routes:[{...route,eligible:false}],deliveryReceipts:[]});
+  const review={...result,status:'review',receiver:null,purpose:'review',routes:[],deliveryReceipts:[]};
+  write(review);
+  assert.throws(h.send,/not verified/);
+  write({...review,intakeReceipt:{...intakeReceipt,cardLineKinds:['not_routed']}});
   assert.match(h.send().reply,/needs review/);
   assert.equal(h.checks.inserts,1);
 });
