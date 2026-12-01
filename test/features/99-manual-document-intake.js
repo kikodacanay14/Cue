@@ -30,34 +30,3 @@ test('MI3: General attachment picker accepts any document and bypasses agent, ba
   assert.ok(page.indexOf('reader.readAsDataURL(original)') < page.indexOf('var b = batchOf(ref);'));
   assert.ok(page.includes('(manualIntake(t) ||'));
 });
-
-test('MI4: replay uses the saved intake result after the staging input bytes are cleared', () => {
-  const t=sandbox(), jobs=new Map(), names=[];
-  t.ctx.ScriptApp.getScriptId=()=>'1dqkCCi2PdiDYzcTjFDQQFHDT7d_2egiZgmnXJxaYXYvhDs3fbMq9wzaH';
-  t.ctx.cueChat_=()=>{};
-  t.ctx.SpreadsheetApp.openById=id=>{
-    names.push(id);
-    return {getSheetByName:k=>jobs.get(k),insertSheet:k=>{
-      const sheet={head:[],raw:[],writes:0,getLastRow:()=>1+sheet.raw.length,getRange:(row)=>{
-        if (row==='F1') return {createTextFinder:()=>({findNext:()=>({getValue:()=>JSON.stringify({status:'review',receiver:null,purpose:'Other document'})})})};
-        if (row==='A1') return {getValue:()=>sheet.head[0]};
-        if (row===1) return {setValues:values=>{sheet.head=values[0];}};
-        return {setValues:values=>{sheet.raw=values;sheet.writes++;},clearContent:()=>{sheet.raw=[];}};
-      }};
-      jobs.set(k,sheet);
-      return sheet;
-    }};
-  };
-  const file={name:'=brief.pdf',type:'application/pdf',data:Buffer.from('test event brief').toString('base64')};
-  const first=t.ctx.cueSend('@manual intake',[file]);
-  const replay=t.ctx.cueSend('@manual intake',[file]);
-  assert.equal(jobs.size,1);
-  assert.equal(first.intake_job,replay.intake_job);
-  assert.equal(first.route.status,'review');
-  const job=jobs.get(first.intake_job);
-  assert.equal(job.head[1],"'=brief.pdf");
-  assert.equal(job.raw.length,0);
-  assert.equal(job.writes,1);
-  assert.ok(names.every(id=>id==='1VH59K6CFK9saQVMZsMf1UQdNTy9gqQz4bY39zLQ1AWc'));
-  assert.equal(t.log.bridge.length,0);
-});

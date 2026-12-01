@@ -35,9 +35,6 @@ function cueManualIntake_(context, files) {
     if (!cell) { Utilities.sleep(2000); continue; }
     route = JSON.parse(cell.getValue());
     if (!['routed','review'].includes(route.status)) throw new Error('Email Intake could not route the document. Check the staging intake job ' + job + '.');
-    // Keep the worker receipt and job identity for retries, but remove the uploaded bytes.
-    const rawRows = sheet.getLastRow() - 1;
-    if (rawRows > 0) sheet.getRange(2, 1, rawRows, 1).clearContent();
     reply = route.status === 'routed' ? name + ' routed to ' + String(route.receiver) + '.' : name + ' needs review in Email Intake.';
     if (route.purpose) reply += ' ' + String(route.purpose).slice(0,500);
     break;
