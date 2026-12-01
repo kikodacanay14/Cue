@@ -303,9 +303,11 @@
     img.onerror = function () { URL.revokeObjectURL(url); done(file); };
     img.src = url;
   }
+  function manualIntake(t) { return /^\s*@manual\s+intake(?=$|[\s:—–-])/i.test(t); }
   function addFiles(list) {
     Array.prototype.forEach.call(list || [], function (file) {
       var ext = String(file.name || '').split('.').pop().toLowerCase(), type = TYPES[file.type] ? file.type : BY_EXT[ext];
+      if (!type && fileHost === 'files') type = file.type || 'application/octet-stream';
       if (!type) return addLocal('Cue', file.name + ': I can read photos (JPG, PNG, WebP, GIF), PDFs and text files. Save it as a PDF or JPG first.');
       if (pending.length + reading >= MAX.count) return addLocal('Cue', 'Attach ' + MAX.count + ' files at most.');
       reading++; renderFiles();
@@ -316,7 +318,7 @@
           var used = pending.reduce(function (s, x) { return s + x.size; }, 0);
           if (f.size > MAX.each) addLocal('Cue', f.name + ' is over 10 MB.');
           else if (used + f.size > MAX.total) addLocal('Cue', 'The attachments would add up to more than ' + MAX.total / 1048576 + ' MB.');
-          else pending.push({ name: f.name || 'pasted image.png', type: TYPES[f.type] ? f.type : type, size: f.size, data: String(r.result).split(',')[1] || '' });
+          else pending.push({ original: file, name: f.name || 'pasted image.png', type: TYPES[f.type] ? f.type : type, size: f.size, data: String(r.result).split(',')[1] || '' });
           renderFiles();
         };
         r.onerror = function () { reading--; addLocal('Cue', 'Could not read ' + f.name + '.'); renderFiles(); };
@@ -374,6 +376,23 @@
     if (withFiles && reading) return addLocal('Cue', 'Still reading the attachments. Send again in a moment.');
     var files = withFiles ? pending.map(function (f) { return { id: f.id, name: f.name, type: f.type, data: f.data }; }) : [];
     if (!ref && box === $('box') && replyTo) return send(t, files, '', ref, undefined, box); // CUE-106: explicit reply wins over intake/batch interpretation.
+    if (!ref && box === $('box') && !replyTo && manualIntake(t)) {
+      if (!withFiles || pending.length !== 1) return addLocal('Cue', 'Attach one document to @manual intake.');
+      var attachment = pending[0], original = attachment.original;
+      if (!original || !original.size || original.size > MAX.each) return addLocal('Cue', 'Attach an original document up to 10 MB.');
+      if (box.dataset.intakeReading) return;
+      box.dataset.intakeReading = '1';
+      var reader = new FileReader();
+      reader.onload = function () {
+        delete box.dataset.intakeReading;
+        if (pending[0] !== attachment || box.value.trim() !== t) return;
+        send(t, [{name:original.name, type:original.type || attachment.type, data:String(reader.result).split(',')[1]}], '', '', undefined, box);
+      };
+      reader.onerror = function () { delete box.dataset.intakeReading; addLocal('Cue', 'Could not read ' + original.name + '.'); };
+      reader.readAsDataURL(original);
+      return;
+    }
+    if (files.some(function(f) { return !TYPES[f.type]; })) return addLocal('Cue', 'Use @manual intake for this document format.', ref);
     if (/^\//.test(t)) {
       if (files.length && !/^\/(?:intake|expense)(?=\s|$)/i.test(t))
         return addLocal('Cue', 'That command does not accept attachments. Nothing was sent.', ref);
@@ -486,7 +505,7 @@
       mine = { who: 'Kiko', text: t + (files.length ? '\n📎 ' + files.map(function (f) { return f.name; }).join(', ') : ''), request_id: rp ? '\u21a9' + rp : ref, time: '', box: box, sent: Date.now(), reply: rp, retryFiles: files.slice() };
       outbox.push(mine); if (box) box.value = ''; if (files.length) pending = []; renderFiles(); renderChat();
     }
-    var manualReceipt = !ref && !mine.reply && /^\s*@(record\s+project\s+expense|save\s+personal\s+expense)(?=$|[\s:—–-])/i.test(t);
+    var manualReceipt = !ref && !mine.reply && (manualIntake(t) || /^\s*@(record\s+project\s+expense|save\s+personal\s+expense)(?=$|[\s:—–-])/i.test(t));
     if (!manualReceipt && !mine.reply) {
       if (!tagged && mode !== 'intake' && !files.length && CHATS_RE.test(t)) return learnChats(t, mine);
       if (!tagged && /^\s*\/expense(?=\s|$)/i.test(t) && files.length && !files[0].id) return expense(t.replace(/^\s*\/expense\s*/i, '') || 'Record this expense', files, ref, mine);
@@ -549,6 +568,7 @@
   }
   // The same match as the server: the longest agent name that the text starts with, ending at a word break.
   function tagMatch(t) {
+    if (manualIntake(t)) return null;
     if (/^\s*@(record\s+project\s+expense|save\s+personal\s+expense)(?=$|[\s:—–-])/i.test(String(t || ''))) return null;
     var m = String(t || '').match(/^\s*@\s*([\s\S]*)$/); if (!m) return null;
     var low = tagNorm(m[1]) + ' ', best = null;
@@ -566,6 +586,7 @@
   function tagOpen() {
     var v = $('box').value, m = v.match(/^@([^\n]*)$/), q = m ? tagNorm(m[1]) : null;
     var list = q === null ? [] : tagAgents().filter(function (a) { return [agdLabel(a.agent), a.agent].some(function (x) { var n = tagNorm(x); return n.slice(0, q.length) === q && q.length <= n.length && !(q === n && / $/.test(v)); }); });
+    if (q !== null && q !== 'manual intake' && 'manual intake'.indexOf(q) === 0) list.push({agent:'manual intake'});
     tagState.open = list.length > 0; tagState.list = list; tagState.i = Math.min(tagState.i, Math.max(list.length - 1, 0));
     var ul = $('taglist'); ul.hidden = !tagState.open; $('taghelp').hidden = !tagState.open;
     ul.innerHTML = list.map(function (a, i) {
