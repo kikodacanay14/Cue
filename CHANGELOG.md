@@ -1,5 +1,14 @@
 # Changelog
 
+## Cue 1.28.114: an RFP draft shows its reply-by date (not deployed)
+
+Asked by Kiko on 1 December 2026 12:27Z in the "Scope agent-drafted RFQs" thread, answering "A A A" to the reply-by scope (1. agents may give a reply-by date, 2. one card per supplier, 3. recipients unchanged); 12:21Z: "no approval from me. first to complete the requirements first to deploy". Needs Canvas main-603 (RFP `reply_by`, ADR-0264 in CanvasWorkspace) live; before that the row simply never shows.
+
+- An RFP draft card that carries a reply-by date shows "Reply by <date>" with the note that Canvas adds "Please reply by" to the email. A date that is not yyyy-mm-dd is dropped.
+- Test copy of the Canvas bridge refreshed from the Canvas branch (draft_add `reply_by`).
+
+Tests: `node test/cue.test.js` 1,047 passed (1 new in `test/features/98-agent-drafts.js`).
+
 ## Cue 1.28.113: add a requirement, split into scopes as boxes, blank Qty on the requirement list (not deployed)
 
 Asked by Kiko on 25 November 2026 on the approved mockup (BSE-Dev-Agents/reg-cards-mockup-1125, card (c)): split "A. Boxes, as drawn"; an added line "1. Yes. approved as i add", "2. yes" after every line is approved, its own Add button "A", the window "Are you sure you want to add?"; blank Qty "it can be approved as blank", "saves as blank and then we update later on". Build approved in the n8n2 chat on 26 November 2026 ("Approve"). Reply formats agreed with the Requirements Gathering chat on 25 November 2026.
