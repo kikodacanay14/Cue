@@ -1,6 +1,6 @@
 # CUE-MSGR-2026-11-02: the Messenger relay. From this folder:
 #   (KV namespace already made on 2 Nov 2026; its id is below)
-#   npx wrangler deploy
+#   Deploys go through the GitHub workflow "Deploy worker" (worker=relay), not by hand (Kiko, 1 Dec 2026).
 #   npx wrangler secret put VERIFY_TOKEN   (any long random text; the same text goes in Meta's "Verify token" box)
 #   npx wrangler secret put APP_SECRET     (Meta app › App settings › Basic › App secret)
 #   npx wrangler secret put CUE_KEY        (optional since 4 Nov 2026: Cue › Settings › Connections › Messenger › Connect Facebook
