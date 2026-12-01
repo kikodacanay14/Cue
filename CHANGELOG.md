@@ -7,9 +7,9 @@ Asked by Kiko in the "Share n8n run and connectivity status with other chats" th
 - Cue's 5-minute trigger posts a heartbeat to the cue-alerts Worker, at most every 15 minutes (src/CueConcord.gs).
 - While Concord is not paired, Cue opens a 10-minute pairing window on the Worker once a day; Concord hands over its own key. No key is pasted anywhere.
 - cue-alerts Worker: new routes /beat, /concord/open, /concord/pair, /concord/beat (Concord's key only), /concord/alert (phone alert plus a queued info@ email, one per outage) and /concord/mail (Cue only). Needs the "Deploy worker" workflow (worker=alerts).
-- Not in this release: Cue sending the info@ email. That waits for Kiko's yes to automatic alert emails, because Cue's mail rule is approve = send, per message.
+- Once paired, each tick Cue emails every queued Concord alert to info@blankspaceevent.com through its own Gmail (drafts/send), then tells the Worker it is done. Ids already mailed are remembered, so an alert is never emailed twice. This is the one exception to "approve = send, per message": Kiko, 1 December 2026 17:19Z, "Yes, auto-send alert emails only".
 
-Tests: `node test/cue.test.js` 1,051 passed (4 new in `test/features/99-concord-health.js`); `node alerts/alerts-worker.test.mjs` 14 passed (2 new).
+Tests: `node test/cue.test.js` 1,053 passed (6 new in `test/features/99-concord-health.js`); `node alerts/alerts-worker.test.mjs` 14 passed (2 new).
 
 ## Cue 1.28.114: an RFP draft shows its reply-by date (not deployed)
 

@@ -3,7 +3,7 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 87 server files, 1742 top-level names, 45 task kinds, 36 word checks before the
+Counts: 87 server files, 1744 top-level names, 45 task kinds, 36 word checks before the
 chat call, 19 background jobs in the 5-minute trigger, 118 page-to-server functions, 95 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
@@ -170,7 +170,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueCheckKey.gs` |  |  | 0 | 0 | 2 | 0 |
 | `CueCheckPost.gs` |  |  | 0 | 0 | 0 | 2 |
 | `CueCommands.gs` | `status` |  | 0 | 0 | 3 | 37 |
-| `CueConcord.gs` |  |  | 0 | 0 | 1 | 2 |
+| `CueConcord.gs` |  |  | 0 | 0 | 1 | 3 |
 | `CueContactNew.gs` | `from`, `phone`, `subject` | New contacts | 0 | 1 | 5 | 10 |
 | `CueContactScan.gs` | `phone` | Contact scan | 0 | 1 | 3 | 9 |
 | `CueContacts.gs` | `from`, `project` |  | 0 | 0 | 3 | 6 |
@@ -184,7 +184,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueFinance.gs` | `finance_snapshot`, `number`, `source`, `status`, `suppliers` | Requests | 1 | 1 | 3 | 3 |
 | `CueFlags.gs` |  | Dismissed, Flagged | 0 | 0 | 2 | 2 |
 | `CueFunnel.gs` | `project` | Requests | 0 | 0 | 6 | 8 |
-| `CueGmail.gs` |  |  | 0 | 0 | 31 | 4 |
+| `CueGmail.gs` |  |  | 0 | 0 | 32 | 4 |
 | `CueGptTasks.gs` | `from`, `get_project_board`, `get_readiness`, `project`, `subject`, `suppliers` | ChatGPT findings, Requests | 1 | 0 | 10 | 8 |
 | `CueHelp.gs` | `status` | Requests | 0 | 1 | 3 | 4 |
 | `CueInbox.gs` |  | Inbox Chats, Inbox Decisions, Inbox Messages, Inbox Queue | 0 | 0 | 5 | 3 |
@@ -265,7 +265,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueGmail_` | `CueGmail.gs` | 16 |
 | `cueRows_` | `Cue.gs` | 16 |
 | `cueSummary_` | `Cue.gs` | 15 |
-| `cueGmailSend_` | `CueGmail.gs` | 12 |
+| `cueGmailSend_` | `CueGmail.gs` | 13 |
 | `cueMe_` | `Cue.gs` | 12 |
 | `cueKey_` | `CueAi.gs` | 11 |
 | `cueAskOpen_` | `CueRoute.gs` | 10 |
@@ -274,11 +274,11 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueAskPick` | `CueRoute.gs` | 9 |
 | `cueBridgeParse_` | `CueBridge.gs` | 9 |
 | `cueBridgeReq_` | `CueBridge.gs` | 9 |
+| `cueGmailDraft_` | `CueGmail.gs` | 9 |
 | `cueOwnDomain_` | `CueGmail.gs` | 9 |
 | `CUE_DATE_RE_` | `CueText.gs` | 8 |
 | `cueAddDays_` | `CueDates.gs` | 8 |
 | `cueBridgePlan_` | `CueBridge.gs` | 8 |
-| `cueGmailDraft_` | `CueGmail.gs` | 8 |
 | `cueStyleFor_` | `CueStyle.gs` | 8 |
 | `CUE_DRIVE_` | `CueFiles.gs` | 7 |
 | `cueCanvasFind_` | `CueCanvas.gs` | 7 |
