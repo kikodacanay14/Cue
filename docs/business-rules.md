@@ -569,9 +569,11 @@ notification) / FSA Reminder - Automatic: Start - 3 days after initial, (when do
 Evidence: `test/features/20-signature-chasers.js` G6. Built: Cue 1.28.72 (live as Version 251, 16 Nov 2026 03:58Z). Manual gap: no
 live reminder seen yet.
 
-### Manual document intake in Cue General (staging candidate)
+### Manual document intake in Cue General
 
 - Attach an original document and send `@manual intake` with optional context. Each command accepts one document up to 10 MiB. The command sends the original bytes even when Cue displays a smaller image preview.
 - Email Intake determines how to extract the content, whether to run OCR, and which receiver handles the document. A document that needs review remains in intake. Starting this command does not start either of Cue's expense commands.
 - Retrying the same file, name and context reuses its staging submission. A route or review result comes from the worker.
+- In the production candidate, Cue creates a private inbox copy for the existing Email Intake scan and verifies that Gmail can reopen the original attachment byte-for-byte. The copy is inserted into the configured owner's mailbox without a send. A retry looks up the same message and submission.
+- Cue reports a queued submission until Email Intake records its result. A routed result requires verification of the original Gmail attachment and a matching delivery receipt for every eligible receiver. A review result requires the original document and a review record with no eligible delivery.
 - Scope: Kiko's December 1 request for staging development and a non-expense test. Regression coverage: `test/features/99-manual-document-intake.js`.

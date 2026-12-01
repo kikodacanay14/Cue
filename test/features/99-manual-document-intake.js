@@ -14,7 +14,7 @@ test('MI1: General dispatches the original non-expense document with optional co
 test('MI2: staging fence prevents queue or expense access, and invalid submissions fail before writing', () => {
   const t=sandbox();
   t.ctx.ScriptApp.getScriptId=()=>'production';
-  assert.throws(()=>t.ctx.cueSend('@manual intake',[]),/staging only/);
+  assert.throws(()=>t.ctx.cueSend('@manual intake',[]),/not configured/);
   t.ctx.ScriptApp.getScriptId=()=>'1dqkCCi2PdiDYzcTjFDQQFHDT7d_2egiZgmnXJxaYXYvhDs3fbMq9wzaH';
   assert.throws(()=>t.ctx.cueSend('@manual intake',[]),/one original document/);
   assert.throws(()=>t.ctx.cueSend('@manual intake',[{name:'brief.pdf',id:'uploaded'}]),/original document/);
@@ -29,4 +29,122 @@ test('MI3: General attachment picker accepts any document and bypasses agent, ba
   assert.ok(page.includes('if (manualIntake(t)) return null;'));
   assert.ok(page.indexOf('reader.readAsDataURL(original)') < page.indexOf('var b = batchOf(ref);'));
   assert.ok(page.includes('(manualIntake(t) ||'));
+});
+
+function manualMailboxHarness_() {
+  const t=sandbox(), sheets=new Map(), inbox=[], checks={inserts:0,reads:0,ambiguous:false,searchFails:false,body:null};
+  t.ctx.cueChat_=()=>{};
+  t.ctx.ScriptApp.getScriptId=()=>'1YfI_9bhIFaEntRVR8EPNSYFUH2ZmoLo-oqtkr8b-qTj-FbBgkpsExq5d';
+  t.ctx.Utilities.Charset={UTF_8:'UTF-8'};
+  t.ctx.SpreadsheetApp.openById=id=>{
+    assert.equal(id,'1BYVoRfiOsDMEQhefnsH6m4K472vEeD7hADMtM-c9ino');
+    return {getSheetByName:k=>sheets.get(k),insertSheet:k=>{
+      const s={row:[],getRange(ref){
+        const index=ref.charCodeAt(0)-65;
+        return {getValues:()=>[this.row.slice()],setValues:v=>{s.row=v[0].slice();},getValue:()=>s.row[index],
+          setValue:v=>{s.row[index]=v;},setNumberFormat:()=>{}};
+      }};
+      sheets.set(k,s);
+      return s;
+    }};
+  };
+  const messages={
+    list(user,opts){
+      assert.equal(user,'me');
+      if (checks.searchFails) throw Error('Gmail search unavailable');
+      return {messages:inbox.filter(m=>opts.q.includes(m.rfc)).map(m=>({id:m.id}))};
+    },
+    insert(body,user){
+      assert.equal(user,'me');
+      assert.equal(Array.from(body.labelIds).join(','),'INBOX');
+      const source=Buffer.from(body.raw,'base64url').toString(), rfc=source.match(/Message-ID: <([^>]+)>/)[1];
+      const key=source.match(/X-Cue-Intake-Job: (mi_[a-f0-9]+)/)[1];
+      const lastPart=source.split('Content-Disposition: attachment;')[1];
+      const data=lastPart.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--cue_')[0].replace(/\s/g,'');
+      if (checks.rejection) throw Object.assign(Error('Rejected by Gmail'),{code:checks.rejection});
+      const filename=decodeURIComponent(source.match(/filename\*=UTF-8''([^\r]+)\r\n/)[1]);
+      const id='1920a2'+inbox.length;
+      inbox.push({id,rfc,key,data,source,filename});
+      checks.inserts++;
+      if (checks.ambiguous) throw Error('Unknown insert result');
+      return {id};
+    },
+    get(user,id) {
+      const m=inbox.find(m=>m.id===id);
+      return {id,labelIds:['INBOX'],payload:{headers:[{name:'Message-ID',value:'<'+m.rfc+'>'},{name:'X-Cue-Intake-Job',value:m.key}],
+        parts:[{mimeType:'text/plain',body:{}},{filename:m.filename,mimeType:'application/pdf',body:{attachmentId:'attachment'}}]}};
+    },
+    Attachments:{get(user,id,attachment){
+      assert.equal(attachment,'attachment');
+      checks.reads++;
+      return {data:checks.body || inbox.find(m=>m.id===id).data};
+    }}
+  };
+  t.ctx.Gmail={Users:{getProfile:()=>({emailAddress:'kikodacanay@blankspaceevent.com'}),Messages:messages}};
+  const file={name:'Büro—brief.pdf',type:'application/pdf',data:Buffer.from('This is an event brief.').toString('base64')};
+  return {ctx:t.ctx,send:()=>t.ctx.cueSend('@manual intake: Please review.',[file]),file,sheets,inbox,checks};
+}
+
+test('MI4: live submission inserts one private inbox item, verifies original attachment and binds job to its real Gmail ID',()=>{
+  const h=manualMailboxHarness_(), r=h.send(), s=h.sheets.get(r.intake_job);
+  assert.equal(r.route,null);
+  assert.match(r.reply,/queued for Email Intake/);
+  assert.equal(s.row[0],'ready');
+  assert.equal(s.row[6],h.inbox[0].id);
+  assert.equal(s.row[7],crypto.createHash('sha256').update('This is an event brief.').digest('hex'));
+  assert.equal(h.checks.reads,1);
+  assert.match(h.inbox[0].source,/filename\*=UTF-8''B%C3%BCro%E2%80%94brief.pdf/);
+  h.send();
+  assert.equal(h.checks.inserts,1);
+});
+
+test('MI5: search failure can retry; ambiguous inbox insertion recovers the same item; mismatched bytes never mark it ready',()=>{
+  const h=manualMailboxHarness_();
+  h.checks.searchFails=true;
+  assert.throws(h.send,/search unavailable/);
+  h.checks.searchFails=false;
+  h.checks.ambiguous=true;
+  assert.throws(h.send,/did not confirm/);
+  const sheet=Array.from(h.sheets.values())[0];
+  assert.equal(sheet.row[0],'inserting');
+  h.checks.body=Buffer.from('wrong').toString('base64url');
+  assert.throws(h.send,/does not match/);
+  assert.equal(sheet.row[0],'inserting');
+  h.checks.body=null;
+  assert.match(h.send().reply,/queued/);
+  assert.equal(h.checks.inserts,1);
+});
+
+test('MI6: live routed status requires all real receiver receipts bound to this job, document and message',()=>{
+  const h=manualMailboxHarness_(), first=h.send(), sheet=h.sheets.get(first.intake_job);
+  const route={receiver:'AS',purpose:'RFP',eligible:true,handoff_key:'handoff-AS-1'};
+  const receipt={receiver:'AS',handoff_key:route.handoff_key,verified:true,state:'Dispatched',material:'email:'+sheet.row[6]};
+  const original={verified:true,messageId:sheet.row[6],name:h.file.name,mime:h.file.type,size:sheet.row[3],sha256:sheet.row[7],attachmentId:'attachment',attachmentSource:'attachment'};
+  const result={job:first.intake_job,sha256:sheet.row[7],messageId:sheet.row[6],original,receiver:'AS',purpose:'RFP',routes:[route],status:'routed',deliveryReceipts:[receipt]};
+  const write=(r)=>{sheet.row[5]=JSON.stringify(r);};
+  for(const patch of [{messageId:'wrong'},{sha256:'other'},{original:{}},{job:'other'},{deliveryReceipts:[]},
+    {deliveryReceipts:[{...receipt,state:'Prepared'}]},{deliveryReceipts:[{...receipt,material:'email:other'}]},{routes:[route,{...route,receiver:'MM'}]}]){
+    write({...result,...patch});
+    assert.throws(h.send,/unverified|not verified/);
+  }
+  write(result);
+  assert.match(h.send().reply,/routed to AS/);
+  write({...result,status:'review',routes:[{...route,eligible:false}],deliveryReceipts:[]});
+  assert.match(h.send().reply,/needs review/);
+  assert.equal(h.checks.inserts,1);
+});
+
+test('MI7: explicit Gmail refusal is surfaced and can be retried; a 10 MiB original is preserved byte-for-byte',()=>{
+  const h=manualMailboxHarness_();
+  h.checks.rejection=403;
+  assert.throws(h.send,/Gmail refused the inbox import \(HTTP 403\)/);
+  assert.equal(h.inbox.length,0);
+  h.checks.rejection=null;
+  assert.match(h.send().reply,/queued/);
+  h.file.data=Buffer.alloc(10*1024*1024,0xa7).toString('base64');
+  assert.match(h.send().reply,/queued/);
+  assert.equal(h.inbox[1].data,h.file.data);
+  h.file.data=Buffer.alloc(10*1024*1024+1,0xa7).toString('base64');
+  assert.throws(h.send,/10 MB/);
+  assert.equal(h.inbox.length,2);
 });

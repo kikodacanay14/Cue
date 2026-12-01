@@ -1,7 +1,16 @@
-/** Queue an original attachment for Email Intake. This staging candidate cannot open a production queue. */
+const CUE_MI_STAGE_ = '1dqkCCi2PdiDYzcTjFDQQFHDT7d_2egiZgmnXJxaYXYvhDs3fbMq9wzaH';
+const CUE_MI_LIVE_ = '1YfI_9bhIFaEntRVR8EPNSYFUH2ZmoLo-oqtkr8b-qTj-FbBgkpsExq5d';
+const CUE_MI_BOOK_ = '1BYVoRfiOsDMEQhefnsH6m4K472vEeD7hADMtM-c9ino';
+const CUE_MI_OWNER_ = 'kikodacanay@blankspaceevent.com';
+
+function cueIntakeHash_(value) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value)
+    .map(b => (b & 255).toString(16).padStart(2, '0')).join('');
+}
+
 function cueManualIntake_(context, files) {
-  if (ScriptApp.getScriptId() !== '1dqkCCi2PdiDYzcTjFDQQFHDT7d_2egiZgmnXJxaYXYvhDs3fbMq9wzaH')
-    throw new Error('Manual intake is available in Cue staging only.');
+  const script = ScriptApp.getScriptId();
+  if (script !== CUE_MI_STAGE_ && script !== CUE_MI_LIVE_) throw new Error('Manual intake is not configured for this Cue project.');
   if (!Array.isArray(files) || files.length !== 1) throw new Error('Attach one original document to @manual intake.');
   const file = files[0];
   if (!file || !file.name || !file.data || typeof file.data !== 'string') throw new Error('Attach the original document.');
@@ -11,9 +20,14 @@ function cueManualIntake_(context, files) {
   const mime = String(file.type || 'application/octet-stream').slice(0, 200);
   const name = String(file.name).slice(0, 255);
   const note = String(context || '').trim().slice(0, 4000);
-  const hex = value => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value)
-    .map(b => (b & 255).toString(16).padStart(2, '0')).join('');
-  const job = 'mi_' + hex(JSON.stringify([hex(bytes), name, mime, note])).slice(0,32);
+  const digest = cueIntakeHash_(bytes);
+  const job = 'mi_' + cueIntakeHash_(JSON.stringify([digest, name, mime, note])).slice(0,32);
+  if (script === CUE_MI_LIVE_) {
+    const out = cueLiveManualIntake_({job, digest, bytes, name, mime, note, data:file.data});
+    cueChat_('Kiko', '@manual intake' + (note ? ' ' + note : '') + '\n📎 ' + name, '');
+    cueChat_('Cue', out.reply, '');
+    return out;
+  }
   const book = SpreadsheetApp.openById('1VH59K6CFK9saQVMZsMf1UQdNTy9gqQz4bY39zLQ1AWc');
   const sheet = cueLocked_(() => {
     let sheet = book.getSheetByName(job);
