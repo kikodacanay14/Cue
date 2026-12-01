@@ -17,6 +17,15 @@
  *   POST /next           { endpoint }: the phone's waiting alerts, handed over once.
  *   GET  /status         Cue only: { phones } for Cue Settings' "1 phone is on".
  *   GET  /icon-192.png, /icon-512.png, /badge.png, /manifest.webmanifest   The Cue logo and the home-screen app (18 Nov 2026).
+ * Concord online check and down alerts (Kiko 1 Dec 2026 17:11Z: "3. B" Cue's heartbeat at a Cue address only Concord's key can
+ * read; "4. A" Cue sends the info@ email; 26 Nov 06:21Z "Send to info@ and Cue alerts"). Spec: Concord project files,
+ * concord/docs/specs/app-health-and-alerts-spec.md. Concord's key is made by Concord and handed over at /concord/pair; no paste.
+ *   POST /beat             Cue only: Cue is alive (from its 5-minute trigger, at most every 15 minutes).
+ *   POST /concord/open     Cue only: opens a 10-minute window for Concord to pair, only while Concord is not paired yet.
+ *   POST /concord/pair     { key }: Concord hands over the key it made, once, while the window is open.
+ *   GET  /concord/beat     Concord only: { at } of Cue's last heartbeat.
+ *   POST /concord/alert    Concord only: { id, kind down|up, name, detail } to every phone, and queued for Cue's info@ email.
+ *   POST /concord/mail     Cue only: the queued Concord alerts for the info@ email; { done: [ids] } removes the sent ones.
  * The push is signed with the Worker's VAPID key (ES256, WebCrypto). CUE-ALERTS-2026-11-18 (Kiko 18 Nov 2026 02:22:47Z: "its a
  * generic message"): KV is only eventually consistent between Cloudflare locations, so a phone in Manila could ask /next before
  * an alert Cue stored from Google's US servers had reached it, and showed the generic line. The alert now travels inside the
@@ -41,6 +50,11 @@ async function isCue(req, env) {
   const got = String(req.headers.get('Authorization') || '').replace(/^Bearer /, '');
   return same(got, env.CUE_ALERTS_KEY) || same(got, await env.CUE_ALERTS.get('cue_key'));
 }
+async function isConcord(req, env) {
+  const got = String(req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  return same(got, await env.CUE_ALERTS.get('concord_key'));
+}
+const WEEK = 7 * 24 * 3600;
 const rand = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const subId = async endpoint => hex(await crypto.subtle.digest('SHA-256', enc.encode(String(endpoint)))).slice(0, 32);
 const HOUR = 3600, CODE_TTL = 600;
@@ -125,7 +139,48 @@ export default {
       if (!(await isCue(req, env))) return json({ error: 'forbidden' }, 403);
       return json({ phones: (await phones(env)).length });
     }
+    if (req.method === 'GET' && p === '/concord/beat') {
+      if (!(await isConcord(req, env))) return json({ error: 'forbidden' }, 403);
+      return json({ at: await env.CUE_ALERTS.get('cue_beat') });
+    }
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
+    if (p === '/beat') {
+      if (!(await isCue(req, env))) return json({ error: 'forbidden' }, 403);
+      const at = new Date().toISOString(); await env.CUE_ALERTS.put('cue_beat', at); return json({ at });
+    }
+    if (p === '/concord/open') {
+      if (!(await isCue(req, env))) return json({ error: 'forbidden' }, 403);
+      if (await env.CUE_ALERTS.get('concord_key')) return json({ paired: true });
+      await env.CUE_ALERTS.put('concord_pair_open', '1', { expirationTtl: CODE_TTL }); return json({ paired: false, minutes: CODE_TTL / 60 });
+    }
+    if (p === '/concord/pair') {
+      const key = String((await body(req)).key || '');
+      if (await env.CUE_ALERTS.get('concord_key')) return json({ error: 'Concord is already paired.' }, 409);
+      if (!(await env.CUE_ALERTS.get('concord_pair_open'))) return json({ error: 'Pairing is closed.' }, 403);
+      if (!/^[A-Za-z0-9_-]{32,128}$/.test(key)) return json({ error: 'bad key' }, 400);
+      await env.CUE_ALERTS.put('concord_key', key); await env.CUE_ALERTS.delete('concord_pair_open');
+      return json({ paired: true });
+    }
+    if (p === '/concord/alert') {
+      if (!(await isConcord(req, env))) return json({ error: 'forbidden' }, 403);
+      const b = await body(req), id = clip(b.id, 120).replace(/[^\w:@.-]/g, ''), down = b.kind === 'down', name = clip(b.name, 40);
+      if (!id || !name || !['down', 'up'].includes(b.kind)) return json({ error: 'bad alert' }, 400);
+      if (await env.CUE_ALERTS.get('seen:' + id)) return json({ duplicate: true });   // one alert per outage, even on retry
+      await env.CUE_ALERTS.put('seen:' + id, '1', { expirationTtl: WEEK });
+      const a = alertOf({ title: name + (down ? ' is offline' : ' is back online'), body: down ? clip(b.detail, 120) : '', tag: 'concord-' + name, url: '' });
+      await env.CUE_ALERTS.put('mail:' + id, JSON.stringify({ id, kind: b.kind, title: a.title, detail: clip(b.detail, 300), since: clip(b.since, 40), at: new Date().toISOString() }), { expirationTtl: WEEK });
+      const list = await phones(env), res = [];
+      for (const [pid, sub] of list) res.push(await deliver(env, pid, sub, a, host));
+      return json({ phones: list.length, sent: res.filter(x => x === 'sent').length });
+    }
+    if (p === '/concord/mail') {
+      if (!(await isCue(req, env))) return json({ error: 'forbidden' }, 403);
+      const done = (await body(req)).done;
+      if (Array.isArray(done)) { for (const d of done.slice(0, 50)) await env.CUE_ALERTS.delete('mail:' + String(d)); return json({ removed: Math.min(done.length, 50) }); }
+      const l = await env.CUE_ALERTS.list({ prefix: 'mail:', limit: 20 }), mails = [];
+      for (const k of l.keys) { const v = await env.CUE_ALERTS.get(k.name); if (v) mails.push(JSON.parse(v)); }
+      return json({ mails });
+    }
     if (p === '/pair') {   // Connect alerts in Cue: Cue hands over the key it made, once, while the pairing window is open
       const b = await body(req), key = String(b.key || '');
       if (!(await env.CUE_ALERTS.get('pair_open'))) return json({ error: 'Pairing is closed.' }, 403);

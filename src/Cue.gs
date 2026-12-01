@@ -810,6 +810,7 @@ function cueResume() {
   const now = cueNow_();
   if (cueProp_('CUE_TRIGGERS_V', '') !== CUE_TRIGGERS_NOW_) { try { cueTriggers_(); } catch (e) { console.error('Triggers: ' + e); } }   // after a deploy, before Cue is opened
   try { cueInboxSweep_(); } catch (e) { console.error('Inbox sweep: ' + e); }
+  try { cueConcordTick_(); } catch (e) { console.error('Concord heartbeat: ' + e); }   // Concord's online check for Cue (CueConcord.gs)
   try { cueInboxIntake_(); } catch (e) { console.error('Inbox requests: ' + e); }   // agents' requests from the Team Requests tab (CueInboxAgents.gs)
   try { if (cueProp_('CUE_ROLES_SET', '') !== '1') { cueInboxSetupRolesCore_(); PropertiesService.getScriptProperties().setProperty('CUE_ROLES_SET', '1'); } } catch (e) { console.error('Role chats: ' + e); }   // once: the seven role chats exist even if the old Inbox page was never opened (Codex on PR #376)
   try { if (cueInboxRows_('Inbox Chats', CUE_INBOX_CHAT_COLS_).some(c => c.v[8])) cueInboxSyncProjectsCore_(false); } catch (e) { console.error('Inbox chats: ' + e); }   // project chats stay in step with Canvas (the Inbox page that did this is gone; Kiko 11 Nov 2026: "remove inbox already")
