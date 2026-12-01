@@ -1,5 +1,18 @@
 # Changelog
 
+## Cue 1.28.111: bug report lines name the application
+
+Asked by Kiko on 25 Nov 2026 in the Canvas thread "Add application and expected behavior to bug form": the Report a bug form
+in Canvas now asks which application the bug is in, and he approved the mockup with "yes build A" at 09:15:10Z. On 1 Dec 2026
+(12:21:36Z) he said A to shipping this line and A to the rule "Cue's line shows the application only; the expected behaviour
+stays in Service Desk". Release branch claude/project-thread-2ayguj, built on live Version 297 (Cue 1.28.110) plus this change
+only, so main's unshipped 1.28.112 and 1.28.113 stay off live.
+
+- The "New bug report" line in Cue's chat starts its brackets with the application, for example
+  "New bug report BUG-0005 from ... (Charter, Projects, S-6133716KI): ...". Reports sent before Canvas asked for the
+  application read as before. The expected behaviour is not in the line.
+- Tests: SD4 and SD5 in `test/features/89-service-desk.js`.
+
 ## Cue 1.28.110: Project Intake Phase 1 cards (not deployed)
 
 Asked by Kiko on 25 Nov 2026: the mockups were approved over several rounds that day (the image review card "2. A", the window
