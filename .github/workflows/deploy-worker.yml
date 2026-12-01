@@ -1,0 +1,94 @@
+name: Deploy worker
+# Ships one of Cue's two Cloudflare Workers from main, so they no longer need a by-hand deploy on KKD:
+#   relay  = relay/  (Worker "bse-messenger-relay", the Messenger relay)
+#   alerts = alerts/ (Worker "cue-alerts", phone alerts)
+# Kiko, 1 Dec 2026 12:28:06Z: "A" (add deploy buttons for the relay and alerts, then sign KKD out); 12:21:36Z "no approval
+# from me. first to complete the requirements first to deploy". Same steps as CanvasWorkspace "Deploy connector" (ADR-0260).
+# mode=check changes nothing live: it runs the worker's test, prints the live version (ROLLBACK) and builds without uploading.
+# mode=deploy does the same, uploads, prints LIVE, then makes one call with no key that must be refused, else it undoes itself.
+# mode=rollback puts the version in `version` back live.
+# Needs repo secret CLOUDFLARE_API_TOKEN (and variable CLOUDFLARE_ACCOUNT_ID), as in CanvasWorkspace.
+on:
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: relay or alerts
+        required: true
+      mode:
+        description: check, deploy or rollback
+        required: true
+        default: check
+      version:
+        description: Only for rollback, the Cloudflare version id to put back live
+        required: false
+permissions:
+  contents: read
+concurrency: deploy-worker-${{ inputs.worker }}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WORKER: ${{ inputs.worker }}
+      MODE: ${{ inputs.mode }}
+      VERSION: ${{ inputs.version }}
+      WRANGLER: npx --yes wrangler@4.168.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Inputs and key
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "Run this from main only"; exit 1; }
+          case "$WORKER" in
+            relay)  echo "DIR=relay"  >> "$GITHUB_ENV"; echo "TEST=relay/messenger-worker.test.mjs" >> "$GITHUB_ENV" ;;
+            alerts) echo "DIR=alerts" >> "$GITHUB_ENV"; echo "TEST=alerts/alerts-worker.test.mjs"  >> "$GITHUB_ENV" ;;
+            *) echo "worker must be relay or alerts"; exit 1;;
+          esac
+          case "$MODE" in check|deploy|rollback) ;; *) echo "mode must be check, deploy or rollback"; exit 1;; esac
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "Secret CLOUDFLARE_API_TOKEN is not set in this repo"; exit 1; }
+          if [ "$MODE" = rollback ]; then echo "$VERSION" | grep -Eq '^[0-9a-f-]{8,36}$' || { echo "version must be a Cloudflare version id"; exit 1; }; fi
+      - name: Worker test
+        if: inputs.mode != 'rollback'
+        run: node "$TEST"
+      - name: What is live now
+        run: |
+          cd "$DIR"
+          $WRANGLER deployments list --json > /tmp/deployments.json
+          LIVE_NOW=$(node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/deployments.json","utf8"));d.sort((a,b)=>new Date(a.created_on)-new Date(b.created_on));const v=d[d.length-1].versions;console.log(v.map(x=>x.version_id+(v.length>1?"@"+x.percentage+"%":"")).join(","))')
+          echo "ROLLBACK: $LIVE_NOW"
+          echo "ROLLBACK_TO=$LIVE_NOW" >> "$GITHUB_ENV"
+      - name: Build without uploading
+        if: inputs.mode == 'check'
+        run: cd "$DIR" && $WRANGLER deploy --dry-run --outdir /tmp/dist
+      - name: Deploy
+        if: inputs.mode == 'deploy'
+        run: |
+          cd "$DIR"
+          $WRANGLER deploy 2>&1 | tee /tmp/deploy.log
+          grep -oE 'Current Version ID: [0-9a-f-]+' /tmp/deploy.log | sed 's/Current Version ID: /LIVE: /'
+          URL=$(grep -oE 'https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev' /tmp/deploy.log | head -1)
+          [ -n "$URL" ] || { echo "No workers.dev address in the deploy output"; exit 1; }
+          echo "URL=$URL" >> "$GITHUB_ENV"
+      - name: Rollback
+        if: inputs.mode == 'rollback'
+        run: cd "$DIR" && $WRANGLER rollback "$VERSION" --yes --message "Deploy worker rollback, run $GITHUB_RUN_ID"
+      # The call with no key must be refused: relay = unsigned POST / gives 401; alerts = GET /status without Cue's key gives 403.
+      - name: Smoke check (no key must be refused)
+        if: inputs.mode == 'deploy'
+        run: |
+          if [ "$WORKER" = relay ]; then
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/" -H 'content-type: application/json' -d '{"object":"page","entry":[]}'); WANT=401
+          else
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/status"); WANT=403
+          fi
+          echo "No-key call to $URL gave $CODE"
+          [ "$CODE" = "$WANT" ] || { echo "Expected $WANT."; exit 1; }
+      - name: Undo a failed deploy
+        if: failure() && inputs.mode == 'deploy' && env.URL != ''
+        run: |
+          case "$ROLLBACK_TO" in *,*|'') echo "Live was split ($ROLLBACK_TO); roll back by hand with mode=rollback"; exit 1;; esac
+          cd "$DIR" && $WRANGLER rollback "$ROLLBACK_TO" --yes --message "Deploy worker auto-undo, run $GITHUB_RUN_ID"
+          echo "UNDONE: $ROLLBACK_TO is live again"
