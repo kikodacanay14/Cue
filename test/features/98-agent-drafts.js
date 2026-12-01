@@ -261,3 +261,12 @@ test('AGU5 Kiko replies to an update (card "Updates plus replies"): each reply g
   assert.ok(/data-act="agd-reply"/.test(hf) && /data-agd-note=/.test(hf) && /data-act="agd-read"/.test(hf));
   assert.ok(/'agd-reply': 'reply'/.test(page));
 });
+test('RFQ-REPLY-BY an RFP draft\'s reply-by date (Kiko 1 Dec 2026 12:27Z, "A A A") reaches the card; a bad date is dropped', () => {
+  const b = agdBox({ drafts: [agdDraft(50, { type: 'rfp', type_label: 'RFP', item: 'SCP26-048-03 · LED wall · LightWorks Event Rentals', subject: 'RFP · LED wall', reply_by: '2026-12-05' }),
+    agdDraft(51, { type: 'rfp', type_label: 'RFP', item: 'SCP26-048-04 · Sound · LightWorks Event Rentals', subject: 'RFP · Sound', reply_by: '5 Dec' })] });
+  b.t.ctx.cueAgdTick_();
+  const v = b.reqs().map(s => JSON.parse(JSON.stringify(b.t.ctx.cueView_(s))).agd);
+  assert.strictEqual(v[0].reply_by, '2026-12-05'); assert.strictEqual(v[1].reply_by, '');
+  assert.strictEqual(b.t.ctx.cueAgdFrom_({ draft_id: 'DRF-0052', type: 'ar_chaser' }).reply_by, '');
+  assert.ok(/if \(A\.reply_by\) f\.push\(\['Reply by', esc\(A\.reply_by\)/.test(cuePage()));
+});

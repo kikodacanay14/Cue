@@ -64,6 +64,7 @@ function cueAgdFrom_(d) {
   return { draft_id: String(d.draft_id), agent: cueStr_(d.agent, 40) || 'Agent', door: cueStr_(d.door, 20), type: CUE_AGD_TYPES_.indexOf(d.type) >= 0 ? d.type : 'unknown',
     type_label: cueStr_(d.type_label || d.type, 40), project_id: cueStr_(d.project_id, 20), project: cueStr_(d.project, 200), item: cueStr_(d.item, 300),
     recipient: cueStr_(d.recipient, 300), subject: cueStr_(d.subject, 250), body: cueStr_(d.body, 6000), lines, created: cueStr_(d.created, 30),
+    reply_by: /^\d{4}-\d{2}-\d{2}$/.test(String(d.reply_by || '')) ? String(d.reply_by) : '',   // RFQ-REPLY-BY-2026-12-01: an RFP's reply-by date
     status: cueStr_(d.status, 40), decided: cueStr_(d.decided, 30), sent: cueStr_(d.sent, 30), gmail_thread: cueStr_(d.gmail_thread, 40), note: cueStr_(d.note, 6000), reason: cueStr_(d.reason, 600),
     handover: d.type === 'update' ? cueAgdHand_(d.handover) : null,   // AGENT-UPDATE-2026-11-13
     approval_check: d.type === 'update' ? cueAgdApCheck_(d.approval_check) : null,   // REQ-APPROVAL-12A-2026-11-18
@@ -386,6 +387,7 @@ function cueAgdView_(s) {
   const a = s.agd || {};
   return { draft_id: a.draft_id, agent: a.agent, door: a.door, type: a.type, type_label: a.type_label, project_id: a.project_id, project: a.project, item: a.item,
     recipient: a.recipient, subject: a.subject, body: a.body, lines: a.lines || [], created: a.created, status: a.status, decided: a.decided, sent: a.sent,
+    reply_by: a.reply_by || '',   // RFQ-REPLY-BY-2026-12-01
     gmail_url: /^[0-9a-f]{8,24}$/.test(String(a.gmail_thread || '')) ? 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(cueMe_()) + '#all/' + a.gmail_thread : '',
     note: a.note, reason: a.reason, edited: !!a.edited, rewritten: !!a.rewritten, waiting: a.status === 'Waiting for Kiko', unread: a.status === 'Unread', handover: a.handover || null,
     // The inquiry's own email in Gmail, so its attachments open from the Project Intake card. Built only from an exact Gmail message id.
