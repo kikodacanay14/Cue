@@ -1745,6 +1745,7 @@
       var due = wait ? '<span class="tag good">Yes</span> <span class="small muted">checked when the agent saved it; Canvas checks again when you tap Send</span>' : '';
       var f = [['Project', A.project ? esc(A.project) + (A.project_id ? ' · ' + esc(A.project_id) : '') : esc(A.project_id || 'None')], ['Item', esc(A.item)],
         ['To', esc(A.recipient || 'Canvas fills it in from its records')], ['From', esc(AGD_FROM[A.type] || 'Canvas, the same sender as today')]];
+      if (A.reply_by) f.push(['Reply by', esc(A.reply_by) + ' <span class="small muted">Canvas adds "Please reply by" to the email</span>']);   // RFQ-REPLY-BY-2026-12-01
       if (due) f.push(['Still due', due]);
       h += '<table class="facts" style="margin-top:8px">' + f.map(function (x) { return '<tr><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>'; }).join('') + '</table>';
       var own = A.type === 'fsa_send' || A.type === 'ar_send';
