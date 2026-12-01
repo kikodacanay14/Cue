@@ -15,10 +15,10 @@ function cueSdSave_(st) { PropertiesService.getScriptProperties().setProperty(CU
 /** One chat line for one report. Pure: the tests call it. */
 function cueSdLine_(x) {
   const where = [x.app, x.page, x.project].filter(Boolean).join(', ');
-  const cut = v => { v = String(v || '').replace(/\s+/g, ' ').trim(); return v.length > CUE_SD_.text ? v.slice(0, CUE_SD_.text - 1) + '…' : v; };
-  const t = cut(x.text), e = cut(x.expected);   // expected: Kiko "B", 25 Nov 2026 16:30Z (BUG-FORM-APP-2026-11-25)
+  const t = String(x.text || '').replace(/\s+/g, ' ').trim();
+  // Application only: the expected behaviour stays in Service Desk (Kiko "A", 1 Dec 2026 12:21:36Z).
   return 'New bug report ' + x.id + ' from ' + (x.by || 'someone') + (where ? ' (' + where + ')' : '') + ': '
-    + t + (e ? ' Expected: ' + e : '')
+    + (t.length > CUE_SD_.text ? t.slice(0, CUE_SD_.text - 1) + '…' : t)
     + (x.picture ? ' A picture came with it.' : '')
     + (x.link ? ' ' + cueCanvasTok_({ title: 'Open ' + x.id + ' in Service Desk', url: x.link }) : '');
 }
