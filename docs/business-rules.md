@@ -568,3 +568,24 @@ notification) / FSA Reminder - Automatic: Start - 3 days after initial, (when do
 
 Evidence: `test/features/20-signature-chasers.js` G6. Built: Cue 1.28.72 (live as Version 251, 16 Nov 2026 03:58Z). Manual gap: no
 live reminder seen yet.
+
+### CUE-059: A reopened Project Intake card edits only the Canvas project it led to
+
+**Status: APPROVED by Kiko, 2 Dec 2026**, in the "Fix editing a reopened Project Intake card" thread: 17:47:27Z "Full card back,
+edits update Canvas"; 17:53:39Z "Approve, build and ship"; 18:15:54Z "A: Card shows Canvas's details". Canvas side: rules R-IRO1 to
+R-IRO3 in CanvasWorkspace `docs/business-rules.md`, ADR-0276 (live in Canvas V613, 2 Dec 2026 18:55Z).
+
+- Only a card in Reopened status draws the editable intake card. An open card is not read this way, and any other reopened card keeps
+  the plain reopened text.
+- The card reads its project from Canvas once and shows Canvas's current details. Save edits sends only the changed details among five:
+  event name, account (client), event date, venue and event type. Anything else is refused and nothing is sent.
+- The save goes to the same Canvas project through the signed bridge, as a claimed one-command plan. It never makes a new project.
+  Canvas refuses a project the card did not lead to, a blank name or an impossible date. A venue, date or type may be cleared.
+- A save Canvas does not confirm is shown as an error, never as Saved. Details Canvas skipped are named beside Saved. A changed
+  Project ID is shown.
+- A card that never reached Canvas says "Not in Canvas" and offers Close again only. Close again changes nothing in Canvas.
+- Typed edits survive a redraw, a refused save, and typing done while a save is still out.
+
+Evidence: `test/features/99-intake-reopen.js` IRO1 to IRO10 (synthetic, bridge calls checked against `test/fixtures/ZapBridge.gs`);
+Canvas `tools/test/intake-reopen.test.js` (11 checks). Built: PR #516, not yet live. Manual gap: the live check in Kiko's browser on
+the ZZ TEST card is pending.
