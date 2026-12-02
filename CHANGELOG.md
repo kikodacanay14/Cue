@@ -2,7 +2,7 @@
 
 ## Cue (no release number claimed): one email to several agents from Reroute (not deployed)
 
-Asked by Kiko on 2 December 2026 at 05:23 UTC: "also the dropdown can you make that a checkbox? so we can send to many". Kiko approved the scope and mockup ("A") at 05:32 UTC. Rules R-ER9 to R-ER12 (CanvasWorkspace ADR-0274).
+Asked by Kiko on 2 December 2026 at 05:23 UTC: "also the dropdown can you make that a checkbox? so we can send to many". Kiko approved the scope and mockup ("A") at 05:32 UTC. Rules R-ER9 to R-ER12 (CanvasWorkspace ADR-0275).
 
 - In Reroute mode, each Destination opens a tick list of the six agents instead of a dropdown. The first agent ticked is marked Replies (it answers the sender); every other ticked agent is marked Copy.
 - A routed email shows its current agent and any current copies already ticked. Procurement Specialist can now be ticked on a routed email too.

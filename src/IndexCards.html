@@ -1023,7 +1023,7 @@
   // Intake provides a receiver handoff; the card never claims a disconnected correction was saved.
   var AGD_EMAIL_ROLES = ['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'], agdLessonsOpen = {}, agdLessonList = null, agdReroute = {}, agdRrOpen = {};
   // EMAIL-MULTI-AGENT-2026-12-02 (Kiko 2 Dec 2026 05:23:25Z "also the dropdown can you make that a checkbox? so we can send to many";
-  // scope and mockup approved 05:32:08Z "A"; rules R-ER9 to R-ER12, CanvasWorkspace ADR-0274): Reroute ticks agents in order. The first
+  // scope and mockup approved 05:32:08Z "A"; rules R-ER9 to R-ER12, CanvasWorkspace ADR-0275): Reroute ticks agents in order. The first
   // ticked replies to the sender (R-ER10), the rest get a copy (R-ER9); unticking leaves that agent out of the correction (R-ER11).
   function agdRrTick(list, role, on) {
     var out = (list || []).filter(function (x) { return x !== role; });
