@@ -774,6 +774,18 @@
   // AGENT-CARD-LABELS-2026-11-18 (Kiko 18 Nov 2026 02:14:31Z: "The titles though need to be in bold and line breaks after the values";
   // 02:14:49Z: "Make it a default design in all cards"). Every agent message and card text: a line that starts "Label: value" shows the
   // label in bold and the value on its own line block, so each pair ends with a line break. Other lines stay as written. Escapes first.
+  // EMAIL-BODY-CLEAN-2026-12-02 (Kiko 2 Dec 2026 15:14:25Z "it shows as a code"): an HTML email's original message arrives as flattened
+  // text with style rules and tracking-link leftovers. Show readable words only: drop style rules, link-only brackets, "[link omitted]"
+  // and URL-parameter scraps. Display only; the saved text is unchanged.
+  function cueMailText(t) {
+    return String(t == null ? '' : t)
+      .replace(/[^{}\s]*\s*\{[^{}]*:[^{}]*\}/g, ' ')
+      .replace(/\([^()]*\[link omitted\][^()]*(?:\)|$)/g, ' ')
+      .replace(/\[link omitted\]/g, ' ')
+      .replace(/\S*(?:%[0-9A-Fa-f]{2}|&[\w-]+=)\S*/g, ' ')
+      .replace(/\(\s*\)/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
   function agKv(t) {
     return String(t == null ? '' : t).split('\n').map(function (ln) {
       var m = ln.match(/^([A-Z][A-Za-z0-9 \/()&'.,-]{0,40}):(?:\s+(.*))?$/);
@@ -1149,7 +1161,7 @@
         '</span></td><td>' + destCell + '</td></tr>' +
         '<tr class="cue-email-detail-row"' + (open ? '' : ' hidden') + '><td colspan="4"><div class="cue-email-detail"><strong>Original message</strong>' +
           '<p class="cue-email-from">' + esc([I.mailbox,x.received_at].filter(Boolean).join(' · ')) + '</p>' +
-          (x.source_body ? '<p>' + esc(x.source_body) + '</p>' : '') +
+          (x.source_body ? '<p>' + esc(cueMailText(x.source_body)) + '</p>' : '') +
           (x.project_id ? '<p><strong>Project</strong> ' + esc(x.project_id) + '</p>' : '') +
           (x.why || x.noise_kind ? '<p><strong>Why this status</strong> ' + esc(x.why || x.noise_kind) + '</p>' : '') +
           editor + '</div></td></tr>';
@@ -1336,6 +1348,7 @@
       + '.cue-r1-deliverables{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px}.cue-r1-inquiry .cue-r1-deliverables label{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:center;gap:7px;margin:0}.cue-r1-deliverables input{justify-self:start}@media(max-width:600px){.cue-r1-deliverables{grid-template-columns:repeat(2,minmax(0,1fr))}}'
       + '.cue-r1-inquiry input[type=checkbox],.cue-r1-inquiry input[type=radio]{width:16px;height:16px;margin:0;flex:none;accent-color:#523097}.cue-r1-inquiry .cue-r1-owner label{white-space:nowrap}.cue-r1-inquiry .cue-r1-saved{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0 0;color:var(--muted,#5B5766);font-weight:600}.cue-r1-inquiry .actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;border-top:1px solid #dfd6eb;padding:8px 20px;background:#faf8fd}'
       + '.cue-r1-inquiry button{min-height:38px;padding:7px 12px;border:1px solid #bbaacd;border-radius:8px;background:#fff;color:#241841;font:700 14px var(--font,system-ui);cursor:pointer}.cue-r1-inquiry button.cue-r1-primary{background:#523097;border-color:#523097;color:#fff}'
+      + '.cue-r1-inquiry .cue-r1-pick{margin-top:16px}.cue-r1-inquiry .cue-r1-pick label{display:block;margin:0 0 6px;font-weight:700;font-size:13px}.cue-r1-inquiry .cue-r1-pickrow{display:flex;align-items:center;gap:10px}.cue-r1-inquiry .cue-r1-pickrow select{flex:1 1 auto;min-height:38px;margin:0}.cue-r1-inquiry .cue-r1-pickrow button{flex:none}@media(max-width:500px){.cue-r1-inquiry .cue-r1-pickrow{flex-wrap:wrap}.cue-r1-inquiry .cue-r1-pickrow button{margin-left:auto}}'   // AGENT-PICK-SPACING-2026-12-02
       + '.cue-r1-inquiry button:disabled{opacity:.55;cursor:not-allowed}.cue-r1-inquiry :focus-visible{outline:2px solid #744cbe;outline-offset:2px}'
       + '@media(max-width:500px){.cue-r1-inquiry .cue-r1-head,.cue-r1-inquiry .cue-r1-body{padding:14px}.cue-r1-fields{grid-template-columns:minmax(0,1fr)}.cue-r1-inquiry .actions{padding:12px 14px}.cue-r1-inquiry .facts th,.cue-r1-inquiry .facts td{padding:5px 4px}}</style>';
   }
@@ -1389,9 +1402,11 @@
       return actionable && !settled ? '<option value="' + esc(m.project_id) + '">' + label + '</option>' : '<li>' + label + '</li>';
     }).join('') : '';
     var projectPicker = !matches ? '' : actionable && !settled
-      ? '<label for="agd-project-' + id + '">Existing project</label> <select id="agd-project-' + id
-        + '" data-agd-project><option value="">Choose a verified project</option>' + matches + '</select> '
-        + button('Use this project', 'pick-existing')
+      // AGENT-PICK-SPACING-2026-12-02 (Kiko 2 Dec 2026 14:25:47Z "please put space between objects align them properly"): the picker sits
+      // apart from the original message, its label above, the list and Use this project on one row at the same height. Display only.
+      ? '<div class="cue-r1-pick"><label for="agd-project-' + id + '">Existing project</label><div class="cue-r1-pickrow"><select id="agd-project-' + id
+        + '" data-agd-project><option value="">Choose a verified project</option>' + matches + '</select>'
+        + button('Use this project', 'pick-existing') + '</div></div>'
       : '<h4>Possible projects</h4><ul>' + matches + '</ul>';
     var actions = !actionable || settled ? '' : (I.can_register && I.categories.length && I.client && I.event
       ? button('Approve', 'Confirm new project ' + I.card_version) : '')

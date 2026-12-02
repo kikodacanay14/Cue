@@ -40,3 +40,17 @@ test('AGC3 Kiko replies become his bubbles; Cue announcement lines are left out;
   assert.ok(/t\.lines\.forEach\(function \(m\) \{ if \(agT && \(agentEcho\(m\) \|\| noted\.indexOf\(m\) >= 0\)\) return;/.test(AGC_SRC));
   assert.ok(/var min = !agT && !!cardMin\[t\.root\]/.test(AGC_SRC), 'bubbles are never folded away');
 });
+test('AGC-NI1 the bubble leaves out the summary "Items:" line; other lines stay; an Items-only summary falls back to the item name (Kiko 2 Dec 2026 14:24:52Z)', () => {
+  const u = { id: 'u', agd: { agent: 'Account Specialist', type: 'update', item: 'PO-00006', handover: { summary: 'Project: new (no Canvas match)\nClient: telusdigital\nItems: Suppliers must request, Deliveries must be handed over', state: 'Waiting for approval' } } };
+  deq(AGC.agentSays(u).split('\n'), ['Project: new (no Canvas match)', 'Client: telusdigital', 'It waits for your approval.']);
+  const only = { id: 'o', agd: { agent: 'AS', type: 'update', item: 'PO-1', handover: { summary: 'Items: a, b', state: 'Delivered' } } };
+  assert.strictEqual(AGC.agentSays(only), 'PO-1');
+  const mid = { id: 'm', agd: { agent: 'AS', type: 'update', item: 'x', handover: { summary: 'Line with Items: inside', state: 'Delivered' } } };
+  assert.strictEqual(AGC.agentSays(mid), 'Line with Items: inside', 'only a line that starts with Items: is dropped');
+});
+test('AGC-PS1 the Existing project picker has its own spaced block: label above, list and Use this project on one row (Kiko 2 Dec 2026 14:25:47Z)', () => {
+  const C = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexCards.html'), 'utf8');
+  assert.ok(C.includes(`'<div class="cue-r1-pick"><label for="agd-project-' + id + '">Existing project</label><div class="cue-r1-pickrow"><select id="agd-project-' + id`));
+  assert.ok(C.includes(`+ button('Use this project', 'pick-existing') + '</div></div>'`));
+  assert.ok(C.includes('.cue-r1-inquiry .cue-r1-pick{margin-top:16px}') && C.includes('.cue-r1-inquiry .cue-r1-pickrow{display:flex;align-items:center;gap:10px}'));
+});

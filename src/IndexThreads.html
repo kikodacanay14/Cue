@@ -1457,7 +1457,9 @@
     if (A.type === 'update') {
       var need = rows.filter(function (x) { return x && x.needs_kiko; }).length;
       return [rows.length ? (A.item || 'Requirements') + proj + ': ' + rows.length + ' requirement' + (rows.length === 1 ? '' : 's') + (need ? ', ' + need + ' need you.' : '.') : '',
-        H.summary || A.body || (rows.length ? '' : (A.item || '') + proj),
+        // AGENT-BUBBLE-NO-ITEMS-2026-12-02 (Kiko 2 Dec 2026 14:24:52Z "this notification can we remove the Items already"): the chat
+        // bubble leaves out the summary's "Items:" line; Details still shows the full summary. Display only.
+        String(H.summary || A.body || '').split('\n').filter(function (ln) { return !/^Items:/.test(ln); }).join('\n').trim() || (rows.length ? '' : (A.item || '') + proj),
         H.gaps ? 'Still open: ' + H.gaps : '',
         H.next_action ? 'Next: ' + agdNextLines(H.next_action) + (H.next_owner ? ' (' + H.next_owner + ')' : '') : '',
         H.state === 'Waiting for approval' ? 'It waits for your approval.' : H.state && H.state !== 'Delivered' ? 'Handover blocked' + (H.why ? ': ' + H.why : '.') : ''].filter(Boolean).join('\n');   // AGENT-APPROVAL-WAITING-2026-11-17
