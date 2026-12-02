@@ -71,6 +71,8 @@ jobs:
           BASE_VERSION: ${{ inputs.base_version }}
         run: |
           case "$MODE" in check|preview|deploy) ;; *) echo "mode must be check, preview or deploy"; exit 1;; esac
+          # R-DEP-1 (BSE-M-1490, Kiko 2 Dec 2026): live deploys only from main.
+          if [ "$MODE" = deploy ] && [ "$GITHUB_REF" != refs/heads/main ]; then echo "STOPPED: live deploys run only from main (this run is on $GITHUB_REF)"; exit 1; fi
           node tools/deploy.mjs "$MODE"
       - if: always()
         run: rm -f ~/.clasprc.json

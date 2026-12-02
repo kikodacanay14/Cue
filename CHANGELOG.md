@@ -8,7 +8,17 @@ Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Jo
 - What the alerts were: Cue's Job Runs tab shows msgr_due and read_rows each failed once (05:23Z and 05:20Z on 25 Nov), inside a window from 00:38Z to 06:14Z when Canvas answered several jobs with HTTP 500 or timed out. Every run of both jobs since then passed (last checked 19:58Z).
 - Messenger inbox alerts (Kiko 26 Nov 2026: "The messenger is frequent not a one time blip"): since 21 Nov 16:46Z the Messenger relay answers 403 to every collection, because the key Cue holds no longer matches the relay's (fixed by Connect Facebook, then Finish, in Settings › Connections › Messenger). The alert should sound once per outage, but the 5-minute tick that found the 1-minute run already collecting wrote an OK row without reaching the relay, which reset the alert, so the next failure alerted again. That tick is now skipped (no row), so a failing relay alerts once until a real collection works.
 
-Tests: `node test/cue.test.js` 1,055 passed after merging main on 1 Dec 2026 20:35Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+Tests: `node test/cue.test.js` 1,061 passed after merging main on 2 Dec 2026 02:45Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+
+## Deploy tools: Ship Cue (not deployed; no change to the app)
+
+Asked by Kiko in the "Build the deploy Token Ring" thread (CON-DEP-01): 2 December 2026 02:30Z, decision card "Type 'ship' on the PR" (GitHub never lets a pull request's author approve it, and chats open pull requests as Kiko); 02:32Z "Yes, earlier work ships too". Rules: R-DEP-1 (BSE-M-1490) and R-DEP-2 (BSE-M-1491), approved 2 December 2026 05:53 Manila.
+
+- New `.github/workflows/ship.yml` (Ship Cue): Kiko's own `ship` comment on a pull request merged to main runs the tests and deploys that merge commit live, one at a time (same lane as Deploy Cue), and writes the result on the pull request.
+- `tools/deploy.mjs`: a failed after-deploy check rolls live back to the previous Version (`ROLLED BACK`); a ship stops when its change is already live.
+- `.github/workflows/deploy.yml`: `mode=deploy` refuses any branch but main.
+
+Tests: `node test/cue.test.js` 1,059 passed (6 new, SHIP1 to SHIP6 in `test/features/99-deploy-base-guard.js`; all 6 failed before the change).
 
 ## Cue 1.28.115: Cue tells Concord it is alive (not deployed)
 
