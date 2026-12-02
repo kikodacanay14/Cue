@@ -1426,7 +1426,7 @@
     else if (r.kind === 'accred' && r.acc) h = acCardHtml(r);   // CueAccred.gs: one card per company, in every state
     else if (r.same && r.same.length) h = sameCardHtml(r);   // live 16:57Z: the Same project? question shows before the phase card
     else if (r.phased && r.ph) h = phCardHtml(r);   // one card per task, in every state (Kiko 14:53Z)
-    else if (NEED[r.status]) h = r.status === 'Reopened' ? reopenedHtml(r) : cardHtml(r);
+    else if (NEED[r.status]) h = r.status === 'Reopened' ? (agdReopenIntake(r) || reopenedHtml(r)) : cardHtml(r);   // INTAKE-REOPEN-2026-12-03
     else if (WORK[r.status]) return '';
     else if ((r.style && r.style.rules.length) || (r.teach && (r.teach.facts.length || r.teach.procs.length)) || (r.mail && r.mail.draft) || r.proposal || (r.ready && r.ready.canvas) || (r.same && r.same.length) || (kindOf(r).card && kindOf(r).card(r))) h = cardHtml(r);
     else h = doneHtml(r);

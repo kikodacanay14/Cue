@@ -445,6 +445,34 @@ function cueAgdSaveIntakeVersion(id, expectedVersion, values) {
   cueAgdRead_(0);
   return result;
 }
+/* INTAKE-REOPEN-2026-12-03 (Kiko 2 Dec 2026: option A "Full card back, edits update Canvas", then "Approve, build and ship").
+ * A reopened Project Intake Request card reads the Canvas project it led to (Canvas finds it: the project Kiko picked, or the one
+ * made after Confirm new project) and saves Kiko's edits to that same project through the signed bridge. Owner only, and only while
+ * the card is Reopened; Canvas refuses any other project. Nothing is sent. */
+function cueAgdReopenedIntake_(id) {
+  cueOwner_();
+  const loaded = cueLoad_(id), state = loaded && loaded.s;
+  const draft = state && state.kind === 'agentdraft' && state.agd;
+  if (!draft || !(draft.handover || {}).project_inquiry) throw new Error('This is not a Project Intake Request.');
+  if (state.status !== 'Reopened') throw new Error('Reopen this card first.');
+  return { state, draft };
+}
+function cueAgdIntakeProject(id) {
+  const c = cueAgdReopenedIntake_(id);
+  return cueBridge_(c.state, 'intake_project_read', { card_id: c.draft.draft_id });
+}
+function cueAgdIntakeProjectSave(id, projectId, changes, eventDateText) {
+  const c = cueAgdReopenedIntake_(id);
+  const keys = ['name', 'client', 'event_date', 'venue', 'event_type'], ch = {};
+  Object.keys(changes || {}).forEach(k => { if (keys.indexOf(k) < 0) throw new Error('Only the five project details can be saved.');
+    ch[k] = { from: String(changes[k].from == null ? '' : changes[k].from).slice(0, 200), to: String(changes[k].to == null ? '' : changes[k].to).trim().slice(0, 200) }; });
+  if (!Object.keys(ch).length) throw new Error('No changes to save.');
+  const args = { card_id: c.draft.draft_id, changes: ch };
+  if (eventDateText) args.event_date_text = String(eventDateText).slice(0, 50);
+  const res = cueBridge_(c.state, 'intake_project_save', args, String(projectId || ''));
+  if (!res || !res.saved) throw new Error('Canvas did not confirm the save.');
+  return res;
+}
 /** One picture attached to a Project Intake card's own email, for the card's thumbnail and zoom viewer. Owner only and read only:
  * it reads that one Gmail message, checks the file is the one the card names, and returns the picture (8 MB at most). Nothing is saved. */
 function cueAgdInquiryImage(id, index) {

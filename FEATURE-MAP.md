@@ -3,8 +3,8 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 87 server files, 1744 top-level names, 45 task kinds, 36 word checks before the
-chat call, 19 background jobs in the 5-minute trigger, 118 page-to-server functions, 95 bridge actions in the Canvas bridge copy.
+Counts: 87 server files, 1747 top-level names, 45 task kinds, 36 word checks before the
+chat call, 19 background jobs in the 5-minute trigger, 120 page-to-server functions, 95 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
 
@@ -17,7 +17,7 @@ Page checks count the kind's remaining `kind === ...` checks in the page.
 |---|---|---|---|---|---|---|
 | `accred` | Page only (not in the command list) |  | Info | none | none | 3 |
 | `admin` | Page only (not in the command list) |  |  | none | none | 1 |
-| `agentdraft` | Page only (not in the command list) |  | Draft and send | none | none | 2 |
+| `agentdraft` | Page only (not in the command list) |  | Draft and send | none | none | 3 |
 | `approve` | Page only (not in the command list) |  |  | none | none | 2 |
 | `ar` | ARs | ARs | Draft and send | `CueAr.gs` | `CueAr.gs` | 6 |
 | `avoid` | Page only (not in the command list) |  |  | none | none | 1 |
@@ -311,7 +311,7 @@ Server functions `Index.html` calls, by the file that holds them.
 - `CueAccred.gs`: `cueAcDone`
 - `CueAdmin.gs`: `cueAdminChasers`, `cueAdminLog`, `cueAdminRelnotes`, `cueAdminTriage`, `cueAdminTriageDel`
 - `CueAdminCanvas.gs`: `cueAdminCanvasChaseSend`, `cueAdminCanvasChasers`, `cueAdminSnBoard`, `cueAdminSnItems`, `cueAdminSnPrepare`, `cueAdminSnSend`
-- `CueAgentDrafts.gs`: `cueAgdDecide`, `cueAgdInquiryImage`, `cueAgdOpen`, `cueAgdRetry`, `cueAgdRewrite`, `cueAgdSaveIntakeVersion`, `cueAgdSay`, `cueEmailLessonRemove`, `cueEmailLessons`
+- `CueAgentDrafts.gs`: `cueAgdDecide`, `cueAgdInquiryImage`, `cueAgdIntakeProject`, `cueAgdIntakeProjectSave`, `cueAgdOpen`, `cueAgdRetry`, `cueAgdRewrite`, `cueAgdSaveIntakeVersion`, `cueAgdSay`, `cueEmailLessonRemove`, `cueEmailLessons`
 - `CueAlerts.gs`: `cueAlerts`, `cueAlertsConnect`, `cueAlertsSet`, `cueAlertsSetup`, `cueAlertsTest`
 - `CueBatch.gs`: `cueBatchAdd`, `cueBatchCancel`, `cueBatchStart`, `cueBatchTake`
 - `CueBids.gs`: `cueBidsClarifyCancel`, `cueBidsClarifySend`, `cueBidsClose`, `cueBidsDecide`, `cueBidsStartIntake`

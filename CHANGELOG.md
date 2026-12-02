@@ -1,5 +1,15 @@
 # Changelog
 
+## Cue: a reopened Project Intake card can be edited again (not deployed)
+
+Asked by Kiko on 2 December 2026 at 16:17 UTC: "i reopened a Project Intake Card but i cant edit this appears". Kiko chose "Full card back, edits update Canvas" (17:47 UTC) and approved the mockup and its rules with "Approve, build and ship" (17:53 UTC). Rules R-IRO1 to R-IRO3, CanvasWorkspace ADR-0276. Needs the Canvas release with `intake_project_read` and `intake_project_save` live first.
+
+- Reopen on a finished Project Intake card now shows the whole card, marked Reopened, instead of the "Tell Cue what to do next" note.
+- If the card's project is in Canvas, the card reads its event name, account, date, venue and event type from Canvas. Save edits sends only what Kiko changed to that same project. It never makes a new project, and it shows the new Project ID if Canvas changed it.
+- If the card never reached Canvas, it says "Not in Canvas" with Close again. Close again changes nothing.
+- Other reopened tasks keep the note they had.
+- Tests: 1085/1085.
+
 ## Cue: channel list beside the chat on a PC again, no Chat label (live Version 308, 2 Dec 2026 17:50 UTC; rollback Version 307)
 
 Asked by Kiko on 2 December 2026 at 17:15 UTC: "can you merge the Channels and the Chat window in Cue. so like i see the channels on the left and a chat window at the same time". Kiko approved the screens and the release at 17:22 UTC.
