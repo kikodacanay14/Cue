@@ -9,7 +9,7 @@ Asked by Kiko on 2 December 2026: 14:24 UTC "this notification can we remove the
 - In an Email Intake row, Original message hides style code, tracking links and "[link omitted]" scraps from HTML emails, so only the words show. Plain emails are unchanged; only the display changes, not the saved email.
 - Tests: new AGC-NI1, AGC-PS1, EIC-B1.
 
-## Cue: channel list beside the chat on a PC again (not deployed)
+## Cue: channel list beside the chat on a PC again, no Chat label (live Version 308, 2 Dec 2026 17:50 UTC; rollback Version 307)
 
 Asked by Kiko on 2 December 2026 at 17:15 UTC: "can you merge the Channels and the Chat window in Cue. so like i see the channels on the left and a chat window at the same time". Kiko approved the screens and the release at 17:22 UTC.
 
