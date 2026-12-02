@@ -107,7 +107,7 @@ test('IRO8 typed edits survive a redraw after a refused save, and a confirmed sa
   delete P.agdReopenDraft[card.id];
   assert.ok(/name="venue" type="text" maxlength="200" value="SMX"/.test(P.agdReopenIntake(card)), 'without a draft the Canvas value shows');
   const page = cuePage();
-  assert.ok(page.includes('delete running[id]; delete agdReopenDraft[id];'), 'a confirmed save drops the draft');
+  assert.ok(page.includes('if (Object.keys(rpKeep).length) agdReopenDraft[id] = rpKeep; else delete agdReopenDraft[id];'), 'a confirmed save drops the draft');
 });
 
 test('IRO9 typing in a reopened card is kept as it happens, before any Save tap', () => {
@@ -116,4 +116,16 @@ test('IRO9 typing in a reopened card is kept as it happens, before any Save tap'
   const at = page.indexOf("e.target.closest('[data-reopen-edit]')");
   assert.ok(at > 0 && page.lastIndexOf("document.addEventListener('input'", at) > at - 200, 'an input listener catches each keystroke');
   assert.ok(page.includes('(agdReopenDraft[did] = agdReopenDraft[did] || {})[e.target.name] = e.target.value;'), 'and stores it, cleared values too');
+});
+
+test('IRO10 typing done while a save is still out is kept after Canvas confirms the save', () => {
+  const page = cuePage();
+  assert.ok(page.includes("rpDraft[key] = rpSent[key] = rpPanel.querySelector"), 'the save remembers what it sent');
+  assert.ok(page.includes("if (String(rpLater[k]).trim() !== rpSent[k]) rpKeep[k] = rpLater[k];"), 'only values typed after the send stay');
+  const P = p1Page();
+  const card = Object.assign(p1Card({ project_inquiry: P1.inquiry }, { agd: { agent: 'AS', draft_id: 'DRF-0051' }, r: { status: 'Reopened' } }), { kind: 'agentdraft' });
+  P.call = (fn, args, ok) => ok(REO_READ);
+  P.agdReopenDraft[card.id] = { client: 'Acme' };
+  const h = P.agdReopenIntake(card);
+  assert.ok(/name="client" type="text" maxlength="200" value="Acme"/.test(h) && /name="venue" type="text" maxlength="200" value="SMX"/.test(h), 'a kept field shows beside fresh Canvas values');
 });

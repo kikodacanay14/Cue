@@ -2623,9 +2623,9 @@
           if (running[id]) return;
           var rp = agdReopenAns[id], rpPanel = b.closest('.card').querySelector('[data-reopen-edit]');
           if (!rp || !rp.ok || !rpPanel) return alertErr(new Error('Reload this card.'), id);
-          var rpCh = {}, rpDraft = agdReopenDraft[id] = {};
+          var rpCh = {}, rpDraft = agdReopenDraft[id] = {}, rpSent = {};
           ['name','client','event_date','venue','event_type'].forEach(function (key) {
-            var to = rpDraft[key] = rpPanel.querySelector('[name="' + key + '"]').value.trim();
+            var to = rpDraft[key] = rpSent[key] = rpPanel.querySelector('[name="' + key + '"]').value.trim();
             if (to !== String(rp[key] || '').trim()) rpCh[key] = {from: String(rp[key] || ''), to: to};
           });
           if (!Object.keys(rpCh).length) { agdIntakeSaved[id] = 'No changes to save'; return render(); }
@@ -2633,7 +2633,10 @@
           b.disabled = true; b.textContent = 'Saving…'; running[id] = 1;
           return call('cueAgdIntakeProjectSave', [id, rp.project_id, rpCh, rp.event_date_text || ''],
             function (res) {
-              delete running[id]; delete agdReopenDraft[id];
+              delete running[id];
+              var rpLater = agdReopenDraft[id] || {}, rpKeep = {};   // typing done while the save was out stays (Codex, PR #516)
+              Object.keys(rpLater).forEach(function (k) { if (String(rpLater[k]).trim() !== rpSent[k]) rpKeep[k] = rpLater[k]; });
+              if (Object.keys(rpKeep).length) agdReopenDraft[id] = rpKeep; else delete agdReopenDraft[id];
               agdReopenAns[id] = (res && res.now && res.now.ok) ? res.now : rp;
               var rpSkip = (res && res.skipped || []).join(', ');
               agdIntakeSaved[id] = (res && res.moved_from ? 'Saved. The Project ID is now ' + res.project_id : 'Saved') +
