@@ -68,3 +68,16 @@ test('EIC4 mail no role fits is not routed and shown as its own row with a warni
   ctx.agdRowOpen[v.id] = 'u1';
   assert.ok(/<strong>Why this status<\/strong> no role fits/.test(ctx.agdUpdHtml(v)), 'the open row says why');
 });
+// EMAIL-INTAKE-HEADER-2026-12-02 (Kiko 2 Dec 2026 12:25:26Z: "remove the Email tag on the header then the note as well in the header
+// remove it. The Time make it simple.. not military"): the header is only "Email Intake", and a full run time reads "Dec 2, 7:24 PM".
+test('EIC-H1 the header has no Email tag and no note; a run time from Email Intake reads Dec 2, 7:24 PM (Manila time)', () => {
+  const ctx = eicGrab();
+  const v = eicView({ run: Object.assign({}, eicRun, { read_at: '2026-12-02T19:24:55.074+08:00' }), skipped: eicSkipped, routed: eicRouted });
+  const html = ctx.agdUpdHtml(v), head = html.slice(html.indexOf('<header class="cue-email-hero">'), html.indexOf('</header>'));
+  assert.ok(/<h2>Email Intake<\/h2>/.test(head), head);
+  assert.ok(!/stream-pill|>Email</.test(head.replace('<h2>Email Intake</h2>', '')), 'no Email tag: ' + head);
+  assert.ok(!/Review a run/.test(html), 'no note');
+  assert.ok(/<strong>Dec 2, 7:24 PM<\/strong>/.test(html), html.slice(0, 600));
+  const raw = ctx.agdUpdHtml(eicView({ run: eicRun, skipped: eicSkipped, routed: eicRouted }));
+  assert.ok(/<strong>18 Nov, 1:20 PM<\/strong>/.test(raw), 'a time that is not a date is shown as given');
+});
