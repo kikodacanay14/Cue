@@ -1021,7 +1021,35 @@
   // 05:32:00Z, mockup https://claude.ai/artifact/Xb3X3eXTnSnS2AB3GB2wyk). One card per run: noise skipped and listed, every other message
   // routed with where and why. A routed row opens to show sender, time and project. Correcting a route stays unavailable until Email
   // Intake provides a receiver handoff; the card never claims a disconnected correction was saved.
-  var AGD_EMAIL_ROLES = ['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'], agdLessonsOpen = {}, agdLessonList = null, agdReroute = {};
+  var AGD_EMAIL_ROLES = ['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'], agdLessonsOpen = {}, agdLessonList = null, agdReroute = {}, agdRrOpen = {};
+  // EMAIL-MULTI-AGENT-2026-12-02 (Kiko 2 Dec 2026 05:23:25Z "also the dropdown can you make that a checkbox? so we can send to many";
+  // scope and mockup approved 05:32:08Z "A"; rules R-ER9 to R-ER12, CanvasWorkspace ADR-0275): Reroute ticks agents in order. The first
+  // ticked replies to the sender (R-ER10), the rest get a copy (R-ER9); unticking leaves that agent out of the correction (R-ER11).
+  function agdRrTick(list, role, on) {
+    var out = (list || []).filter(function (x) { return x !== role; });
+    if (on) out.push(role);
+    return out;
+  }
+  function agdRrTo(base, list) {
+    base.to_role = list[0];
+    if (list.length > 1) base.copy_roles = list.slice(1);
+    return base;
+  }
+  function agdRrHtml(cardId, id, k, number, kind, opts, cur, pick, open) {
+    var summary = pick.length ? agdLabel(pick[0]) + (pick.length > 1 ? ' +' + (pick.length - 1) : '') : 'Choose agents';
+    var adds = pick.filter(function (x) { return cur.indexOf(x) < 0; }), drops = cur.filter(function (x) { return pick.indexOf(x) < 0; });
+    var names = function (l) { return l.map(agdLabel).join(', '); };
+    var chg = kind === 'routed' && pick.join(',') !== cur.join(',') ? [pick[0] && pick[0] !== cur[0] ? agdLabel(pick[0]) + ' replies' : '',
+      adds.length ? 'adds ' + names(adds) : '', drops.length ? 'takes back the ' + names(drops) + ' copy' : ''].filter(Boolean).join(', ') : '';
+    return '<div class="pick" data-reroute data-id="' + id + '" data-row="' + esc(k) + '" data-kind="' + kind + '" data-cur="' + esc(cur.join(',')) +
+      '"><button type="button" data-act="agd-rr-pick" data-id="' + id + '" data-row="' + esc(k) + '" aria-expanded="' + open +
+      '" aria-label="Destination for email ' + esc(String(number)) + ': ' + esc(summary) + '">' + esc(summary) + '</button>' +
+      '<div class="menu" role="group" aria-label="Send to"' + (open ? '' : ' hidden') + '><div class="lead">Tick every agent who should get it. The first one ticked replies to the sender.</div>' +
+      opts.map(function (role) { var at = pick.indexOf(role);
+        return '<label><input type="checkbox" data-rrtick value="' + esc(role) + '"' + (at >= 0 ? ' checked' : '') + '> ' + esc(agdLabel(role)) +
+          (at === 0 ? '<span class="cue-email-pill">Replies</span>' : at > 0 ? '<span class="cue-email-pill plain">Copy</span>' : '') + '</label>'; }).join('') +
+      '</div>' + (chg ? '<span class="chg">Changed: ' + esc(chg) + '</span>' : '') + '</div>';
+  }
   function agdEmailRouteSaved(A, msgId, number) {
     return (A.replies || []).find(function (reply) { var c = reply.route_correction;
       return c && c.action === 'route' && c.card_id === A.draft_id && c.msg_id === msgId && c.number === number; }) || null;
@@ -1084,6 +1112,8 @@
             return replacement[field] === correction[field];
           })) replacement = null;
       var currentDispatch = replacement && replacement.dispatch && replacement.dispatch.state;
+      if (correction && correction.copy_roles) destinations = '<div class="dest">' + [correction.to_role].concat(correction.copy_roles).map(function (role, i) {   // R-ER9, R-ER10
+        return '<span>' + esc(agdLabel(role)) + ' <span class="cue-email-pill' + (i ? ' plain">Copy' : '">Replies') + '</span></span>'; }).join('') + '</div>';
       if (replacement) {
         destinations = esc(agdLabel(replacement.receiver));
         status = currentDispatch === 'Dispatched' ? 'Routed' : currentDispatch || 'Unknown';
@@ -1103,12 +1133,12 @@
       // becomes a dropdown of agent names"; mockup approved 05:13:50Z): in Reroute mode each Destination is a dropdown. It saves through
       // the same correction (routed) and route (held) chain as the row editor, so a row without Email Intake's reroute key says so.
       var destCell = destinations;
-      if (agdReroute[r.id] && !saved && entry.kind !== 'skipped') {
-        var curRole = heldRow ? '' : (options.filter(function (role) { return agdLabel(role) === String(agdLabel(x.routed_to)).replace(/ agent$/, ''); })[0] || '');
-        var picked = agdReroute[r.id][k], pick = picked != null ? picked : curRole;   // a choice survives a redraw (expand, Lessons)
-        destCell = options.length ? '<select class="cue-email-rr" aria-label="Destination for email ' + esc(String(x.number || index + 1)) + '" data-reroute data-id="' + id + '" data-row="' + esc(k) +
-          '" data-kind="' + (heldRow ? 'held' : 'routed') + '" data-cur="' + esc(curRole) + '">' + (curRole ? '' : '<option value=""' + (pick ? '' : ' selected') + '>Choose an agent</option>') +
-          options.map(function (role) { return '<option value="' + esc(role) + '"' + (role === pick ? ' selected' : '') + '>' + esc(agdLabel(role)) + '</option>'; }).join('') + '</select>'
+      if (agdReroute[r.id] && !saved && entry.kind !== 'skipped') {   // EMAIL-MULTI-AGENT-2026-12-02: a tick list; ECII may be ticked on corrections (approved point A5)
+        var rrOpts = x.correction ? x.correction.eligible_roles : options;
+        var curRoles = heldRow ? [] : rrOpts.filter(function (role) { return agdLabel(role) === String(agdLabel(x.routed_to)).replace(/ agent$/, ''); }).slice(0, 1)
+          .concat((x.correction && x.correction.copy_roles) || []);   // ASSUMPTION: Email Intake lists a routed row's current copies here
+        var pick = agdReroute[r.id][k] || curRoles;   // ticks survive a redraw (expand, Lessons)
+        destCell = rrOpts.length ? agdRrHtml(r.id, id, k, x.number || index + 1, heldRow ? 'held' : 'routed', rrOpts, curRoles, pick, agdRrOpen[r.id] === k)
           : destinations + '<span class="cue-email-from">Can\'t reroute this one yet</span>';
       }
       return '<tr class="agrow"><td><button type="button" class="cue-email-toggle" data-act="agd-row" data-id="' +
@@ -1140,7 +1170,11 @@
       + '.cue-email-report .cue-email-body{padding:12px 16px}.cue-email-report .cue-email-run{margin-bottom:6px}.cue-email-report th{font-size:14px}.cue-email-report th,.cue-email-report td{padding:6px 8px}'
       + '.cue-email-report .cue-email-toggle{padding:2px 5px}.cue-email-report .cue-email-detail{padding:10px 12px}.cue-email-report .cue-email-detail p{margin-bottom:6px}.cue-email-report .cue-email-save{padding:6px 10px;font-size:13px}'
       + '.card.cue-email-report .btn{padding:6px 14px;font-size:13px}.cue-email-report .actions{margin-top:8px}'
-      + '.cue-email-report [hidden]{display:none!important}.cue-email-outcome{margin:8px 0}.cue-email-outcome dl{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0}.cue-email-outcome dt{font-size:12px;color:#625675}.cue-email-outcome dd{margin:0}.cue-email-receipt{padding:8px;border-radius:7px}.cue-email-rr{font:inherit;font-size:13px;padding:6px 8px;border:1px solid #c9bed9;border-radius:8px;background:#fff;color:#20163a;max-width:100%}'
+      + '.cue-email-report [hidden]{display:none!important}.cue-email-outcome{margin:8px 0}.cue-email-outcome dl{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0}.cue-email-outcome dt{font-size:12px;color:#625675}.cue-email-outcome dd{margin:0}.cue-email-receipt{padding:8px;border-radius:7px}.cue-email-pill.plain{background:#f1edf7;color:#4a3f5c}'
+      + '.pick{display:block;max-width:100%}.pick>button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;padding:6px 10px;border:1px solid #c9bed9;border-radius:8px;background:#fff;color:#20163a;cursor:pointer;min-height:34px;max-width:220px;text-align:left}.pick>button::after{content:"\\25BE";color:#5432a2}'
+      + '.pick .menu{margin-top:4px;width:260px;max-width:100%;box-sizing:border-box;padding:6px;border:1px solid #c9bed9;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(39,17,76,.16)}.pick .menu .lead{font-size:12px;color:#625675;padding:4px 8px 6px;border-bottom:1px solid #e7e0ef;margin-bottom:4px}'
+      + '.pick .menu label{display:flex;align-items:center;gap:8px;min-height:36px;padding:2px 8px;border-radius:7px;font-weight:500;cursor:pointer}.pick .menu label:hover{background:#f4effa}.pick .menu input{width:16px;height:16px;margin:0;accent-color:#5432a2;flex:none}.pick .menu .cue-email-pill{margin-left:auto}'
+      + '.chg{display:block;font-size:12px;color:#6a4300;margin-top:3px}.dest{display:flex;flex-direction:column;gap:3px}.dest span{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dest .cue-email-pill{display:inline-block}'
       // EMAIL-PHONE-LEFT-2026-12-02 (Kiko 2 Dec 2026 12:05:11Z "why are the buttons in the middle"): stacked on a phone, the Status label sits left like the rest of the row
       + '@media(max-width:600px){.cue-email-body,.cue-email-hero{padding:14px}.cue-email-report .cue-intake-routes table,.cue-email-report .cue-intake-routes tbody{display:block}.cue-email-report thead{display:none}.cue-email-report .agrow{display:grid;grid-template-columns:24px minmax(0,1fr);padding:7px 0;border-bottom:1px solid #e7e0ef}.cue-email-report .agrow td{display:block;width:auto;min-width:0;border:0;padding:3px;text-align:left!important}.cue-email-report .agrow td:nth-child(n+3){grid-column:2}.cue-email-report .agrow td:nth-child(4)::before{content:"Destination: ";font-weight:700}.cue-email-report .cue-email-detail-row,.cue-email-report .cue-email-detail-row td{display:block;width:100%;max-width:none;box-sizing:border-box}}</style>';
     return style + '<div class="card cue-email-report" data-card="' + id +
@@ -2151,8 +2185,11 @@
     Array.prototype.forEach.call(card.querySelectorAll('input[' + attr + ']'), function (x) { if (!x.disabled) x.checked = on; }); arRecount(card, attr); });
   document.addEventListener('change', function (e) { var x = e.target; if (!x || !x.closest) return;
     ['data-amk', 'data-asd'].forEach(function (a) { if (x.hasAttribute(a)) arRecount(x.closest('.card'), a); }); });
-  document.addEventListener('change', function (e) { var x = e.target;   // EMAIL-REROUTE-2026-12-02: remember each Reroute choice
-    if (x && x.hasAttribute && x.hasAttribute('data-reroute') && agdReroute[x.getAttribute('data-id')]) agdReroute[x.getAttribute('data-id')][x.getAttribute('data-row')] = x.value; });
+  document.addEventListener('change', function (e) { var x = e.target;   // EMAIL-MULTI-AGENT-2026-12-02: remember each tick, in tick order
+    var pk = x && x.hasAttribute && x.hasAttribute('data-rrtick') && x.closest('[data-reroute]'), cid = pk && pk.getAttribute('data-id');
+    if (!pk || !agdReroute[cid]) return;
+    var row = pk.getAttribute('data-row'), cur = pk.getAttribute('data-cur');
+    agdReroute[cid][row] = agdRrTick(agdReroute[cid][row] || (cur ? cur.split(',') : []), x.value, x.checked); render(); });
   document.addEventListener('change', pickRecount); document.addEventListener('input', pickRecount);
   document.addEventListener('change', function (e) {   // Friday status updates: "Someone else…" shows the typed To box
     var x = e.target; if (!x || !x.hasAttribute || !x.hasAttribute('data-stsel')) return;
@@ -2458,25 +2495,32 @@
             function (e) { delete running[id]; b.disabled = false; alertErr(e,id); refresh(); });
         }
         if (act === 'agd-reroute') { agdReroute[id] = {}; return render(); }   // EMAIL-REROUTE-2026-12-02
+        if (act === 'agd-rr-pick') { var rrRow = b.getAttribute('data-row'); agdRrOpen[id] = agdRrOpen[id] === rrRow ? null : rrRow; return render(); }
         if (act === 'agd-reroute-cancel' || act === 'agd-reroute-save') {   // Kiko 2 Dec 2026 05:05:12Z: Save routes or Cancel also marks the card read
           if (running[id]) return;
           var rrA = agdOf(id), rrI = (rrA.handover || {}).intake || {}, rrCard = b.closest('.card') || scope;
-          var rrJobs = act === 'agd-reroute-cancel' ? [] : Array.prototype.slice.call(rrCard.querySelectorAll('[data-reroute]')).filter(function (sel) {
-            return sel.value && sel.value !== sel.getAttribute('data-cur'); }).map(function (sel) {
-            var rk = sel.getAttribute('data-row'), to = sel.value;
-            if (sel.getAttribute('data-kind') === 'held') {
+          var rrJobs = act === 'agd-reroute-cancel' ? [] : Array.prototype.slice.call(rrCard.querySelectorAll('[data-reroute]')).filter(function (pk) {
+            var list = agdReroute[id][pk.getAttribute('data-row')];
+            return list && list.join(',') !== pk.getAttribute('data-cur');
+          }).map(function (pk) {
+            var rk = pk.getAttribute('data-row'), list = agdReroute[id][rk];
+            if (pk.getAttribute('data-kind') === 'held') {
               var hr = (rrI.not_routed || []).find(function (x) { return x.msg_id === rk; });
-              return hr && {decision:'reply',note:'Email route',email_route:{number:hr.number,msg_id:rk,to_role:to,note:''}};
+              if (!list.length) return { skip: 1 };   // nothing ticked on a held row: left as it was
+              return hr && {decision:'reply',note:'Email route',email_route:agdRrTo({number:hr.number,msg_id:rk,note:''}, list)};
             }
-            var rr = (rrI.routed || []).find(function (x) { return x.msg_id === rk; });
-            return rr && rr.correction && {decision:'reply',note:'Email route correction',route_correction:{number:rr.number,msg_id:rk,
-              handoff_key:rr.correction.handoff_key,revision:rr.correction.revision,to_role:to,note:''}};
-          });
+            var rr = (rrI.routed || []).find(function (x) { return x.msg_id === rk; }), number = rr ? rr.number : rk;
+            if (!list.length) return { error: 'Tick at least one agent for email ' + number + '.' };
+            return rr && rr.correction && {decision:'reply',note:'Email route correction',route_correction:agdRrTo({number:rr.number,msg_id:rk,
+              handoff_key:rr.correction.handoff_key,revision:rr.correction.revision,note:''}, list)};
+          }).filter(function (j) { return !(j && j.skip); });
+          var rrBad = rrJobs.filter(function (j) { return j && j.error; })[0];
+          if (rrBad) return alertErr(new Error(rrBad.error), id);
           if (rrJobs.some(function (j) { return !j; })) return alertErr(new Error('Reload this report before saving.'), id);
           if (!rrJobs.length && rrA.unread) rrJobs = [{decision:'read',note:''}];   // nothing changed: the run is checked, so it is read
           b.disabled = true; running[id] = 1;
           return (function next(i) {
-            if (i === rrJobs.length) { delete running[id]; delete agdReroute[id]; return refresh(); }
+            if (i === rrJobs.length) { delete running[id]; delete agdReroute[id]; delete agdRrOpen[id]; return refresh(); }
             call('cueAgdDecide', [id, rrJobs[i]], function (res) {   // Canvas refusing comes back as an error on the card: stop, keep the choices
               if (res && res.error) { delete running[id]; b.disabled = false; return refresh(); }
               next(i + 1); },

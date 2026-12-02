@@ -1,5 +1,20 @@
 # Changelog
 
+## Cue (no release number claimed): one email to several agents from Reroute (not deployed)
+
+Asked by Kiko on 2 December 2026 at 05:23 UTC: "also the dropdown can you make that a checkbox? so we can send to many". Kiko approved the scope and mockup ("A") at 05:32 UTC. Rules R-ER9 to R-ER12 (CanvasWorkspace ADR-0275).
+
+- In Reroute mode, each Destination opens a tick list of the six agents instead of a dropdown. The first agent ticked is marked Replies (it answers the sender); every other ticked agent is marked Copy.
+- A routed email shows its current agent and any current copies already ticked. Procurement Specialist can now be ticked on a routed email too.
+- Unticking an agent takes its copy back; a "Changed:" line under the list says what will change before saving. A routed email with every agent unticked cannot be saved.
+- Save routes sends the replier as before plus the copies as a new copies list; a single agent sends exactly the old message.
+- After saving, the row lists every agent the email went to, with Replies or Copy beside each.
+- Email Intake's receipt must carry the same copies before Cue shows "Received by Email Intake".
+- Must not go live before Canvas (CanvasWorkspace PR #800) and Email Intake accept the copies list.
+- Tests: 1071 passed (new MA1 to MA6; RR2, RR4 and RR5 updated for the tick list).
+
+## Cue (no release number claimed): action notices sit under their card in agent threads (not deployed)
+
 ## Cue (no release number claimed): Routed / Not routed labels sit on the left on phone (not deployed)
 
 Kiko asked on 2 Dec 2026 12:05:11Z, with a phone screenshot: "why are the buttons in the middle". On a phone the Email
