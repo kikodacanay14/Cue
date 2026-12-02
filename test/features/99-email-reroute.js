@@ -22,7 +22,7 @@ test('RR2 after Reroute each Destination is a dropdown of the agents; the curren
   assert.ok(/data-kind="held" data-cur=""/.test(h3) && /<option value="" selected>Choose an agent<\/option>/.test(h3) && (h3.match(/<option value="[A-Z]/g) || []).length === 6, h3);
   assert.ok(!sel('r2') && /Finance agent<span class="cue-email-from">Can't reroute this one yet<\/span>/.test(html), 'no reroute key, no dropdown');
   assert.ok(!sel('s4'), 'a skipped email has no dropdown');
-  assert.ok(/<div class="actions"><button class="btn ghost" type="button" data-act="agd-reroute-cancel"[^>]*>Cancel<\/button><button class="btn ghost"[^>]*>Lessons<\/button><button class="btn" type="button" data-act="agd-reroute-save"[^>]*>Save routes<\/button>/.test(html), "Cancel sits beside Save routes");
+  assert.ok(/<div class="actions"[^>]*><button class="btn ghost" type="button" data-act="agd-reroute-cancel"[^>]*>Cancel<\/button><button class="btn ghost"[^>]*>Lessons<\/button><button class="btn" type="button" data-act="agd-reroute-save"[^>]*>Save routes<\/button>/.test(html), "Cancel sits beside Save routes");
   assert.ok(!/>Reroute<\/button>/.test(html) && !/Mark read/.test(html));
 });
 test('RR3 a row with a saved route shows its destination, not a dropdown', () => {
@@ -44,4 +44,9 @@ test('RR5 a choice made before a redraw is still picked after it', () => {
   const { v, ctx } = rrCard(); ctx.agdReroute[v.id] = { r1: 'FINANCE', h3: 'ADMIN' }; const html = ctx.agdUpdHtml(v);
   assert.ok(/<option value="FINANCE" selected>Finance<\/option>/.test(html) && !/<option value="AS" selected>/.test(html), 'routed row keeps its pick');
   assert.ok(/<option value="ADMIN" selected>Admin<\/option>/.test(html) && !/<option value="" selected>Choose an agent/.test(html), 'held row keeps its pick');
+});
+test('RR6 a refused save shows its error in red on the button row (Kiko 2 Dec 2026 05:24:05Z, 05:24:19Z "A")', () => {
+  const { v, ctx } = rrCard(); ctx.agdReroute[v.id] = {}; v.error = 'Canvas did not answer.'; const html = ctx.agdUpdHtml(v);
+  assert.ok(/<div class="actions"[^>]*><p class="err" role="alert"[^>]*>Canvas did not answer\.<\/p><button/.test(html), html.slice(-700));
+  assert.ok((html.match(/Canvas did not answer/g) || []).length === 1, 'shown once');
 });
