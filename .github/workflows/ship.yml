@@ -1,0 +1,87 @@
+name: Ship Cue
+# Kiko types "ship" on a merged Cue pull request to put main, up to that pull request, live (/exec).
+# R-DEP-1 (BSE-M-1490, Kiko 2 Dec 2026): live deploys only from main, one at a time, tests first, automatic rollback when the
+# after-deploy check fails. R-DEP-2 (BSE-M-1491): Kiko's yes. GitHub never lets a PR's author approve it, and chats open PRs
+# as kikodacanay14, so Kiko chose (2 Dec 02:30Z) a "ship" comment he types himself; a chat's comment carries the GitHub App
+# it came through (performed_via_github_app) and does not count. 02:32Z: anything merged before that PR ships with it.
+# The Token Ring (Concord app/token_ring.py, CON-DEP-01) reads these runs to show queued, deploying, shipped or failed.
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+concurrency: deploy-cue
+jobs:
+  ship:
+    # Cheap first filter (contains ignores case); tools/deploy-guard.cjs shipGuard decides.
+    if: github.event.issue.pull_request && contains(github.event.comment.body, 'ship')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is this Kiko's ship on a PR merged to main?
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          LOGIN: ${{ github.event.comment.user.login }}
+          APP: ${{ github.event.comment.performed_via_github_app && github.event.comment.performed_via_github_app.slug || '' }}
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > pr.json
+          node -e '
+            const { shipGuard } = require("./tools/deploy-guard.cjs");
+            const pr = require("./pr.json");
+            const why = shipGuard({ login: process.env.LOGIN, app: process.env.APP || null, body: process.env.BODY, isPr: true },
+              { merged: pr.merged, base: pr.base && pr.base.ref });
+            const fs = require("fs"), out = process.env.GITHUB_OUTPUT;
+            if (why) { console.log("Not shipping: " + why); fs.appendFileSync(out, "go=0\nwhy=" + why + "\n"); }
+            else { console.log("Ship " + pr.merge_commit_sha); fs.appendFileSync(out, "go=1\nsha=" + pr.merge_commit_sha + "\n"); }'
+      - name: Tell Kiko why not (only when he typed ship)
+        if: steps.gate.outputs.go == '0' && steps.gate.outputs.why != 'not a ship comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          WHY: ${{ steps.gate.outputs.why }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="Not shipped: $WHY."
+      - name: Check out the PR's merge commit
+        if: steps.gate.outputs.go == '1'
+        run: git checkout --quiet "${{ steps.gate.outputs.sha }}"
+      - name: Tests
+        if: steps.gate.outputs.go == '1'
+        run: node test/cue.test.js
+      - if: steps.gate.outputs.go == '1'
+        run: npm install -g @google/clasp@3.4.1
+      - name: Load the saved Google sign-in
+        if: steps.gate.outputs.go == '1'
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          [ -f .deploy/clasprc.enc ] || { echo "Not connected yet: run Connect Google first"; exit 1; }
+          umask 077
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:DEPLOY_KEY -a -in .deploy/clasprc.enc -out ~/.clasprc.json
+      - name: Deploy live (rolls back by itself if the after-deploy check fails)
+        id: deploy
+        if: steps.gate.outputs.go == '1'
+        env:
+          SHIP_SHA: ${{ steps.gate.outputs.sha }}
+        run: node tools/deploy.mjs deploy 2>&1 | tee deploy.log; exit ${PIPESTATUS[0]}
+      - if: always()
+        run: rm -f ~/.clasprc.json
+      - name: Write the result on the PR
+        if: always() && steps.gate.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          line=$(grep -E '^(LIVE|ROLLED BACK|STOPPED):' deploy.log 2>/dev/null | tail -2 | tr '\n' ' ')
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="${{ job.status == 'success' && 'Shipped' || 'Not shipped' }}: ${line:-no deploy output (see the run)}. Run: $RUN"

@@ -145,6 +145,8 @@ No more copy and paste. The **Deploy Cue** Action replaces every file in the Cue
 
 A live deploy (`mode=deploy`) also needs `base_version`: the live Version the release was built on, which `mode=check` prints. If another release has gone live since, the deploy stops before changing anything and says to rebuild on what is live (Kiko, 25 Nov 2026).
 
+**Ship Cue** (Kiko, 2 Dec 2026, rules R-DEP-1 and R-DEP-2): Kiko types `ship` as a comment on a Cue pull request that is merged to main. The **Ship Cue** Action checks that Kiko typed it himself (a chat's comment is marked with the app it came through and does not count), runs the tests on that pull request's merge commit, and puts main up to that commit live; anything merged before it goes live too. It waits its turn behind any other Cue deploy, stops if that change is already live, and writes the result on the pull request. A live deploy whose after-deploy check fails switches back to the Version that was live and says `ROLLED BACK`. `mode=deploy` of Deploy Cue now runs only from main.
+
 One-time setup:
 1. Fill in `account` and `scriptId` in `deploy.json`.
 2. Add a repo secret `DEPLOY_KEY` (any long random password; Settings → Secrets and variables → Actions).
