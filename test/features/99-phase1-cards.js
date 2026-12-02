@@ -196,7 +196,10 @@ test('P1C11 after registration the intake card carries an action note, not a lab
   assert.ok(h.includes('<p class="cue-r1-note"><b>Action note</b><span>Registered: S-2027BSE0031 · Kape Isla Booth - Manila Coffee Festival 2027. All eight folders checked.</span></p>'));
   assert.ok(!/class="tag[^"]*">Registered/.test(h), 'not a label');
   const b = p1Body(h);
-  assert.ok(b.indexOf('cue-r1-saved') > 0 && b.indexOf('cue-r1-saved') < b.indexOf('cue-r1-note') && b.indexOf('cue-r1-note') < b.indexOf('cue-r1-source'), 'under Saved, above the original message');
+  assert.ok(b.indexOf('cue-r1-note') > 0 && b.indexOf('cue-r1-note') < b.indexOf('cue-r1-source'), 'above the original message');
+  // Kiko 2 Dec 2026 "move the Saved and Reopen at the bottom": the Saved line is the last thing in the card body, under the original message.
+  assert.ok(b.indexOf('cue-r1-source') < b.indexOf('class="cue-r1-saved"'), 'Saved sits under the original message');
+  assert.ok(/<p class="cue-r1-saved" role="status"><span>Saved<\/span>(<button type="button" data-act="reopen" data-id="[^"]+">Reopen<\/button>)?<\/p><\/div><div class="actions">/.test(h), 'Saved (with Reopen) is the last line of the card body');
   assert.ok(!/cue-r1-note/.test(P.agdInquiryHtml(p1IntakeCard(p1Inq()), true, false).replace(/<style>[\s\S]*?<\/style>/g, '')), 'no note before registration');
   assert.ok(!/cue-r1-note/.test(p1Body(P.agdInquiryHtml(p1IntakeCard(p1Inq(), { agd: { action_note: P1.registered } }), true, false))), 'and none while the card still waits for his decision');
 });
