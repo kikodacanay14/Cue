@@ -1,5 +1,15 @@
 # Changelog
 
+## Cue (no release number claimed): Saved and Reopen at the bottom of the Project Intake Request card (not deployed)
+
+Asked by Kiko on 2 December 2026 in the Account Specialist owner chat: "move the Saved and Reopen at the bottom", then "A, you do it".
+
+- On the Project Intake Request card, the grey "Saved" line (with Reopen once a decision is saved) is now the last line of the card, under the original message. It used to sit in the middle of the card, above the action note and the original message.
+- Words, colour and behaviour are unchanged: "Saved" only, grey, Reopen on the same line and in the same card (Kiko, 25 November 2026).
+- Not changed: the Multimedia image review card and the question card.
+- Open pull requests #493 and #495 carry earlier versions of this move and are not merged; #493 conflicts with main.
+
+Tests: `node test/cue.test.js` 1,053 passed (P1C11 in `test/features/99-phase1-cards.js` now checks that Saved is the last line of the card body; it fails on the old layout). `node tools/map.mjs --check` current. Local render of the saved card at 375 px wide: Saved and Reopen at the bottom, no sideways scroll.
 ## Deploy tools: Ship Cue (not deployed; no change to the app)
 
 Asked by Kiko in the "Build the deploy Token Ring" thread (CON-DEP-01): 2 December 2026 02:30Z, decision card "Type 'ship' on the PR" (GitHub never lets a pull request's author approve it, and chats open pull requests as Kiko); 02:32Z "Yes, earlier work ships too". Rules: R-DEP-1 (BSE-M-1490) and R-DEP-2 (BSE-M-1491), approved 2 December 2026 05:53 Manila.
