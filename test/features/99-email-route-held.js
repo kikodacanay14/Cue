@@ -56,3 +56,15 @@ test('ER5 the page wiring: a route goes to Canvas as email_route; lessons are re
     email_route: { number: 2, msg_id: 'm', to_role: 'ECII', note: '' } }), '');
   assert.strictEqual(bridgeCheck('email_lesson_remove', { request_id: 'lsn:LSN-0001:1', lesson_id: 'LSN-0001' }), '');
 });
+// EMAIL-DEST-WAITING-2026-12-03 (Kiko 2 Dec 2026 22:27:28Z "A" to "show the picked agent in Destination, e.g. Admin · waiting for
+// Email Intake"): a saved route or correction shows the picked agent in Destination until Email Intake's receipt comes back.
+test('ER-D1 a saved route shows the picked agent in Destination while it waits; the receipt removes the waiting note', () => {
+  const v = eicView({ run: eicRun, not_routed: erHeld }), ctx = eicGrab();
+  const dest = html => { const r = (html.split('<tr class="agrow">').find(x => /Payment received/.test(x)) || '').split('</td></tr>')[0]; return r.slice(r.lastIndexOf('<td>') + 4); };
+  assert.strictEqual(dest(ctx.agdUpdHtml(v)), 'Not routed');
+  const rc = { card_id: v.agd.draft_id, reply_id: 'DRF-0071', number: 2, msg_id: '19ac44de0b7f2a61', handoff_key: '', revision: 0, action: 'route', to_role: 'ADMIN' };
+  v.agd.replies = [{ at: 'x', text: 'Email route', route_correction: rc }];
+  assert.strictEqual(dest(ctx.agdUpdHtml(v)), 'Admin · waiting for Email Intake');
+  v.agd.replies[0].correction_receipt = Object.assign({ status: 'received_by_email_intake', received_at: '2026-11-25T12:40:00Z' }, rc);
+  assert.ok(!/waiting for Email Intake/.test(dest(ctx.agdUpdHtml(v)) || ''));
+});

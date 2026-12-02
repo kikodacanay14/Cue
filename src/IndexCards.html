@@ -1124,6 +1124,9 @@
             return replacement[field] === correction[field];
           })) replacement = null;
       var currentDispatch = replacement && replacement.dispatch && replacement.dispatch.state;
+      // EMAIL-DEST-WAITING-2026-12-03 (Kiko 2 Dec 2026 22:27:28Z "A": "show the picked agent in Destination, e.g. Admin · waiting for
+      // Email Intake"): until Email Intake's receipt comes back, Destination names the agent Kiko picked.
+      if (correction && !saved.correction_receipt && !correction.copy_roles) destinations = esc(agdLabel(correction.to_role)) + ' · waiting for Email Intake';
       if (correction && correction.copy_roles) destinations = '<div class="dest">' + [correction.to_role].concat(correction.copy_roles).map(function (role, i) {   // R-ER9, R-ER10
         return '<span>' + esc(agdLabel(role)) + ' <span class="cue-email-pill' + (i ? ' plain">Copy' : '">Replies') + '</span></span>'; }).join('') + '</div>';
       if (replacement) {
