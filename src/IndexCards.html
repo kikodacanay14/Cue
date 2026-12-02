@@ -1355,17 +1355,17 @@
   /* INTAKE-REOPEN-2026-12-03 (Kiko 2 Dec 2026: "i reopened a Project Intake Card but i cant edit"; option A "Full card back, edits
    * update Canvas", then "Approve, build and ship"). A reopened Project Intake Request shows its whole card again. When it led to a
    * Canvas project, the project's own details (read from Canvas) are editable and Save edits changes that same project. Close again
-   * changes nothing. agdReopen holds what Canvas answered per card: {ok, project_id, name, client, ...} or {ok:false, error}. */
-  var agdReopen = {};
+   * changes nothing. agdReopenAns holds what Canvas answered per card: {ok, project_id, name, client, ...} or {ok:false, error}. */
+  var agdReopenAns = {};
   function agdReopenIntake(r) {
     var I = r.kind === 'agentdraft' && ((r.agd || {}).handover || {}).project_inquiry;
     if (!I) return '';
-    if (!agdReopen[r.id]) {
-      agdReopen[r.id] = {loading: 1};
-      call('cueAgdIntakeProject', [r.id], function (x) { agdReopen[r.id] = x || {ok: false, error: 'Canvas did not answer.'}; render(); },
-        function (e) { agdReopen[r.id] = {ok: false, error: String((e && e.message) || e)}; render(); });
+    if (!agdReopenAns[r.id]) {
+      agdReopenAns[r.id] = {loading: 1};
+      call('cueAgdIntakeProject', [r.id], function (x) { agdReopenAns[r.id] = x || {ok: false, error: 'Canvas did not answer.'}; render(); },
+        function (e) { agdReopenAns[r.id] = {ok: false, error: String((e && e.message) || e)}; render(); });
     }
-    return agdInquiryHtml(r, false, false, agdReopen[r.id]);
+    return agdInquiryHtml(r, false, false, agdReopenAns[r.id]);
   }
   function agdInquiryHtml(r, canReply, unread, reopen) {
     var A = r.agd, I = A.handover.project_inquiry, id = esc(r.id), review = I.stage === 'review';
@@ -2614,7 +2614,7 @@
         }
         if (act === 'agd-reopen-save') {   // INTAKE-REOPEN-2026-12-03: only the details Kiko changed go to Canvas
           if (running[id]) return;
-          var rp = agdReopen[id], rpPanel = b.closest('.card').querySelector('[data-reopen-edit]');
+          var rp = agdReopenAns[id], rpPanel = b.closest('.card').querySelector('[data-reopen-edit]');
           if (!rp || !rp.ok || !rpPanel) return alertErr(new Error('Reload this card.'), id);
           var rpCh = {};
           ['name','client','event_date','venue','event_type'].forEach(function (key) {
@@ -2627,7 +2627,7 @@
           return call('cueAgdIntakeProjectSave', [id, rp.project_id, rpCh, rp.event_date_text || ''],
             function (res) {
               delete running[id];
-              agdReopen[id] = (res && res.now && res.now.ok) ? res.now : rp;
+              agdReopenAns[id] = (res && res.now && res.now.ok) ? res.now : rp;
               agdIntakeSaved[id] = res && res.moved_from ? 'Saved. The Project ID is now ' + res.project_id : 'Saved';
               render();
             },
@@ -2682,7 +2682,7 @@
         // Live 22 Oct 01:22Z: Go on a plan card started the run but nothing ran it, so it sat at its first step until cueResume (5 min). Run it now, as a send does.
         var started = function (r) { done(); if (!r || r.chat || !r.request_id) return; running[r.request_id] = 1;
           call('cueRun', [r.request_id], function () { delete running[r.request_id]; refresh(); }, function (e) { delete running[r.request_id]; alertErr(e, r.request_id); refresh(); }); };
-        if (act === 'reopen') { delete agdReopen[id]; delete agdIntakeSaved[id]; b.disabled = true; return call('cueReopen', [id], function () { done(); goThread(rootOf(id, byId())); }, fail); }
+        if (act === 'reopen') { delete agdReopenAns[id]; delete agdIntakeSaved[id]; b.disabled = true; return call('cueReopen', [id], function () { done(); goThread(rootOf(id, byId())); }, fail); }
         if (act === 'ph-cancel' || act === 'close-task') { var rq = state.requests.filter(function (x) { return x.id === id; })[0] || {}, cvp = (rq.phased && rq.canvas && !rq.canvas.removed && rq.canvas.project_id) || '';
           if (cvp) return ask('Cancel intake and remove ' + cvp + ' from Canvas?', 'Canvas deletes the project, its requirement lines and contacts, and moves its folders to the Drive trash. Nothing from this intake stays in Canvas.', null, 'Cancel and remove', function () {
             b.disabled = true; running[id] = 1; schedule(); call('cueCancelIntake', [id, ''], done, fail); });

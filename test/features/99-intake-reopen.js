@@ -23,7 +23,7 @@ function reoBox(read, saveAnswer) {
 }
 const REO_READ = { ok: true, project_id: 'S-31753672ZZ', name: 'ZZ TEST', client: 'Globe', event_date: '2026-12-17', event_date_text: '12/17/2026', venue: 'SMX', event_type: 'Corporate' };
 
-test('IR1 a reopened Project Intake card reads its Canvas project and saves edits to that same project only', () => {
+test('IRO1 a reopened Project Intake card reads its Canvas project and saves edits to that same project only', () => {
   const b = reoBox(REO_READ, { saved: true, project_id: 'S-31753672ZZ', moved_from: '', now: REO_READ });
   assert.throws(() => b.t.ctx.cueAgdIntakeProject(b.id), /Reopen this card first/, 'an open card is not read this way');
   b.finish(); b.t.ctx.cueReopen(b.id);
@@ -41,13 +41,13 @@ test('IR1 a reopened Project Intake card reads its Canvas project and saves edit
   assert.strictEqual(b.st.saves.length, 1, 'a refused save sends nothing to Canvas');
 });
 
-test('IR2 a save Canvas does not confirm is reported, never shown as saved', () => {
+test('IRO2 a save Canvas does not confirm is reported, never shown as saved', () => {
   const b = reoBox(REO_READ, { refused: 'This card is not linked to project S-1. Nothing was saved.' });
   b.finish(); b.t.ctx.cueReopen(b.id);
   assert.throws(() => b.t.ctx.cueAgdIntakeProjectSave(b.id, 'S-1', { name: { from: 'ZZ TEST', to: 'ZZ TEST 2' } }), /Canvas|not linked|Nothing was saved/);
 });
 
-test('IR3 the reopened card draws the whole intake card with the five Canvas details, Save edits and Close again; no Approve or Reject', () => {
+test('IRO3 the reopened card draws the whole intake card with the five Canvas details, Save edits and Close again; no Approve or Reject', () => {
   const P = p1Page();
   const card = Object.assign(p1Card({ project_inquiry: P1.inquiry }, { agd: { agent: 'AS', draft_id: 'DRF-0051' }, r: { status: 'Reopened' } }), { kind: 'agentdraft' });
   const calls = []; P.call = (fn, args, ok) => { calls.push(fn); ok(REO_READ); };
@@ -63,7 +63,7 @@ test('IR3 the reopened card draws the whole intake card with the five Canvas det
   P.agdReopenIntake(card); assert.strictEqual(calls.length, 1, 'a second draw uses the answer already read');
 });
 
-test('IR4 a reopened card that never reached Canvas says so with Close again only; a card that is not an intake keeps the plain reopened text', () => {
+test('IRO4 a reopened card that never reached Canvas says so with Close again only; a card that is not an intake keeps the plain reopened text', () => {
   const P = p1Page();
   const card = Object.assign(p1Card({ project_inquiry: P1.inquiry }, { agd: { agent: 'AS', draft_id: 'DRF-0052' }, r: { id: 'cue-p1-2', status: 'Reopened' } }), { kind: 'agentdraft' });
   P.call = (fn, args, ok) => ok({ ok: false, error: 'This card did not lead to a Canvas project.' });
@@ -75,10 +75,17 @@ test('IR4 a reopened card that never reached Canvas says so with Close again onl
   assert.ok(threads.includes("r.status === 'Reopened' ? (agdReopenIntake(r) || reopenedHtml(r)) : cardHtml(r)"), 'cardOf tries the intake card first');
 });
 
-test('IR5 clearing a venue, date or type is sent as an empty value the bridge accepts', () => {
+test('IRO5 clearing a venue, date or type is sent as an empty value the bridge accepts', () => {
   const b = reoBox(REO_READ, { saved: true, project_id: 'S-31753672ZZ', moved_from: '', now: REO_READ });
   b.finish(); b.t.ctx.cueReopen(b.id);
   b.t.ctx.cueAgdIntakeProjectSave(b.id, 'S-31753672ZZ', { venue: { from: 'SMX', to: '  ' } });
   assert.deepEqual(b.st.saves[0].args.changes, { venue: { from: 'SMX', to: '' } });
   assert.strictEqual(bridgeCheck('intake_project_save', b.st.saves[0].args), '');
+});
+
+test('IRO6 the reopened-card cache does not replace the requirements approval helper agdReopen', () => {
+  const page = cuePage();
+  assert.ok(/function agdReopen\(ck, x\)/.test(page), 'the approval helper is still there');
+  assert.ok(!/\bagdReopen\s*=|var agdReopen\b|agdReopen\[/.test(page), 'nothing assigns over agdReopen');
+  assert.ok(/var agdReopenAns = \{\};/.test(page));
 });
