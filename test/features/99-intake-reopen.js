@@ -109,3 +109,11 @@ test('IRO8 typed edits survive a redraw after a refused save, and a confirmed sa
   const page = cuePage();
   assert.ok(page.includes('delete running[id]; delete agdReopenDraft[id];'), 'a confirmed save drops the draft');
 });
+
+test('IRO9 typing in a reopened card is kept as it happens, before any Save tap', () => {
+  const page = cuePage();
+  assert.ok(page.includes('data-reopen-edit data-id="\' + id + \'"'), 'the panel names its card');
+  const at = page.indexOf("e.target.closest('[data-reopen-edit]')");
+  assert.ok(at > 0 && page.lastIndexOf("document.addEventListener('input'", at) > at - 200, 'an input listener catches each keystroke');
+  assert.ok(page.includes('(agdReopenDraft[did] = agdReopenDraft[did] || {})[e.target.name] = e.target.value;'), 'and stores it, cleared values too');
+});

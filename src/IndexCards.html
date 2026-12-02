@@ -1471,7 +1471,7 @@
       };
       editForm = P.loading ? '<p class="cue-r1-note" role="status">Reading the project from Canvas…</p>'
         : !P.ok ? '<p class="cue-r1-note"><b>Not in Canvas</b><span>' + esc(P.error || 'This card did not lead to a Canvas project.') + '</span></p>'
-        : '<section class="cue-r1-editor" data-reopen-edit data-pid="' + esc(P.project_id) + '"><h3>Project details in Canvas</h3><div class="cue-r1-fields">'
+        : '<section class="cue-r1-editor" data-reopen-edit data-id="' + id + '" data-pid="' + esc(P.project_id) + '"><h3>Project details in Canvas</h3><div class="cue-r1-fields">'
           + pin('Event name', 'name', P.name) + pin('Account', 'client', P.client) + pin('Date', 'event_date', P.event_date, true)
           + pin('Venue', 'venue', P.venue) + pin('Event type', 'event_type', P.event_type) + '</div>'
           + '<p class="cue-r1-note"><b>Already in Canvas: ' + esc(P.project_id) + '</b><span>Save edits changes this same project in Canvas. No new project is made.'
@@ -1722,6 +1722,12 @@
     }
   }
   document.addEventListener('input', agdP1Wake); document.addEventListener('change', agdP1Wake);
+  document.addEventListener('input', function (e) {   // a reopened card keeps what is typed, cleared values too, across any redraw
+    var sec = e.target.closest && e.target.closest('[data-reopen-edit]');
+    if (!sec || !e.target.name) return;
+    var did = sec.getAttribute('data-id');
+    (agdReopenDraft[did] = agdReopenDraft[did] || {})[e.target.name] = e.target.value;
+  });
   function agdUpdHtml(r) {
     var A = r.agd || {}, H = A.handover || {}, id = esc(r.id), unread = A.unread && r.status !== 'Sending', ok = H.state === 'Delivered';
     var routeDecision = H.route_decision;
