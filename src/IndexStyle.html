@@ -142,6 +142,12 @@
   #tmsgs .msg.cue:not(.act):not(.learn) .who { display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:2px; }
   #tmsgs .msg.cue.act { align-self:stretch; max-width:100%; min-width:0; background:none; border:0; border-radius:0; padding:0 2px; font-size:12px; color:var(--muted); }
   #tmsgs .msg.act .actx { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* AGENT-NOTES-2026-12-02 (Kiko 2 Dec 2026 09:36:41Z "below the card where it applies ... subtle different from a real message UI"):
+     a card's notices hang under it on a thin rule, 12px muted text with the time at the right; not a bubble. */
+  #tmsgs .agnotes { align-self:stretch; display:flex; flex-direction:column; gap:3px; margin:6px 0 0 14px; padding:2px 0 2px 10px; border-left:2px solid var(--line2); }
+  #tmsgs .agnote { display:flex; align-items:baseline; gap:10px; font-size:12px; line-height:1.4; color:var(--muted); font-weight:500; }
+  #tmsgs .agnote .agnx { min-width:0; overflow-wrap:anywhere; } #tmsgs .agnote .agnw { margin-left:auto; flex:none; font-size:11px; white-space:nowrap; }
+  #tmsgs .agnote.bad .agnx { color:var(--bad); }
   #tmsgs .msg.cue.learn { align-self:stretch; max-width:100%; background:#FFF8D9; border:1px dashed #F06A25; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; font-size:13px; white-space:normal; }
   #tmsgs .msg.learn .tag { align-self:flex-start; margin:0; }
   #tmsgs .msg.learn .lt { white-space:pre-wrap; }
@@ -573,6 +579,16 @@
   .msg[data-t] { position:relative; margin-bottom:16px; }
   .msg[data-t]::after { content:attr(data-t); position:absolute; top:100%; left:4px; margin-top:3px; font-size:11px; line-height:1; color:var(--muted); white-space:nowrap; font-weight:500; }
   .msg.me[data-t]::after { left:auto; right:4px; }
+  /* AGENT-NOTES-2026-12-02 (Kiko 2 Dec 2026 11:00:31Z: "messages sent by you also put the time on the left. and then for the ones
+     coming from the sender make it 1 line as well as much as possible"): in a thread a chat bubble's time sits beside it on its
+     last line, left of Kiko's bubble and right of the sender's, so bubble and time take one line. Cards and notice lines keep
+     the time under them. */
+  #tmsgs > .msg[data-t]:not(.agmsg):not(.act):not(.learn) { margin-bottom:8px; }
+  #tmsgs > .msg.me[data-t]:not(.agmsg) { max-width:min(85%, calc(100% - 64px)); }
+  #tmsgs > .msg.cue[data-t]:not(.agmsg):not(.act):not(.learn) { max-width:min(88%, calc(100% - 64px)); }
+  #tmsgs > .msg[data-t]:not(.agmsg):not(.act):not(.learn)::after { top:auto; bottom:6px; margin-top:0; }
+  #tmsgs > .msg.me[data-t]:not(.agmsg)::after { right:calc(100% + 8px); left:auto; }
+  #tmsgs > .msg.cue[data-t]:not(.agmsg):not(.act):not(.learn)::after { left:calc(100% + 8px); right:auto; }
   .msg .ml { white-space:normal; margin:4px 0 6px; padding-left:22px; } .msg .ml li { margin:2px 0; } .msg .ml .ml { margin:2px 0; }
   #ptabs.cat-proj { background:#559FEF; color:#16151B; } #ptabs.cat-crm { background:#CD5023; color:#fff; } #ptabs.cat-gen { background:#23006F; color:#fff; }
   #ptabs.cat-crm button, #ptabs.cat-gen button, #ptabs.cat-crm .t, #ptabs.cat-gen .t { color:#fff; }
@@ -721,7 +737,9 @@
   body.cue-stream.ch-list .left, body.cue-stream.ch-list .pane { display:none; }
   body.cue-stream .pane-back { display:inline-flex; }
   body.cue-stream #scroller main, body.cue-stream #tmsgs { width:100%; max-width:920px; margin-inline:auto; }
-  body.cue-stream #msgs > .msg.me, body.cue-stream #tmsgs > .msg.me { background:var(--stream-pale); border:1px solid #F2B8D6; color:var(--text); align-self:flex-end; }
+  /* AGENT-NOTES-2026-12-02 (Kiko 2 Dec 2026 10:54:29Z "can you change the color if a message came from the sender... red message doesnt
+     look right"): Kiko's own bubbles use the soft brand lavender with a plum-tint border instead of pink. */
+  body.cue-stream #msgs > .msg.me, body.cue-stream #tmsgs > .msg.me { background:var(--soft); border:1px solid #D9CFF2; color:var(--text); align-self:flex-end; }
   body.cue-stream #msgs > .msg.cue, body.cue-stream #tmsgs > .msg.cue { background:#fff; align-self:flex-start; }
   body.cue-stream #msgs > .msg.cue:has(.stream-pill) { border-inline-start:4px solid var(--stream-magenta); }
   /* CUE-ONE-BAR-2026-11-25 (Kiko 25 Nov 2026 "keep the color one the left of each message and card"; "labels - place them on upper right"):
