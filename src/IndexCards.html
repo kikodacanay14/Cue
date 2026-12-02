@@ -1021,7 +1021,7 @@
   // 05:32:00Z, mockup https://claude.ai/artifact/Xb3X3eXTnSnS2AB3GB2wyk). One card per run: noise skipped and listed, every other message
   // routed with where and why. A routed row opens to show sender, time and project. Correcting a route stays unavailable until Email
   // Intake provides a receiver handoff; the card never claims a disconnected correction was saved.
-  var AGD_EMAIL_ROLES = ['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'], agdLessonsOpen = {}, agdLessonList = null;
+  var AGD_EMAIL_ROLES = ['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'], agdLessonsOpen = {}, agdLessonList = null, agdReroute = {};
   function agdEmailRouteSaved(A, msgId, number) {
     return (A.replies || []).find(function (reply) { var c = reply.route_correction;
       return c && c.action === 'route' && c.card_id === A.draft_id && c.msg_id === msgId && c.number === number; }) || null;
@@ -1099,12 +1099,24 @@
           + '</select></label><label>Reason for correction (optional)<textarea maxlength="450"></textarea></label>'
           + '<button class="btn cue-email-save" disabled data-act="agd-route-correction" data-id="' + id +
             '" data-row="' + esc(k) + '">Save corrections</button></div>' : '';
+      // EMAIL-REROUTE-2026-12-02 (Kiko 2 Dec 2026 05:01:38Z "Change the Mark Read to Reroute and then when clicked the Destination
+      // becomes a dropdown of agent names"; mockup approved 05:13:50Z): in Reroute mode each Destination is a dropdown. It saves through
+      // the same correction (routed) and route (held) chain as the row editor, so a row without Email Intake's reroute key says so.
+      var destCell = destinations;
+      if (agdReroute[r.id] && !saved && entry.kind !== 'skipped') {
+        var curRole = heldRow ? '' : (options.filter(function (role) { return agdLabel(role) === String(agdLabel(x.routed_to)).replace(/ agent$/, ''); })[0] || '');
+        var picked = agdReroute[r.id][k], pick = picked != null ? picked : curRole;   // a choice survives a redraw (expand, Lessons)
+        destCell = options.length ? '<select class="cue-email-rr" aria-label="Destination for email ' + esc(String(x.number || index + 1)) + '" data-reroute data-id="' + id + '" data-row="' + esc(k) +
+          '" data-kind="' + (heldRow ? 'held' : 'routed') + '" data-cur="' + esc(curRole) + '">' + (curRole ? '' : '<option value=""' + (pick ? '' : ' selected') + '>Choose an agent</option>') +
+          options.map(function (role) { return '<option value="' + esc(role) + '"' + (role === pick ? ' selected' : '') + '>' + esc(agdLabel(role)) + '</option>'; }).join('') + '</select>'
+          : destinations + '<span class="cue-email-from">Can\'t reroute this one yet</span>';
+      }
       return '<tr class="agrow"><td><button type="button" class="cue-email-toggle" data-act="agd-row" data-id="' +
         id + '" data-row="' + esc(k) + '" aria-expanded="' + open + '" aria-label="' +
         esc((open ? 'Collapse' : 'Expand') + ' email ' + (x.number || index + 1)) + '">' + (open ? '▾' : '▸') +
         '</button></td><td><strong>' + esc(x.subject || missing) + '</strong><span class="cue-email-from">' +
         esc(x.from || missing) + '</span></td><td><span class="cue-email-pill ' + tone + '">' + esc(status) +
-        '</span></td><td>' + destinations + '</td></tr>' +
+        '</span></td><td>' + destCell + '</td></tr>' +
         '<tr class="cue-email-detail-row"' + (open ? '' : ' hidden') + '><td colspan="4"><div class="cue-email-detail"><strong>Original message</strong>' +
           '<p class="cue-email-from">' + esc([I.mailbox,x.received_at].filter(Boolean).join(' · ')) + '</p>' +
           (x.source_body ? '<p>' + esc(x.source_body) + '</p>' : '') +
@@ -1121,14 +1133,14 @@
       + '.cue-email-report .cue-email-detail-row td{padding:0}.cue-email-detail{padding:14px;background:#f8f5fb;overflow-wrap:anywhere}.cue-email-detail p{margin:0 0 10px}.cue-email-detail label{display:block;margin-top:10px;font-weight:700}.cue-email-detail select,.cue-email-detail textarea{display:block;width:auto;max-width:100%;box-sizing:border-box;margin-top:5px;padding:8px 10px;border:1px solid #c9bed9;border-radius:8px;background:#fff;color:#20163a;font:inherit}.cue-email-detail textarea{width:100%;min-height:58px;resize:vertical}'
       + '.cue-email-report .cue-email-save{margin-top:8px;padding:9px 12px;border:0;border-radius:8px;background:#5432a2;color:#fff;font:700 14px var(--font,system-ui);cursor:pointer}.cue-email-report .cue-email-save:disabled{opacity:.5;cursor:not-allowed}.cue-email-report :focus-visible{outline:2px solid #744cbe;outline-offset:2px}'
       + '.cue-email-suggest{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 4px;padding:10px 12px;border:1px solid #d9cff0;border-radius:10px;background:#fff}.cue-email-suggest b{color:#23006F}.cue-email-suggest .why{flex-basis:100%;font-size:13px;color:#625675;margin:0}'
-      + '.card.cue-email-report .cue-lessons th{text-align:center}.cue-lessons table{width:100%;border-collapse:collapse}.cue-lessons td{font-size:13px;vertical-align:middle}.cue-lessons td.c{text-align:center;white-space:nowrap}.cue-lessons .rm{padding:5px 10px;border:1px solid #d9d1e6;border-radius:9999px;background:#fff;font:700 12px var(--font,system-ui);cursor:pointer}.cue-email-report .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}'
+      + '.card.cue-email-report .cue-lessons th{text-align:center}.cue-lessons table{width:100%;border-collapse:collapse}.cue-lessons td{font-size:13px;vertical-align:middle}.cue-lessons td.c{text-align:center;white-space:nowrap}.cue-lessons td:first-child{min-width:240px}.cue-lessons .rm{padding:5px 10px;border:1px solid #d9d1e6;border-radius:9999px;background:#fff;font:700 12px var(--font,system-ui);cursor:pointer}.cue-email-report .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}'
       // CUE-EMAIL-SLIM-2026-11-25 (Kiko 25 Nov 2026 8:43 PM, n8n2 chat: "can we make the card slimmer? like 75% of the size"): about three
       // quarters of the height; headers stay 14px bold and values 13px (Cue UI rules), nothing under 12px.
       + '.card.cue-email-report{font-size:13px;border-radius:14px}.cue-email-report .cue-email-hero{padding:12px 16px}.cue-email-report .cue-email-hero h2{font-size:24px}.cue-email-report .cue-email-hero p{font-size:13px;margin-top:3px}'
       + '.cue-email-report .cue-email-body{padding:12px 16px}.cue-email-report .cue-email-run{margin-bottom:6px}.cue-email-report th{font-size:14px}.cue-email-report th,.cue-email-report td{padding:6px 8px}'
       + '.cue-email-report .cue-email-toggle{padding:2px 5px}.cue-email-report .cue-email-detail{padding:10px 12px}.cue-email-report .cue-email-detail p{margin-bottom:6px}.cue-email-report .cue-email-save{padding:6px 10px;font-size:13px}'
       + '.card.cue-email-report .btn{padding:6px 14px;font-size:13px}.cue-email-report .actions{margin-top:8px}'
-      + '.cue-email-report [hidden]{display:none!important}.cue-email-outcome{margin:8px 0}.cue-email-outcome dl{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0}.cue-email-outcome dt{font-size:12px;color:#625675}.cue-email-outcome dd{margin:0}.cue-email-receipt{padding:8px;border-radius:7px}'
+      + '.cue-email-report [hidden]{display:none!important}.cue-email-outcome{margin:8px 0}.cue-email-outcome dl{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0}.cue-email-outcome dt{font-size:12px;color:#625675}.cue-email-outcome dd{margin:0}.cue-email-receipt{padding:8px;border-radius:7px}.cue-email-rr{font:inherit;font-size:13px;padding:6px 8px;border:1px solid #c9bed9;border-radius:8px;background:#fff;color:#20163a;max-width:100%}'
       + '@media(max-width:600px){.cue-email-body,.cue-email-hero{padding:14px}.cue-email-report .cue-intake-routes table,.cue-email-report .cue-intake-routes tbody{display:block}.cue-email-report thead{display:none}.cue-email-report .agrow{display:grid;grid-template-columns:24px minmax(0,1fr);padding:7px 0;border-bottom:1px solid #e7e0ef}.cue-email-report .agrow td{display:block;width:auto;min-width:0;border:0;padding:3px}.cue-email-report .agrow td:nth-child(n+3){grid-column:2}.cue-email-report .agrow td:nth-child(4)::before{content:"Destination: ";font-weight:700}.cue-email-report .cue-email-detail-row,.cue-email-report .cue-email-detail-row td{display:block;width:100%;max-width:none;box-sizing:border-box}}</style>';
     return style + '<div class="card cue-email-report" data-card="' + id +
       '"><header class="cue-email-hero"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2>Email Intake</h2>' + cardLabel('email') + '</div><p>Review a run and correct where individual emails go.</p></header>' +
@@ -1138,9 +1150,11 @@
       '</span><span>' + esc([I.status,A.draft_id].filter(Boolean).join(' · ')) + '</span></div>' +
       (rows.length ? '<div class="agit cue-intake-routes"><table><thead><tr><th aria-label="Expand"></th><th>Email</th><th>Status</th><th>Destination</th></tr></thead><tbody>' +
         rendered + '</tbody></table></div>' : '<p>No emails in this run.</p>') +
-      (r.error ? '<p role="alert">' + esc(r.error) + '</p>' : '') + agdLessonsHtml(r.id) +
-      '<div class="actions"><button class="btn ghost" type="button" data-act="agd-lessons" data-id="' + id + '">' + (agdLessonsOpen[r.id] ? 'Hide lessons' : 'Lessons') + '</button>' +
-      (unread ? '<button class="btn" data-act="agd-read" data-id="' + id + '">Mark read</button>' : '') + '</div></div></div>';
+      agdLessonsHtml(r.id) +   // Kiko 2 Dec 2026 05:24:05Z: the error sits on the same row as the buttons
+      '<div class="actions" style="align-items:center">' + (r.error ? '<p class="err" role="alert" style="margin:0 auto 0 0;order:-2">' + esc(r.error) + '</p>' : '') + (agdReroute[r.id] ? '<button class="btn ghost" type="button" data-act="agd-reroute-cancel" data-id="' + id + '">Cancel</button>' : '') +
+      '<button class="btn ghost" type="button" data-act="agd-lessons" data-id="' + id + '">' + (agdLessonsOpen[r.id] ? 'Hide lessons' : 'Lessons') + '</button>' +
+      (agdReroute[r.id] ? '<button class="btn" type="button" data-act="agd-reroute-save" data-id="' + id + '">Save routes</button>'
+        : '<button class="btn" type="button" data-act="agd-reroute" data-id="' + id + '">Reroute</button>') + '</div></div></div>';
   }
   // AGENT-CHECK-CARD-2026-11-18 (Kiko 18 Nov 2026 05:27:45Z "I expect separate reports - Admin Check and Finance Check"; 05:32:00Z "tha
   // main table expands and shows details of the FSAs / ARs / Suppliers. same thing with Finance"; approved 06:06:51Z, mockup cards 3a/3b
@@ -2136,6 +2150,8 @@
     Array.prototype.forEach.call(card.querySelectorAll('input[' + attr + ']'), function (x) { if (!x.disabled) x.checked = on; }); arRecount(card, attr); });
   document.addEventListener('change', function (e) { var x = e.target; if (!x || !x.closest) return;
     ['data-amk', 'data-asd'].forEach(function (a) { if (x.hasAttribute(a)) arRecount(x.closest('.card'), a); }); });
+  document.addEventListener('change', function (e) { var x = e.target;   // EMAIL-REROUTE-2026-12-02: remember each Reroute choice
+    if (x && x.hasAttribute && x.hasAttribute('data-reroute') && agdReroute[x.getAttribute('data-id')]) agdReroute[x.getAttribute('data-id')][x.getAttribute('data-row')] = x.value; });
   document.addEventListener('change', pickRecount); document.addEventListener('input', pickRecount);
   document.addEventListener('change', function (e) {   // Friday status updates: "Someone else…" shows the typed To box
     var x = e.target; if (!x || !x.hasAttribute || !x.hasAttribute('data-stsel')) return;
@@ -2439,6 +2455,32 @@
           return call('cueAgdDecide', [id, {decision:'reply',note:'Email route',email_route:{number:hrow.number,msg_id:msgId,to_role:to,
             note:ed ? ed.querySelector('textarea').value : ''}}], function () { delete running[id]; refresh(); },
             function (e) { delete running[id]; b.disabled = false; alertErr(e,id); refresh(); });
+        }
+        if (act === 'agd-reroute') { agdReroute[id] = {}; return render(); }   // EMAIL-REROUTE-2026-12-02
+        if (act === 'agd-reroute-cancel' || act === 'agd-reroute-save') {   // Kiko 2 Dec 2026 05:05:12Z: Save routes or Cancel also marks the card read
+          if (running[id]) return;
+          var rrA = agdOf(id), rrI = (rrA.handover || {}).intake || {}, rrCard = b.closest('.card') || scope;
+          var rrJobs = act === 'agd-reroute-cancel' ? [] : Array.prototype.slice.call(rrCard.querySelectorAll('[data-reroute]')).filter(function (sel) {
+            return sel.value && sel.value !== sel.getAttribute('data-cur'); }).map(function (sel) {
+            var rk = sel.getAttribute('data-row'), to = sel.value;
+            if (sel.getAttribute('data-kind') === 'held') {
+              var hr = (rrI.not_routed || []).find(function (x) { return x.msg_id === rk; });
+              return hr && {decision:'reply',note:'Email route',email_route:{number:hr.number,msg_id:rk,to_role:to,note:''}};
+            }
+            var rr = (rrI.routed || []).find(function (x) { return x.msg_id === rk; });
+            return rr && rr.correction && {decision:'reply',note:'Email route correction',route_correction:{number:rr.number,msg_id:rk,
+              handoff_key:rr.correction.handoff_key,revision:rr.correction.revision,to_role:to,note:''}};
+          });
+          if (rrJobs.some(function (j) { return !j; })) return alertErr(new Error('Reload this report before saving.'), id);
+          if (!rrJobs.length && rrA.unread) rrJobs = [{decision:'read',note:''}];   // nothing changed: the run is checked, so it is read
+          b.disabled = true; running[id] = 1;
+          return (function next(i) {
+            if (i === rrJobs.length) { delete running[id]; delete agdReroute[id]; return refresh(); }
+            call('cueAgdDecide', [id, rrJobs[i]], function (res) {   // Canvas refusing comes back as an error on the card: stop, keep the choices
+              if (res && res.error) { delete running[id]; b.disabled = false; return refresh(); }
+              next(i + 1); },
+              function (e) { delete running[id]; b.disabled = false; alertErr(e, id); refresh(); });
+          })(0);
         }
         if (act === 'agd-lessons') {   // R-ER7
           agdLessonsOpen[id] = !agdLessonsOpen[id]; render();

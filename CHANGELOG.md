@@ -8,7 +8,22 @@ Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Jo
 - What the alerts were: Cue's Job Runs tab shows msgr_due and read_rows each failed once (05:23Z and 05:20Z on 25 Nov), inside a window from 00:38Z to 06:14Z when Canvas answered several jobs with HTTP 500 or timed out. Every run of both jobs since then passed (last checked 19:58Z).
 - Messenger inbox alerts (Kiko 26 Nov 2026: "The messenger is frequent not a one time blip"): since 21 Nov 16:46Z the Messenger relay answers 403 to every collection, because the key Cue holds no longer matches the relay's (fixed by Connect Facebook, then Finish, in Settings › Connections › Messenger). The alert should sound once per outage, but the 5-minute tick that found the 1-minute run already collecting wrote an OK row without reaching the relay, which reset the alert, so the next failure alerted again. That tick is now skipped (no row), so a failing relay alerts once until a real collection works.
 
-Tests: `node test/cue.test.js` 1,061 passed after merging main on 2 Dec 2026 05:26Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+Tests: `node test/cue.test.js` 1,067 passed after merging main on 2 Dec 2026 05:38Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+
+## Cue (no release number claimed): Reroute replaces Mark read on the Email Intake card (not deployed)
+
+Asked by Kiko on 2 December 2026 at 05:01 UTC: "Change the Mark Read to Reroute and then when clicked the Destination becomes a dropdown of agent names". At 05:05 UTC Kiko chose "Save or Cancel marks it read", and approved the mockup at 05:13 UTC.
+
+- The Email Intake card shows Reroute where Mark read was.
+- Tapping Reroute turns each email's Destination into a dropdown of the agents. A routed email shows its current agent already picked. An email that was not routed shows "Choose an agent".
+- Save routes sends only the rows that changed, one at a time, through the existing reroute steps (a correction for a routed email, a route for a held one). Each row then shows "Saved in Cue, waiting for Email Intake" and later "Received by Email Intake", as before.
+- Cancel, or Save routes with nothing changed, marks the card read. A saved reroute already takes the card out of unread.
+- A routed email that Email Intake sent without its reroute key keeps its plain destination with "Can't reroute this one yet". Skipped emails have no dropdown.
+- If Canvas refuses a save, Cue stops there and shows the reason in red on the same row as the buttons (Kiko, 2 December 2026, 05:24 UTC). Agents already picked stay picked after the card redraws.
+- The Lessons table's Rule column is wider.
+- Not changed: the per-email Route to editor inside an opened row, Lessons, and the agent list for corrections (the live list without Procurement Specialist for routed emails).
+
+Tests: `node test/cue.test.js` 1,065 passed (new `test/features/99-email-reroute.js`, RR1 to RR6; EIC2 now checks Reroute instead of Mark read). `node tools/map.mjs --check` current. Local render at 1060 px and 390 px wide: dropdowns fit, no sideways scroll.
 
 ## Cue (no release number claimed): Saved and Reopen at the bottom of the Project Intake Request card (live as Version 301, 2 Dec 2026; rollback 300)
 
