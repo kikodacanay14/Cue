@@ -1352,7 +1352,22 @@
       + '.cue-r1-inquiry button:disabled{opacity:.55;cursor:not-allowed}.cue-r1-inquiry :focus-visible{outline:2px solid #744cbe;outline-offset:2px}'
       + '@media(max-width:500px){.cue-r1-inquiry .cue-r1-head,.cue-r1-inquiry .cue-r1-body{padding:14px}.cue-r1-fields{grid-template-columns:minmax(0,1fr)}.cue-r1-inquiry .actions{padding:12px 14px}.cue-r1-inquiry .facts th,.cue-r1-inquiry .facts td{padding:5px 4px}}</style>';
   }
-  function agdInquiryHtml(r, canReply, unread) {
+  /* INTAKE-REOPEN-2026-12-03 (Kiko 2 Dec 2026: "i reopened a Project Intake Card but i cant edit"; option A "Full card back, edits
+   * update Canvas", then "Approve, build and ship"). A reopened Project Intake Request shows its whole card again. When it led to a
+   * Canvas project, the project's own details (read from Canvas) are editable and Save edits changes that same project. Close again
+   * changes nothing. agdReopenAns holds what Canvas answered per card: {ok, project_id, name, client, ...} or {ok:false, error}. */
+  var agdReopenAns = {}, agdReopenDraft = {};   // draft: typed values kept across a redraw until a confirmed save
+  function agdReopenIntake(r) {
+    var I = r.kind === 'agentdraft' && ((r.agd || {}).handover || {}).project_inquiry;
+    if (!I) return '';
+    if (!agdReopenAns[r.id]) {
+      agdReopenAns[r.id] = {loading: 1};
+      call('cueAgdIntakeProject', [r.id], function (x) { agdReopenAns[r.id] = x || {ok: false, error: 'Canvas did not answer.'}; render(); },
+        function (e) { agdReopenAns[r.id] = {ok: false, error: String((e && e.message) || e)}; render(); });
+    }
+    return agdInquiryHtml(r, false, false, agdReopenAns[r.id]);
+  }
+  function agdInquiryHtml(r, canReply, unread, reopen) {
     var A = r.agd, I = A.handover.project_inquiry, id = esc(r.id), review = I.stage === 'review';
     var current = review && /^[a-f0-9]{8}$/.test(I.card_version || '') && Array.isArray(I.categories);
     var checking = agdInquiryChecking[r.id];
@@ -1448,16 +1463,33 @@
     var editButtons = editable ? '<button type="button" class="btn" data-act="agd-edit-intake" data-id="' + id
       + '" aria-label="Edit project details" title="Edit project details">✎</button><button type="button" hidden class="btn cue-r1-primary" data-act="agd-save-intake" data-id="'
       + id + '">Save edits</button>' : '';
-    var style = agdR1Style() + (I.multimedia || A.action_note ? agdP1Style() : '');
+    if (reopen) {
+      var P = reopen, D = agdReopenDraft[r.id] || {}, pin = function (label, key, value, date) {
+        if (Object.prototype.hasOwnProperty.call(D, key)) value = D[key];
+        return '<label>' + label + '<input name="' + key + '" type="' + (date ? 'date' : 'text') + '" maxlength="200" value="' + esc(value || '') + '"'
+          + (date && !value && P.event_date_text ? ' title="' + esc(P.event_date_text) + '"' : '') + '></label>';
+      };
+      editForm = P.loading ? '<p class="cue-r1-note" role="status">Reading the project from Canvas…</p>'
+        : !P.ok ? '<p class="cue-r1-note"><b>Not in Canvas</b><span>' + esc(P.error || 'This card did not lead to a Canvas project.') + '</span></p>'
+        : '<section class="cue-r1-editor" data-reopen-edit data-id="' + id + '" data-pid="' + esc(P.project_id) + '"><h3>Project details in Canvas</h3><div class="cue-r1-fields">'
+          + pin('Event name', 'name', P.name) + pin('Account', 'client', P.client) + pin('Date', 'event_date', P.event_date, true)
+          + pin('Venue', 'venue', P.venue) + pin('Event type', 'event_type', P.event_type) + '</div>'
+          + '<p class="cue-r1-note"><b>Already in Canvas: ' + esc(P.project_id) + '</b><span>Save edits changes this same project in Canvas. No new project is made.'
+          + ' Changing the date or event name can change the Project ID, the same as an edit in Canvas.</span></p></section>';
+      settled = null; actions = ''; editButtons = '';
+      if (P.ok) editButtons = '<button type="button" class="btn cue-r1-primary" data-act="agd-reopen-save" data-id="' + id + '">Save edits</button>';
+      editButtons += '<button type="button" class="btn ghost" data-act="close-task" data-id="' + id + '">Close again</button>';
+    }
+    var style = agdR1Style() + (I.multimedia || A.action_note || reopen ? agdP1Style() : '');
     return style + '<div class="card cue-r1-inquiry" data-card="' + id + '"><header class="cue-r1-head"><h2>'
-      + (review ? 'Project Intake Request' : 'New project registration') + '</h2>' + cardLabel('intake') + '</header><div class="cue-r1-body">'
+      + (review ? 'Project Intake Request' : 'New project registration') + (reopen ? ' <span class="tag warn">Reopened</span>' : '') + '</h2>' + cardLabel('intake') + '</header><div class="cue-r1-body">'
       + editForm
       // PHASE1-CARDS-2026-11-25: after registration the result is an action note on this card (Kiko: "not as a label as an action note").
       + (settled && A.action_note ? '<p class="cue-r1-note"><b>Action note</b><span>' + esc(A.action_note) + '</span></p>' : '')
       + (I.multimedia ? agdMmFindHtml(I.multimedia) : '')
       + evidence + projectPicker
       + (!review && A.handover.summary ? '<details><summary>Registration details</summary><div style="white-space:pre-wrap">' + esc(A.handover.summary) + '</div></details>' : '')
-      + (settled ? '' :
+      + (settled || reopen ? '' :
         checking ? '<p>Checking whether your decision was saved. Refresh Cue if this message stays here.</p>' :
         !current ? '<p>This request is out of date. Ask Account Specialist for the current card.</p>' : '')
       + (r.error ? '<div class="err">' + esc(r.error) + '</div>' : '')
@@ -1465,6 +1497,7 @@
       // "Update copy. 'Saved' only"; "Make Saved colored gray"): one grey "Saved". After a saved decision it carries Reopen.
       // Kiko 2 Dec 2026 "move the Saved and Reopen at the bottom": the Saved line is the last line of the card body.
       + (settled ? '<p class="cue-r1-saved" role="status"><span>Saved</span>' + (CLOSED[r.status] ? '<button type="button" data-act="reopen" data-id="' + id + '">Reopen</button>' : '') + '</p>'
+        : reopen ? (agdIntakeSaved[r.id] ? '<p class="cue-r1-saved" role="status"><span>' + esc(agdIntakeSaved[r.id]) + '</span></p>' : '')
         : agdIntakeSaved[r.id] ? '<p class="cue-r1-saved" role="status"><span>' + (agdIntakeSaved[r.id] === I.card_version ? 'Saved' : 'Saved. Refreshing this card…') + '</span></p>' : '')
       + '</div><div class="actions">' + editButtons + actions + (unread ? '<button class="btn ghost" data-act="agd-read" data-id="' + id + '">Mark read</button>' : '')
       + '</div></div>';
@@ -1689,6 +1722,12 @@
     }
   }
   document.addEventListener('input', agdP1Wake); document.addEventListener('change', agdP1Wake);
+  document.addEventListener('input', function (e) {   // a reopened card keeps what is typed, cleared values too, across any redraw
+    var sec = e.target.closest && e.target.closest('[data-reopen-edit]');
+    if (!sec || !e.target.name) return;
+    var did = sec.getAttribute('data-id');
+    (agdReopenDraft[did] = agdReopenDraft[did] || {})[e.target.name] = e.target.value;
+  });
   function agdUpdHtml(r) {
     var A = r.agd || {}, H = A.handover || {}, id = esc(r.id), unread = A.unread && r.status !== 'Sending', ok = H.state === 'Delivered';
     var routeDecision = H.route_decision;
@@ -2580,6 +2619,32 @@
           savedFields.querySelector('input').focus();
           return;
         }
+        if (act === 'agd-reopen-save') {   // INTAKE-REOPEN-2026-12-03: only the details Kiko changed go to Canvas
+          if (running[id]) return;
+          var rp = agdReopenAns[id], rpPanel = b.closest('.card').querySelector('[data-reopen-edit]');
+          if (!rp || !rp.ok || !rpPanel) return alertErr(new Error('Reload this card.'), id);
+          var rpCh = {}, rpDraft = agdReopenDraft[id] = {}, rpSent = {};
+          ['name','client','event_date','venue','event_type'].forEach(function (key) {
+            var to = rpDraft[key] = rpSent[key] = rpPanel.querySelector('[name="' + key + '"]').value.trim();
+            if (to !== String(rp[key] || '').trim()) rpCh[key] = {from: String(rp[key] || ''), to: to};
+          });
+          if (!Object.keys(rpCh).length) { agdIntakeSaved[id] = 'No changes to save'; return render(); }
+          if (rpCh.name && !rpCh.name.to) return alertErr(new Error('Enter the event name.'), id);
+          b.disabled = true; b.textContent = 'Saving…'; running[id] = 1;
+          return call('cueAgdIntakeProjectSave', [id, rp.project_id, rpCh, rp.event_date_text || ''],
+            function (res) {
+              delete running[id];
+              var rpLater = agdReopenDraft[id] || {}, rpKeep = {};   // typing done while the save was out stays (Codex, PR #516)
+              Object.keys(rpLater).forEach(function (k) { if (String(rpLater[k]).trim() !== rpSent[k]) rpKeep[k] = rpLater[k]; });
+              if (Object.keys(rpKeep).length) agdReopenDraft[id] = rpKeep; else delete agdReopenDraft[id];
+              agdReopenAns[id] = (res && res.now && res.now.ok) ? res.now : rp;
+              var rpSkip = (res && res.skipped || []).join(', ');
+              agdIntakeSaved[id] = (res && res.moved_from ? 'Saved. The Project ID is now ' + res.project_id : 'Saved') +
+                (rpSkip ? '. Canvas did not change: ' + rpSkip : '');
+              render();
+            },
+            function (e) { delete running[id]; b.disabled = false; b.textContent = 'Save edits'; alertErr(e, id); });
+        }
         if (act === 'agd-save-intake') {
           if (running[id]) return;
           var editPanel = b.closest('.card').querySelector('[data-intake-edit]');
@@ -2629,7 +2694,7 @@
         // Live 22 Oct 01:22Z: Go on a plan card started the run but nothing ran it, so it sat at its first step until cueResume (5 min). Run it now, as a send does.
         var started = function (r) { done(); if (!r || r.chat || !r.request_id) return; running[r.request_id] = 1;
           call('cueRun', [r.request_id], function () { delete running[r.request_id]; refresh(); }, function (e) { delete running[r.request_id]; alertErr(e, r.request_id); refresh(); }); };
-        if (act === 'reopen') { b.disabled = true; return call('cueReopen', [id], function () { done(); goThread(rootOf(id, byId())); }, fail); }
+        if (act === 'reopen') { delete agdReopenAns[id]; delete agdReopenDraft[id]; delete agdIntakeSaved[id]; b.disabled = true; return call('cueReopen', [id], function () { done(); goThread(rootOf(id, byId())); }, fail); }
         if (act === 'ph-cancel' || act === 'close-task') { var rq = state.requests.filter(function (x) { return x.id === id; })[0] || {}, cvp = (rq.phased && rq.canvas && !rq.canvas.removed && rq.canvas.project_id) || '';
           if (cvp) return ask('Cancel intake and remove ' + cvp + ' from Canvas?', 'Canvas deletes the project, its requirement lines and contacts, and moves its folders to the Drive trash. Nothing from this intake stays in Canvas.', null, 'Cancel and remove', function () {
             b.disabled = true; running[id] = 1; schedule(); call('cueCancelIntake', [id, ''], done, fail); });

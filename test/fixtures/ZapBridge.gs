@@ -5132,3 +5132,26 @@ function zbBoardIntake_() {
         lines: b.lines.slice(0, ZB_BOARD_LINES_MAX_), lines_total: b.lines.length, lines_more: b.lines.length > ZB_BOARD_LINES_MAX_ }; }) };
 }
 ZB_ACTIONS_.board_intake = { kind: 'read', needsProject: false, schema: {}, run: () => zbBoardIntake_() };
+
+// INTAKE-REOPEN-2026-12-03 (AgentDrafts.gs): Cue's reopened Project Intake card reads and edits the Canvas project it led to.
+// Signed Cue bridge only (not in ZB_GPT_ACTIONS_): an agent can never edit a project through it.
+ZB_ACTIONS_.intake_project_read = {
+  kind: 'read', needsProject: false,
+  schema: { card_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ } },
+  run: (r) => agdIntakeProjectRead_(r.args)
+};
+const ZB_REOPEN_CH_ = { type: 'object', fields: { from: { type: 'string', max: 200 }, to: { type: 'string', max: 200 } } };   // empty clears venue, date or type
+ZB_ACTIONS_.intake_project_save = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { card_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ }, event_date_text: { type: 'string', max: 50 },
+    changes: { type: 'object', required: true, minKeys: 1, fields: { name: ZB_REOPEN_CH_, client: ZB_REOPEN_CH_,
+      event_date: ZB_REOPEN_CH_, venue: ZB_REOPEN_CH_, event_type: ZB_REOPEN_CH_ } } },
+  run: (r) => { try { return agdIntakeProjectSave_(Object.assign({ project_id: r.project_id }, r.args)); } catch (e) { return zbGptRefusal_(e); } },
+  check: (r, res) => zbRefusedOr_(res, () => {
+    const now = res && res.now;
+    if (!res || !res.saved || !now || !now.ok) return { ok: false, error: 'the project could not be read back after saving' };
+    const off = Object.keys(r.args.changes).filter(k => (res.skipped || []).indexOf(AGD_REOPEN_FIELDS_[k]) < 0 &&
+      String(now[k] == null ? '' : now[k]).trim() !== String(r.args.changes[k].to || '').trim());
+    return off.length ? { ok: false, error: 'read back differs: ' + off.join(', ') } : { ok: true, evidence: { project_id: res.project_id, moved_from: res.moved_from } };
+  })
+};
