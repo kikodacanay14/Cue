@@ -774,6 +774,18 @@
   // AGENT-CARD-LABELS-2026-11-18 (Kiko 18 Nov 2026 02:14:31Z: "The titles though need to be in bold and line breaks after the values";
   // 02:14:49Z: "Make it a default design in all cards"). Every agent message and card text: a line that starts "Label: value" shows the
   // label in bold and the value on its own line block, so each pair ends with a line break. Other lines stay as written. Escapes first.
+  // EMAIL-BODY-CLEAN-2026-12-02 (Kiko 2 Dec 2026 15:14:25Z "it shows as a code"): an HTML email's original message arrives as flattened
+  // text with style rules and tracking-link leftovers. Show readable words only: drop style rules, link-only brackets, "[link omitted]"
+  // and URL-parameter scraps. Display only; the saved text is unchanged.
+  function cueMailText(t) {
+    return String(t == null ? '' : t)
+      .replace(/[^{}\s]*\s*\{[^{}]*:[^{}]*\}/g, ' ')
+      .replace(/\([^()]*\[link omitted\][^()]*(?:\)|$)/g, ' ')
+      .replace(/\[link omitted\]/g, ' ')
+      .replace(/\S*(?:%[0-9A-Fa-f]{2}|&[\w-]+=)\S*/g, ' ')
+      .replace(/\(\s*\)/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
   function agKv(t) {
     return String(t == null ? '' : t).split('\n').map(function (ln) {
       var m = ln.match(/^([A-Z][A-Za-z0-9 \/()&'.,-]{0,40}):(?:\s+(.*))?$/);
@@ -1149,7 +1161,7 @@
         '</span></td><td>' + destCell + '</td></tr>' +
         '<tr class="cue-email-detail-row"' + (open ? '' : ' hidden') + '><td colspan="4"><div class="cue-email-detail"><strong>Original message</strong>' +
           '<p class="cue-email-from">' + esc([I.mailbox,x.received_at].filter(Boolean).join(' · ')) + '</p>' +
-          (x.source_body ? '<p>' + esc(x.source_body) + '</p>' : '') +
+          (x.source_body ? '<p>' + esc(cueMailText(x.source_body)) + '</p>' : '') +
           (x.project_id ? '<p><strong>Project</strong> ' + esc(x.project_id) + '</p>' : '') +
           (x.why || x.noise_kind ? '<p><strong>Why this status</strong> ' + esc(x.why || x.noise_kind) + '</p>' : '') +
           editor + '</div></td></tr>';
