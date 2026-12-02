@@ -62,3 +62,7 @@ test('AGN8 in a thread a bubble\'s time sits beside it: left of Kiko\'s bubble, 
   assert.ok(/#tmsgs > \.msg\.cue\[data-t\]:not\(\.agmsg\):not\(\.act\):not\(\.learn\)::after \{ left:calc\(100% \+ 8px\); right:auto; \}/.test(AGN_CSS));
   assert.ok(/#tmsgs > \.msg\[data-t\]:not\(\.agmsg\):not\(\.act\):not\(\.learn\)::after \{ top:auto; bottom:6px;/.test(AGN_CSS));
 });
+test('AGN9 on a phone the Email Intake rows stack left-aligned, so the Status label is not centred (Kiko 2 Dec 12:05Z)', () => {
+  const cards = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexCards.html'), 'utf8');
+  assert.ok(cards.includes('.cue-email-report .agrow td{display:block;width:auto;min-width:0;border:0;padding:3px;text-align:left!important}'));
+});
