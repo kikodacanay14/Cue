@@ -8,9 +8,9 @@ Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Jo
 - What the alerts were: Cue's Job Runs tab shows msgr_due and read_rows each failed once (05:23Z and 05:20Z on 25 Nov), inside a window from 00:38Z to 06:14Z when Canvas answered several jobs with HTTP 500 or timed out. Every run of both jobs since then passed (last checked 19:58Z).
 - Messenger inbox alerts (Kiko 26 Nov 2026: "The messenger is frequent not a one time blip"): since 21 Nov 16:46Z the Messenger relay answers 403 to every collection, because the key Cue holds no longer matches the relay's (fixed by Connect Facebook, then Finish, in Settings › Connections › Messenger). The alert should sound once per outage, but the 5-minute tick that found the 1-minute run already collecting wrote an OK row without reaching the relay, which reset the alert, so the next failure alerted again. That tick is now skipped (no row), so a failing relay alerts once until a real collection works.
 
-Tests: `node test/cue.test.js` 1,096 passed after merging main on 2 Dec 2026 19:07Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+Tests: `node test/cue.test.js` 1,096 passed after merging main on 2 Dec 2026 22:30Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
 
-## Cue: a reopened Project Intake card can be edited again (not deployed)
+## Cue: a reopened Project Intake card can be edited again (live as Version 310, 2 Dec 2026 22:26:36Z; rollback Version 309)
 
 Asked by Kiko on 2 December 2026 at 16:17 UTC: "i reopened a Project Intake Card but i cant edit this appears". Kiko chose "Full card back, edits update Canvas" (17:47 UTC) and approved the mockup and its rules with "Approve, build and ship" (17:53 UTC). Rules R-IRO1 to R-IRO3, CanvasWorkspace ADR-0276. Needs the Canvas release with `intake_project_read` and `intake_project_save` live first.
 
