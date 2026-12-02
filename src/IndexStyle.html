@@ -579,6 +579,16 @@
   .msg[data-t] { position:relative; margin-bottom:16px; }
   .msg[data-t]::after { content:attr(data-t); position:absolute; top:100%; left:4px; margin-top:3px; font-size:11px; line-height:1; color:var(--muted); white-space:nowrap; font-weight:500; }
   .msg.me[data-t]::after { left:auto; right:4px; }
+  /* AGENT-NOTES-2026-12-02 (Kiko 2 Dec 2026 11:00:31Z: "messages sent by you also put the time on the left. and then for the ones
+     coming from the sender make it 1 line as well as much as possible"): in a thread a chat bubble's time sits beside it on its
+     last line, left of Kiko's bubble and right of the sender's, so bubble and time take one line. Cards and notice lines keep
+     the time under them. */
+  #tmsgs > .msg[data-t]:not(.agmsg):not(.act):not(.learn) { margin-bottom:8px; }
+  #tmsgs > .msg.me[data-t]:not(.agmsg) { max-width:min(85%, calc(100% - 64px)); }
+  #tmsgs > .msg.cue[data-t]:not(.agmsg):not(.act):not(.learn) { max-width:min(88%, calc(100% - 64px)); }
+  #tmsgs > .msg[data-t]:not(.agmsg):not(.act):not(.learn)::after { top:auto; bottom:6px; margin-top:0; }
+  #tmsgs > .msg.me[data-t]:not(.agmsg)::after { right:calc(100% + 8px); left:auto; }
+  #tmsgs > .msg.cue[data-t]:not(.agmsg):not(.act):not(.learn)::after { left:calc(100% + 8px); right:auto; }
   .msg .ml { white-space:normal; margin:4px 0 6px; padding-left:22px; } .msg .ml li { margin:2px 0; } .msg .ml .ml { margin:2px 0; }
   #ptabs.cat-proj { background:#559FEF; color:#16151B; } #ptabs.cat-crm { background:#CD5023; color:#fff; } #ptabs.cat-gen { background:#23006F; color:#fff; }
   #ptabs.cat-crm button, #ptabs.cat-gen button, #ptabs.cat-crm .t, #ptabs.cat-gen .t { color:#fff; }
