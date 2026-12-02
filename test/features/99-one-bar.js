@@ -66,7 +66,7 @@ test('OB10 the intake request card and the Email Intake card: Canvas font, a 4px
   const cards = OB.src('IndexCards.html');
   assert.ok(!/font:[^;}']*\d(px)?[^;}']* system-ui/.test(cards), 'no card style names system-ui as its font');
   assert.ok(/\.card\.cue-r1-inquiry\{border-inline-start:4px solid #C8106E\}\.card\.cue-email-report\{border-inline-start:4px solid #23006F\}/.test(cards));
-  assert.ok(cards.includes("'</h2>' + cardLabel('intake') + '</header>") && cards.includes("<h2>Email Intake</h2>' + cardLabel('email') + '</div>"), 'label inside each header');
+  assert.ok(cards.includes("'</h2>' + cardLabel('intake') + '</header>") && cards.includes("<h2>Email Intake</h2></div></header>"), 'label inside the intake header; Email Intake has none (Kiko 2 Dec 2026 12:25:26Z)');
   assert.ok(/\.cue-r1-inquiry \.cue-r1-head\{display:flex;align-items:center;justify-content:space-between;/.test(cards), 'title left, label right');
 });
 // CUE-BAR-IN-CANVAS-2026-11-25 (Kiko 25 Nov 2026, Canvas bar approved "2. A"): the breadcrumb moves into Canvas's purple bar.
