@@ -43,7 +43,7 @@ test('AGR3 the page: an agent thread sends with cueAgdSay, the save status is a 
   assert.ok(!/Cue does not act on them/.test(page), 'CUE-ONE-BAR-2026-11-25: Kiko had the "Messages here go to..." line removed');
   const box = tcBox(false); box.ACT_RE = /^(Saved)\b/;
   const h1 = box.msgHtml({ who: 'Cue', text: 'Saved for ECII agent · it reads it on its next run', request_id: 'cue-1' }, '', true);
-  assert.strictEqual(h1, '<div class="small muted agm">Saved for ECII agent · it reads it on its next run</div>');
+  assert.strictEqual(h1, '<div class="small muted agm">Saved for ECII agent. It reads your message on its next run.</div>', 'AGENT-NOTES-2026-12-02: a full sentence');
   const h2 = box.msgHtml({ who: 'Cue', text: 'Not saved: Canvas is busy. [agm:abcd1234ef]', request_id: 'cue-1' }, '', true);
   assert.ok(/^<div class="err agm">Not saved: Canvas is busy\. <button class="linkbtn" data-agm-retry="cue-1" data-agm-mid="abcd1234ef">Try again<\/button><\/div>$/.test(h2), h2);
   assert.ok(/id="tagnote" hidden/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'Index.html'), 'utf8')));
