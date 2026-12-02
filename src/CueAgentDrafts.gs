@@ -185,7 +185,12 @@ function cueAgdIntake_(h) {
         !Array.isArray(value.eligible_roles) || !value.eligible_roles.length || value.eligible_roles.length > 6 ||
         new Set(value.eligible_roles).size !== value.eligible_roles.length ||
         value.eligible_roles.some(role => !['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'].includes(role))) return null;
-    return {handoff_key:value.handoff_key, revision:value.revision, eligible_roles:value.eligible_roles.slice()};
+    const out = {handoff_key:value.handoff_key, revision:value.revision, eligible_roles:value.eligible_roles.slice()};
+    // EMAIL-MULTI-AGENT-2026-12-02 (R-ER9): the copies a routed row currently has, so Reroute shows them ticked. Anything malformed is dropped.
+    const copies = value.copy_roles;
+    if (Array.isArray(copies) && copies.length && copies.length <= 5 && new Set(copies).size === copies.length &&
+        copies.every(role => ['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'].includes(role))) out.copy_roles = copies.slice();
+    return out;
   };
   return { status: option(h.run.status, statuses), run_id: cueStr_(h.run.run_id, 100), read_at: cueStr_(h.run.read_at, 40), mailbox: cueStr_(h.run.mailbox, 200),
     total_read: Number.isInteger(h.run.total_read) && h.run.total_read >= 0 ? h.run.total_read : null,
@@ -267,7 +272,8 @@ function cueEmailExactReceipt_(reply, receipt) {
       (reply.action === 'route' ? reply.revision !== 0 || reply.handoff_key !== ''   // EMAIL-ROUTE-HELD-2026-11-25: a held email's route
         : reply.revision < 1 || !reply.handoff_key)) return false;
   return ['card_id','reply_id','number','msg_id','handoff_key','revision','action','to_role','decline_id','note']
-    .every(key => reply[key] === receipt[key]);
+    .every(key => reply[key] === receipt[key]) &&
+    JSON.stringify(reply.copy_roles || null) === JSON.stringify(receipt.copy_roles || null);   // EMAIL-MULTI-AGENT-2026-12-02: same copies
 }
 
 function cueEmailRerouteState_(x) {
