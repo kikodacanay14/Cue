@@ -1,5 +1,18 @@
 # Changelog
 
+## Cue (no release number claimed): Reroute replaces Mark read on the Email Intake card (not deployed)
+
+Asked by Kiko on 2 December 2026 at 05:01 UTC: "Change the Mark Read to Reroute and then when clicked the Destination becomes a dropdown of agent names". At 05:05 UTC Kiko chose "Save or Cancel marks it read", and approved the mockup at 05:13 UTC.
+
+- The Email Intake card shows Reroute where Mark read was.
+- Tapping Reroute turns each email's Destination into a dropdown of the agents. A routed email shows its current agent already picked. An email that was not routed shows "Choose an agent".
+- Save routes sends only the rows that changed, one at a time, through the existing reroute steps (a correction for a routed email, a route for a held one). Each row then shows "Saved in Cue, waiting for Email Intake" and later "Received by Email Intake", as before.
+- Cancel, or Save routes with nothing changed, marks the card read. A saved reroute already takes the card out of unread.
+- A routed email that Email Intake sent without its reroute key keeps its plain destination with "Can't reroute this one yet". Skipped emails have no dropdown.
+- Not changed: the per-email Route to editor inside an opened row, Lessons, and the agent list for corrections (the live list without Procurement Specialist for routed emails).
+
+Tests: `node test/cue.test.js` 1,063 passed (new `test/features/99-email-reroute.js`, RR1 to RR4; EIC2 now checks Reroute instead of Mark read). `node tools/map.mjs --check` current. Local render at 1060 px and 390 px wide: dropdowns fit, no sideways scroll.
+
 ## Cue (no release number claimed): Saved and Reopen at the bottom of the Project Intake Request card (not deployed)
 
 Asked by Kiko on 2 December 2026 in the Account Specialist owner chat: "move the Saved and Reopen at the bottom", then "A, you do it".

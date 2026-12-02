@@ -15,7 +15,7 @@ function eicView(h) {
 function eicGrab() {
   const page = cuePage(), grab = name => { const a = page.indexOf('  function ' + name + '('); return a < 0 ? '' : page.slice(a, page.indexOf('\n  }\n', a) + 4); };
   // EMAIL-ROUTE-HELD-2026-11-25: the held-row editor, its saved-route lookup and the Lessons list sit beside the card.
-  const ctx = { editing: {}, agdRows: {}, agdRowOpen: {}, agdTick: {}, AGD_EMAIL_ROLES: ['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'], agdLessonsOpen: {}, agdLessonList: null }; vm.createContext(ctx);
+  const ctx = { editing: {}, agdRows: {}, agdRowOpen: {}, agdTick: {}, AGD_EMAIL_ROLES: ['AS', 'ECII', 'FINANCE', 'ADMIN', 'ECI', 'MULTIMEDIA'], agdLessonsOpen: {}, agdLessonList: null, agdReroute: {} }; vm.createContext(ctx);
   vm.runInContext(['esc', 'agKv', 'agdLabel', 'agdTxt', 'agdWhole', 'agdAdded', 'agdAddLine', 'agdSplitLines', 'agdRowsHtml', 'agdCheck', 'agdCkSum', 'agdEmailRouteSaved', 'agdEmailRouteEditor', 'agdLessonsHtml', 'agdIntakeHtml', 'agdUpdHtml', 'cardLabel'].map(grab).join('\n'), ctx);
   return ctx;
 }
@@ -43,7 +43,7 @@ test('EIC2 the card: one table of every email with its status and destination; a
   assert.ok(/<span class="cue-email-pill good">Routed<\/span><\/td><td>Finance agent<\/td>/.test(html));
   assert.ok(/<strong>Fing Alert on WOOFY<\/strong>[\s\S]{0,120}<span class="cue-email-pill quiet">Skipped<\/span><\/td><td>Not routed<\/td>/.test(html), 'noise is a row of the same table');
   assert.strictEqual((html.match(/<tr class="cue-email-detail-row" hidden>/g) || []).length, 3, 'every row starts closed');
-  assert.ok(/data-act="agd-read"/.test(html));
+  assert.ok(/data-act="agd-reroute"/.test(html) && !/data-act="agd-read"/.test(html), "EMAIL-REROUTE-2026-12-02: Reroute replaced Mark read");
   ctx.agdRowOpen[v.id] = 'g2'; const open = ctx.agdUpdHtml(v);
   assert.strictEqual((open.match(/<tr class="cue-email-detail-row">/g) || []).length, 1, 'one row open');
   assert.ok(/<strong>Original message<\/strong><p class="cue-email-from">kikodacanay@blankspaceevent\.com · 2026-11-18T05:02:00Z<\/p><p><strong>Project<\/strong> S-31753672PA<\/p><p><strong>Why this status<\/strong> RFQ in subject<\/p>/.test(open));
