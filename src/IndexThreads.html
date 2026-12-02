@@ -1485,6 +1485,25 @@
     var c = open ? cardOf(r) : '';
     return h + (c ? '<div class="tcardw agcard">' + c + '</div>' : '');
   }
+  /* AGENT-NOTES-2026-12-02 (Kiko 2 Dec 2026 09:36:41Z: "if the notification can be below the card where it applies so that it can be
+   * understandable. and make it subtle different from a real message UI"): in an agent's thread, a card button's echo (Kiko's
+   * "Email route") and Cue's answers about that card sit under the card as small muted lines, not as bubbles at the bottom of the
+   * thread. An echo and the Cue answer that follows it within 3 minutes read as one line. Display only: nothing is saved or sent. */
+  function agentButtonEcho(x) { return /^Email route( correction)?$/.test(String((x && x.text) || '')); }
+  function agentNotes(r, lines) {
+    var out = [], used = [];
+    (lines || []).forEach(function (m) {
+      if (m.who === 'Kiko' || m.request_id !== r.id || agentEcho(m) || askOf(m) || /^(agm|agmx|learn)$/.test(lineKind(m))) return;   // the save status under Kiko's own line stays there
+      used.push(m); out.push({ text: String(m.text || ''), at: m.time, t: Date.parse(m.time) || 0, bad: /^(Canvas did not|Canvas refused|Not sent|Something went wrong)/.test(String(m.text || '')) });
+    });
+    agentReplies(r).filter(agentButtonEcho).forEach(function (x) {
+      var t = Date.parse(x.at) || 0, a = out.find(function (n) { return !n.echo && n.t >= t - 5000 && n.t - t <= 180000; });
+      if (a) { a.text = x.text + ': ' + a.text; a.echo = true; } else out.push({ text: x.text, at: x.at, t: t, echo: true });
+    });
+    out.sort(function (a, b) { return a.t - b.t; }); out.used = used; return out;
+  }
+  function agentNoteLine(n) { return '<div class="agnote' + (n.bad ? ' bad' : '') + '"><span class="agnx">' + esc(n.text) + '</span>' + (msgWhen(n.at) ? '<span class="agnw">' + esc(msgWhen(n.at)) + '</span>' : '') + '</div>'; }
+  function agentNotesHtml(nt) { return nt.length ? '<div class="agnotes">' + nt.map(agentNoteLine).join('') + '</div>' : ''; }
   $('tmsgs').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-agd-open]'); if (!b) return;
     var id = b.getAttribute('data-agd-open'); agdOpen[id] = b.getAttribute('aria-expanded') !== 'true'; renderChat();
@@ -1502,11 +1521,12 @@
     /* THREAD-CHAT-2026-11-03 (Kiko 30 Oct 10:15Z: "how come Cards dont get move as well in the conversation"; artifact comment: "if
        rejected or done already. the card shouldnt stick anymore"): each task's card sits in the conversation where it was posted
        (when it asked for Kiko, else when the task started) and scrolls with the chat, instead of always sitting at the bottom. */
-    var cards = [], agT = !!(x0 && x0.agd);   // AGENT-CHAT-2026-11-16: an agent's thread reads as a conversation
+    var cards = [], agT = !!(x0 && x0.agd), noted = [];   // AGENT-CHAT-2026-11-16: an agent's thread reads as a conversation
     t.reqs.forEach(function (r) {
       if (agT && r.agd) {
-        cards.push({ at: Date.parse(r.created) || 0, html: agentBubble(r) });
-        agentReplies(r).forEach(function (x) { if (agentDecisionEcho(r, x)) return; cards.push({ at: Date.parse(x.at) || Date.parse(r.created) || 0, html: msgHtml({ who: 'Kiko', text: x.text, time: x.at }, '', true) }); });
+        var nt = agentNotes(r, t.lines); noted = noted.concat(nt.used);   // AGENT-NOTES-2026-12-02: a card's notices sit under it
+        cards.push({ at: Date.parse(r.created) || 0, html: agentBubble(r) + agentNotesHtml(nt) });
+        agentReplies(r).forEach(function (x) { if (agentDecisionEcho(r, x) || agentButtonEcho(x)) return; cards.push({ at: Date.parse(x.at) || Date.parse(r.created) || 0, html: msgHtml({ who: 'Kiko', text: x.text, time: x.at }, '', true) }); });
         return;
       }
       var c = cardOf(r); if (c) cards.push({ at: Date.parse(r.card_at || r.created) || 0, html: foldIn(c) });
@@ -1515,7 +1535,7 @@
     var min = !agT && !!cardMin[t.root] && cards.length > 0, st = threadState(t), ci = 0;
     cards = cards.map(function (c, i) { c.i = i; return c; }).sort(function (a, b) { return a.at - b.at || a.i - b.i; });
     var put = function (upTo) { var o = ''; for (; ci < cards.length && cards[ci].at <= upTo; ci++) if (!min) o += cards[ci].html; return o; };
-    t.lines.forEach(function (m) { if (agT && agentEcho(m)) return; h += put((Date.parse(m.time) || 0) - 5000) + msgHtml(m, '', true); });   // a card posted with its line ("Ready for you") follows that line
+    t.lines.forEach(function (m) { if (agT && (agentEcho(m) || noted.indexOf(m) >= 0)) return; h += put((Date.parse(m.time) || 0) - 5000) + msgHtml(m, '', true); });   // a card posted with its line ("Ready for you") follows that line
     h += put(Infinity);
     var lastR = t.reqs[t.reqs.length - 1];
     if (lastR && CLOSED[lastR.status] && h.indexOf('data-act="reopen" data-id="' + esc(lastR.id) + '"') < 0) h += '<div class="actions"><button class="btn ghost" data-act="reopen" data-id="' + esc(lastR.id) + '">Reopen</button></div>';

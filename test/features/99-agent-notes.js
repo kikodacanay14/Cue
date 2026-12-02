@@ -1,0 +1,50 @@
+// Part of test/cue.test.js. Feature: AGENT-NOTES-2026-12-02 (src/IndexThreads.html agentButtonEcho, agentNotes, renderThread).
+// Kiko 2 Dec 2026 09:36:41Z: "is there a way to properly position these message notifications within threads? its always off. if the
+// notification can be below the card where it applies so that it can be understandable. and make it subtle different from a real
+// message UI". In an agent's thread, a card button's echo ("Email route") and Cue's answer for that card sit right under the card as
+// one small muted notice line, not as two chat bubbles at the bottom of the thread.
+const AGN_SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexThreads.html'), 'utf8');
+const AGN_CSS = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexStyle.html'), 'utf8');
+const AGN = (() => {
+  const a = AGN_SRC.indexOf('  var agdOpen = {};'), b = AGN_SRC.indexOf("  $('tmsgs').addEventListener('click', function (e) {\n    var b = e.target.closest && e.target.closest('[data-agd-open]')");
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ctx = { esc, noTok: t => String(t || ''), msgWhen: v => v ? String(v).slice(11, 16) : '', agdLabel: v => String(v), agKv: t => t, agdNextLines: t => t,
+    cardOf: r => '<div class="card">CARD ' + r.id + '</div>', moreBtn: () => '', isDismissed: () => false, askOf: m => m.ask || null,
+    lineKind: m => /^Saved for /.test(String(m.text || '')) ? 'agm' : '' };
+  vm.runInNewContext(AGN_SRC.slice(a, b) + '\nthis.f = { agentNotes, agentButtonEcho, agentNoteLine };', ctx); return ctx.f;
+})();
+const AGN_R = { id: 'cue-ei1', created: '2026-12-02T09:20:00Z', agd: { agent: 'Email Intake', type: 'update', status: 'Unread',
+  replies: [{ at: '2026-12-02T09:32:00Z', text: 'Email route' }, { at: '2026-12-02T09:33:00Z', text: 'Email route' }, { at: '2026-12-02T09:34:00Z', text: 'please check KLM' }] } };
+const AGN_LINES = [
+  { who: 'Cue', text: 'Canvas now shows it as Unread.', time: '2026-12-02T09:32:05Z', request_id: 'cue-ei1' },
+  { who: 'Cue', text: 'Canvas now shows it as Unread.', time: '2026-12-02T09:33:04Z', request_id: 'cue-ei1' },
+  { who: 'Cue', text: 'Saved for Email Intake · it reads it on its next run', time: '2026-12-02T09:34:02Z', request_id: 'cue-ei1' },
+  { who: 'Cue', text: 'Canvas did not take it: draft is closed', time: '2026-12-02T09:35:00Z', request_id: 'cue-ei1' },
+  { who: 'Cue', text: 'Sent to a@b.com.', time: '2026-12-02T09:36:00Z', request_id: 'cue-other' },
+  { who: 'Kiko', text: 'hello', time: '2026-12-02T09:37:00Z', request_id: 'cue-ei1' }];
+test('AGN1 a card button echo is recognised; a typed reply is not', () => {
+  deq(['Email route', 'Email route correction', 'please check KLM', 'Email routes'].map(t => AGN.agentButtonEcho({ text: t })), [true, true, false, false]);
+});
+test('AGN2 the notices of a card are its button echoes folded with Cue answers, plus its other Cue lines, oldest first', () => {
+  const n = AGN.agentNotes(AGN_R, AGN_LINES);
+  deq(n.map(x => x.text), ['Email route: Canvas now shows it as Unread.', 'Email route: Canvas now shows it as Unread.', 'Canvas did not take it: draft is closed']);
+  deq(n.map(x => !!x.bad), [false, false, true]);
+  deq(n.used.map(m => m.time), ['2026-12-02T09:32:05Z', '2026-12-02T09:33:04Z', '2026-12-02T09:35:00Z'], 'the Saved-for line, other cards and Kiko stay in the chat');
+});
+test('AGN3 an echo with no answer yet still shows; an answer far from the echo is not folded into it', () => {
+  const r = { id: 'x', agd: { replies: [{ at: '2026-12-02T09:00:00Z', text: 'Email route' }] } };
+  deq(AGN.agentNotes(r, []).map(x => x.text), ['Email route']);
+  deq(AGN.agentNotes(r, [{ who: 'Cue', text: 'Sent.', time: '2026-12-02T09:30:00Z', request_id: 'x' }]).map(x => x.text), ['Email route', 'Sent.']);
+});
+test('AGN4 a notice line is small and muted, not a bubble, with its time; text is escaped', () => {
+  const h = AGN.agentNoteLine({ text: '<b>x</b>', at: '2026-12-02T09:32:05Z' });
+  assert.ok(h.startsWith('<div class="agnote">') && h.includes('&lt;b&gt;x&lt;/b&gt;') && h.includes('<span class="agnw">09:32</span>') && !h.includes('msg'), h);
+  assert.ok(AGN.agentNoteLine({ text: 'Not sent', at: '', bad: true }).startsWith('<div class="agnote bad">'));
+});
+test('AGN5 renderThread puts the notices under the card and leaves them out of the chat stream', () => {
+  assert.ok(/var nt = agentNotes\(r, t\.lines\);/.test(AGN_SRC));
+  assert.ok(/html: agentBubble\(r\) \+ agentNotesHtml\(nt\)/.test(AGN_SRC));
+  assert.ok(/if \(agentDecisionEcho\(r, x\) \|\| agentButtonEcho\(x\)\) return;/.test(AGN_SRC));
+  assert.ok(/if \(agT && \(agentEcho\(m\) \|\| noted\.indexOf\(m\) >= 0\)\) return;/.test(AGN_SRC));
+  assert.ok(/#tmsgs \.agnotes \{[^}]*border-left:2px solid var\(--line2\)/.test(AGN_CSS) && /#tmsgs \.agnote \{[^}]*font-size:12px[^}]*color:var\(--muted\)/.test(AGN_CSS));
+});

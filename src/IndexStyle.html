@@ -142,6 +142,12 @@
   #tmsgs .msg.cue:not(.act):not(.learn) .who { display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:2px; }
   #tmsgs .msg.cue.act { align-self:stretch; max-width:100%; min-width:0; background:none; border:0; border-radius:0; padding:0 2px; font-size:12px; color:var(--muted); }
   #tmsgs .msg.act .actx { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* AGENT-NOTES-2026-12-02 (Kiko 2 Dec 2026 09:36:41Z "below the card where it applies ... subtle different from a real message UI"):
+     a card's notices hang under it on a thin rule, 12px muted text with the time at the right; not a bubble. */
+  #tmsgs .agnotes { align-self:stretch; display:flex; flex-direction:column; gap:3px; margin:6px 0 0 14px; padding:2px 0 2px 10px; border-left:2px solid var(--line2); }
+  #tmsgs .agnote { display:flex; align-items:baseline; gap:10px; font-size:12px; line-height:1.4; color:var(--muted); font-weight:500; }
+  #tmsgs .agnote .agnx { min-width:0; overflow-wrap:anywhere; } #tmsgs .agnote .agnw { margin-left:auto; flex:none; font-size:11px; white-space:nowrap; }
+  #tmsgs .agnote.bad .agnx { color:var(--bad); }
   #tmsgs .msg.cue.learn { align-self:stretch; max-width:100%; background:#FFF8D9; border:1px dashed #F06A25; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; font-size:13px; white-space:normal; }
   #tmsgs .msg.learn .tag { align-self:flex-start; margin:0; }
   #tmsgs .msg.learn .lt { white-space:pre-wrap; }

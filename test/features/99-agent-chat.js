@@ -35,8 +35,8 @@ test('AGC3 Kiko replies become his bubbles; Cue announcement lines are left out;
   deq([AGC.agentEcho({ who: 'Cue', text: 'Account Specialist posted a handover update: Likha · Delivered.' }), AGC.agentEcho({ who: 'Cue', text: 'Procurement Specialist drafted an rfq: x. It waits for you.' }),
     AGC.agentEcho({ who: 'Cue', text: 'You replied: "ok". AS reads it on its next run.' }), AGC.agentEcho({ who: 'Cue', text: 'Sent to supplier@x.com.' }), AGC.agentEcho({ who: 'Kiko', text: 'You replied' })],
     [true, true, true, false, false]);
-  assert.ok(/var cards = \[\], agT = !!\(x0 && x0\.agd\);/.test(AGC_SRC));
-  assert.ok(/if \(agT && r\.agd\) \{\n        cards\.push\(\{ at: Date\.parse\(r\.created\) \|\| 0, html: agentBubble\(r\) \}\);/.test(AGC_SRC));
-  assert.ok(/t\.lines\.forEach\(function \(m\) \{ if \(agT && agentEcho\(m\)\) return;/.test(AGC_SRC));
+  assert.ok(/var cards = \[\], agT = !!\(x0 && x0\.agd\), noted = \[\];/.test(AGC_SRC));
+  assert.ok(/if \(agT && r\.agd\) \{\n        var nt = agentNotes\(r, t\.lines\);[^\n]*\n        cards\.push\(\{ at: Date\.parse\(r\.created\) \|\| 0, html: agentBubble\(r\) \+ agentNotesHtml\(nt\) \}\);/.test(AGC_SRC));   // AGENT-NOTES-2026-12-02
+  assert.ok(/t\.lines\.forEach\(function \(m\) \{ if \(agT && \(agentEcho\(m\) \|\| noted\.indexOf\(m\) >= 0\)\) return;/.test(AGC_SRC));
   assert.ok(/var min = !agT && !!cardMin\[t\.root\]/.test(AGC_SRC), 'bubbles are never folded away');
 });
