@@ -189,7 +189,9 @@
     cueWhereSent = key; try { CUE_HOST.canvas.postMessage(m, '*'); } catch (e) {}
   }
   function goGeneral() { paneClose(); showConv(); }
-  function showList() { document.body.classList.add('ch-list'); cueWhereTell(); }
+  // CUE-SIDE-BY-SIDE-2026-12-02: on a PC the list is always beside the chat, so "Channels" only moves focus to it; a phone swaps to it.
+  function wideCue() { return !(window.matchMedia && matchMedia('(max-width: 640px)').matches); }
+  function showList() { if (wideCue()) { var c = $('clist'); if (c) { c.setAttribute('tabindex', '-1'); c.focus(); } return; } document.body.classList.add('ch-list'); cueWhereTell(); }
   function showConv() { document.body.classList.remove('ch-list'); cueWhereTell(); var sc = $('scroller'); if (!openThread && sc._pin !== false) sc.scrollTop = sc.scrollHeight; }
   if (window.matchMedia && matchMedia('(max-width: 640px)').matches) showList();
   function previewUrl(u) {
