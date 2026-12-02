@@ -81,3 +81,12 @@ test('EIC-H1 the header has no Email tag and no note; a run time from Email Inta
   const raw = ctx.agdUpdHtml(eicView({ run: eicRun, skipped: eicSkipped, routed: eicRouted }));
   assert.ok(/<strong>18 Nov, 1:20 PM<\/strong>/.test(raw), 'a time that is not a date is shown as given');
 });
+test('EIC-B1 an HTML email original message shows readable words: no style rules, link scraps or "[link omitted]"; plain text is unchanged (Kiko 2 Dec 2026 15:14:25Z)', () => {
+  const S = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexCards.html'), 'utf8'), k = S.indexOf('  function cueMailText(');
+  const c = {}; vm.runInNewContext(S.slice(k, S.indexOf('\n  }\n', k) + 4) + ';this.f = cueMailText', c);
+  const raw = "renewal foodpanda * { font-family: 'Avenir', Arial; } 96 ( ) ( [link omitted] Email_27_ct-pp&adjust_deeplink=fp%3A%2F&adjust_redirect=[link omitted] ) Your plan has been renewed! Hi Francis,   Hurray! Subtotal ₱50.00 ios ( [link omitted] ) Privacy | ( [link omitted]";
+  assert.strictEqual(c.f(raw), 'renewal foodpanda 96 Your plan has been renewed! Hi Francis, Hurray! Subtotal ₱50.00 ios Privacy |');
+  assert.strictEqual(c.f('Hi Kiko, price is 50% off & more. Call (02) 123.'), 'Hi Kiko, price is 50% off & more. Call (02) 123.');
+  assert.strictEqual(c.f(null), '');
+  assert.ok(S.includes("(x.source_body ? '<p>' + esc(cueMailText(x.source_body)) + '</p>' : '') +"), 'the Email Intake row uses it');
+});
