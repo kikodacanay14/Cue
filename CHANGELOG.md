@@ -1,6 +1,6 @@
 # Changelog
 
-## Cue: simpler Email Intake header (not deployed)
+## Cue: simpler Email Intake header (live as Version 307, 2 Dec 2026 13:49Z; rollback Version 305; Deploy Cue run 46895533329; live screen checked 2 Dec)
 
 Asked by Kiko on 2 December 2026 at 12:25 UTC: "remove the Email tag on the header then the note as well in the header remove it. The Time make it simple.. not military".
 
