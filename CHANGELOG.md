@@ -1,5 +1,20 @@
 # Changelog
 
+## Cue (no release number claimed): Reroute replaces Mark read on the Email Intake card (not deployed)
+
+Asked by Kiko on 2 December 2026 at 05:01 UTC: "Change the Mark Read to Reroute and then when clicked the Destination becomes a dropdown of agent names". At 05:05 UTC Kiko chose "Save or Cancel marks it read", and approved the mockup at 05:13 UTC.
+
+- The Email Intake card shows Reroute where Mark read was.
+- Tapping Reroute turns each email's Destination into a dropdown of the agents. A routed email shows its current agent already picked. An email that was not routed shows "Choose an agent".
+- Save routes sends only the rows that changed, one at a time, through the existing reroute steps (a correction for a routed email, a route for a held one). Each row then shows "Saved in Cue, waiting for Email Intake" and later "Received by Email Intake", as before.
+- Cancel, or Save routes with nothing changed, marks the card read. A saved reroute already takes the card out of unread.
+- A routed email that Email Intake sent without its reroute key keeps its plain destination with "Can't reroute this one yet". Skipped emails have no dropdown.
+- If Canvas refuses a save, Cue stops there and shows the reason in red on the same row as the buttons (Kiko, 2 December 2026, 05:24 UTC). Agents already picked stay picked after the card redraws.
+- The Lessons table's Rule column is wider.
+- Not changed: the per-email Route to editor inside an opened row, Lessons, and the agent list for corrections (the live list without Procurement Specialist for routed emails).
+
+Tests: `node test/cue.test.js` 1,065 passed (new `test/features/99-email-reroute.js`, RR1 to RR6; EIC2 now checks Reroute instead of Mark read). `node tools/map.mjs --check` current. Local render at 1060 px and 390 px wide: dropdowns fit, no sideways scroll.
+
 ## Cue (no release number claimed): Saved and Reopen at the bottom of the Project Intake Request card (live as Version 301, 2 Dec 2026; rollback 300)
 
 Live: Deploy Cue run 46816206705 on 2 December 2026 05:19Z put main (11542ee) live as Version 301 (was 300; rollback 300), started by the Account Specialist owner chat on Kiko's word ("A, deploy now"). The same deploy took Cue 1.28.112 to 1.28.115 live. No release number was claimed: the claims list cannot be written from a PC chat.
