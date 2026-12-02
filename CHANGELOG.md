@@ -1,6 +1,6 @@
 # Changelog
 
-## Cue (no release number claimed): one email to several agents from Reroute (not deployed)
+## Cue Version 305: one email to several agents from Reroute (live 2 Dec 2026 12:18Z, rollback 304, run 46879670818)
 
 Asked by Kiko on 2 December 2026 at 05:23 UTC: "also the dropdown can you make that a checkbox? so we can send to many". Kiko approved the scope and mockup ("A") at 05:32 UTC. Rules R-ER9 to R-ER12 (CanvasWorkspace ADR-0275).
 
