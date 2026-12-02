@@ -12,12 +12,15 @@ permissions:
   contents: read
   pull-requests: read
   issues: write
-concurrency: deploy-cue
 jobs:
-  ship:
-    # Cheap first filter (contains ignores case); tools/deploy-guard.cjs shipGuard decides.
+  gate:
+    # Cheap first filter (contains ignores case); tools/deploy-guard.cjs shipGuard decides. No queue here: any comment
+    # containing "ship" starts this job, and GitHub drops a waiting run when a newer one joins its queue.
     if: github.event.issue.pull_request && contains(github.event.comment.body, 'ship')
     runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+      sha: ${{ steps.gate.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,16 +55,24 @@ jobs:
           WHY: ${{ steps.gate.outputs.why }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="Not shipped: $WHY."
-      - name: Check out the PR's merge commit
-        if: steps.gate.outputs.go == '1'
-        run: git checkout --quiet "${{ steps.gate.outputs.sha }}"
+  ship:
+    # Only Kiko's real ships queue here, one deploy at a time.
+    needs: gate
+    if: needs.gate.outputs.go == '1'
+    concurrency: deploy-cue
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Tests
-        if: steps.gate.outputs.go == '1'
         run: node test/cue.test.js
-      - if: steps.gate.outputs.go == '1'
-        run: npm install -g @google/clasp@3.4.1
+      - run: npm install -g @google/clasp@3.4.1
       - name: Load the saved Google sign-in
-        if: steps.gate.outputs.go == '1'
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
         run: |
@@ -70,14 +81,13 @@ jobs:
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:DEPLOY_KEY -a -in .deploy/clasprc.enc -out ~/.clasprc.json
       - name: Deploy live (rolls back by itself if the after-deploy check fails)
         id: deploy
-        if: steps.gate.outputs.go == '1'
         env:
-          SHIP_SHA: ${{ steps.gate.outputs.sha }}
+          SHIP_SHA: ${{ needs.gate.outputs.sha }}
         run: node tools/deploy.mjs deploy 2>&1 | tee deploy.log; exit ${PIPESTATUS[0]}
       - if: always()
         run: rm -f ~/.clasprc.json
       - name: Write the result on the PR
-        if: always() && steps.gate.outputs.go == '1'
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.issue.number }}

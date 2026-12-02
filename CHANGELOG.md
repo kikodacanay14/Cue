@@ -8,9 +8,11 @@ Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Jo
 - What the alerts were: Cue's Job Runs tab shows msgr_due and read_rows each failed once (05:23Z and 05:20Z on 25 Nov), inside a window from 00:38Z to 06:14Z when Canvas answered several jobs with HTTP 500 or timed out. Every run of both jobs since then passed (last checked 19:58Z).
 - Messenger inbox alerts (Kiko 26 Nov 2026: "The messenger is frequent not a one time blip"): since 21 Nov 16:46Z the Messenger relay answers 403 to every collection, because the key Cue holds no longer matches the relay's (fixed by Connect Facebook, then Finish, in Settings › Connections › Messenger). The alert should sound once per outage, but the 5-minute tick that found the 1-minute run already collecting wrote an OK row without reaching the relay, which reset the alert, so the next failure alerted again. That tick is now skipped (no row), so a failing relay alerts once until a real collection works.
 
-Tests: `node test/cue.test.js` 1,061 passed after merging main on 2 Dec 2026 02:58Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
+Tests: `node test/cue.test.js` 1,061 passed after merging main on 2 Dec 2026 05:26Z (2 new: MS10i in `test/features/80-messenger.js` and PA4b in `test/features/99-phone-alerts.js`; both failed before the change).
 
-## Cue (no release number claimed): Saved and Reopen at the bottom of the Project Intake Request card (not deployed)
+## Cue (no release number claimed): Saved and Reopen at the bottom of the Project Intake Request card (live as Version 301, 2 Dec 2026; rollback 300)
+
+Live: Deploy Cue run 46816206705 on 2 December 2026 05:19Z put main (11542ee) live as Version 301 (was 300; rollback 300), started by the Account Specialist owner chat on Kiko's word ("A, deploy now"). The same deploy took Cue 1.28.112 to 1.28.115 live. No release number was claimed: the claims list cannot be written from a PC chat.
 
 Asked by Kiko on 2 December 2026 in the Account Specialist owner chat: "move the Saved and Reopen at the bottom", then "A, you do it".
 
@@ -30,7 +32,7 @@ Asked by Kiko in the "Build the deploy Token Ring" thread (CON-DEP-01): 2 Decemb
 
 Tests: `node test/cue.test.js` 1,059 passed (6 new, SHIP1 to SHIP6 in `test/features/99-deploy-base-guard.js`; all 6 failed before the change).
 
-## Cue 1.28.115: Cue tells Concord it is alive (not deployed)
+## Cue 1.28.115: Cue tells Concord it is alive (live as Version 301, 2 Dec 2026; rollback 300)
 
 Asked by Kiko in the "Share n8n run and connectivity status with other chats" thread: 26 November 2026 06:21Z "1. Yes" (real online checks for Cue, Canvas and Chase; down alerts to info@ and Cue alerts); 1 December 2026 17:11Z "3. B" (Cue's heartbeat at a Cue address only Concord's key can read) and "4. A" (Cue sends the info@ email). Spec: Concord project files, concord/docs/specs/app-health-and-alerts-spec.md.
 
@@ -41,7 +43,7 @@ Asked by Kiko in the "Share n8n run and connectivity status with other chats" th
 
 Tests: `node test/cue.test.js` 1,053 passed (6 new in `test/features/99-concord-health.js`); `node alerts/alerts-worker.test.mjs` 14 passed (2 new).
 
-## Cue 1.28.114: an RFP draft shows its reply-by date (not deployed)
+## Cue 1.28.114: an RFP draft shows its reply-by date (live as Version 301, 2 Dec 2026; rollback 300)
 
 Asked by Kiko on 1 December 2026 12:27Z in the "Scope agent-drafted RFQs" thread, answering "A A A" to the reply-by scope (1. agents may give a reply-by date, 2. one card per supplier, 3. recipients unchanged); 12:21Z: "no approval from me. first to complete the requirements first to deploy". Needs Canvas main-603 (RFP `reply_by`, ADR-0266 in CanvasWorkspace) live; before that the row simply never shows.
 
@@ -50,7 +52,7 @@ Asked by Kiko on 1 December 2026 12:27Z in the "Scope agent-drafted RFQs" thread
 
 Tests: `node test/cue.test.js` 1,047 passed (1 new in `test/features/98-agent-drafts.js`).
 
-## Cue 1.28.113: add a requirement, split into scopes as boxes, blank Qty on the requirement list (not deployed)
+## Cue 1.28.113: add a requirement, split into scopes as boxes, blank Qty on the requirement list (live as Version 301, 2 Dec 2026; rollback 300)
 
 Asked by Kiko on 25 November 2026 on the approved mockup (BSE-Dev-Agents/reg-cards-mockup-1125, card (c)): split "A. Boxes, as drawn"; an added line "1. Yes. approved as i add", "2. yes" after every line is approved, its own Add button "A", the window "Are you sure you want to add?"; blank Qty "it can be approved as blank", "saves as blank and then we update later on". Build approved in the n8n2 chat on 26 November 2026 ("Approve"). Reply formats agreed with the Requirements Gathering chat on 25 November 2026.
 
@@ -61,7 +63,7 @@ Asked by Kiko on 25 November 2026 on the approved mockup (BSE-Dev-Agents/reg-car
 
 Tests: `node test/cue.test.js` 1,044 passed (5 new in `test/features/99-req-add-split.js`; SPLIT1 rewritten for the boxes; SPLIT2, which tested the removed preview, removed). Needs the Account Specialist agent to read SPLIT and ADD lines, and Canvas saves scopes through the existing `scope_add`.
 
-## Cue 1.28.112: route held emails, Email Intake lessons, slimmer Email Intake card (not deployed)
+## Cue 1.28.112: route held emails, Email Intake lessons, slimmer Email Intake card (live as Version 301, 2 Dec 2026; rollback 300)
 
 Asked by Kiko on 25 November 2026 in the n8n2 session: "shouldnt i be able to reroute?", "and it should learn why"; answers "A / C / A"; rules R-ER1 to R-ER8 "Approve all"; scope and design "Approve, ECII in". Then, at 8:43 PM Manila with a screenshot of the card: "can we make the card slimmer? like 75% of the size". Needs Canvas V582 (live 25 Nov 2026 12:23Z).
 
