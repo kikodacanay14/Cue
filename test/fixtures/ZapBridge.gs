@@ -5140,7 +5140,7 @@ ZB_ACTIONS_.intake_project_read = {
   schema: { card_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ } },
   run: (r) => agdIntakeProjectRead_(r.args)
 };
-const ZB_REOPEN_CH_ = { type: 'object', fields: { from: { type: 'string', max: 200 }, to: { type: 'string', required: true, max: 200 } } };
+const ZB_REOPEN_CH_ = { type: 'object', fields: { from: { type: 'string', max: 200 }, to: { type: 'string', max: 200 } } };   // empty clears venue, date or type
 ZB_ACTIONS_.intake_project_save = {
   kind: 'write', needsProject: true, retrySafe: true,
   schema: { card_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ }, event_date_text: { type: 'string', max: 50 },

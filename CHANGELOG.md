@@ -8,7 +8,7 @@ Asked by Kiko on 2 December 2026 at 16:17 UTC: "i reopened a Project Intake Card
 - If the card's project is in Canvas, the card reads its event name, account, date, venue and event type from Canvas. Save edits sends only what Kiko changed to that same project. It never makes a new project, and it shows the new Project ID if Canvas changed it.
 - If the card never reached Canvas, it says "Not in Canvas" with Close again. Close again changes nothing.
 - Other reopened tasks keep the note they had.
-- Tests: 1088/1088.
+- Tests: 1089/1089.
 
 ## Cue: Account Specialist bubble without Items, spaced project picker, readable Email Intake message (live as Version 309, 2 Dec 2026 18:10Z; rollback Version 308; Deploy Cue run 46936025434; live screen checked 2 Dec)
 

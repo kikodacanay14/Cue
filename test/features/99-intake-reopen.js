@@ -70,3 +70,11 @@ test('IR4 a reopened card that never reached Canvas says so with Close again onl
   const threads = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexThreads.html'), 'utf8');
   assert.ok(threads.includes("r.status === 'Reopened' ? (agdReopenIntake(r) || reopenedHtml(r)) : cardHtml(r)"), 'cardOf tries the intake card first');
 });
+
+test('IR5 clearing a venue, date or type is sent as an empty value the bridge accepts', () => {
+  const b = reoBox(REO_READ, { saved: true, project_id: 'S-31753672ZZ', moved_from: '', now: REO_READ });
+  b.finish(); b.t.ctx.cueReopen(b.id);
+  b.t.ctx.cueAgdIntakeProjectSave(b.id, 'S-31753672ZZ', { venue: { from: 'SMX', to: '  ' } });
+  assert.deepEqual(b.st.saves[0].args.changes, { venue: { from: 'SMX', to: '' } });
+  assert.strictEqual(bridgeCheck('intake_project_save', b.st.saves[0].args), '');
+});
