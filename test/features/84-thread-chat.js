@@ -33,7 +33,7 @@ test('THC1 a thread is a chat: Cue replies are bubbles, status lines are small o
   assert.ok(/<div class="msg me"><span class="who">Kiko<\/span>why is it/.test(h), 'Kiko unchanged');
   assert.ok(/<div class="msg cue learn"><span class="who">Cue<\/span><span class="tag">Learned<\/span><span class="lt">&quot;The sender's company is the client.&quot;<\/span><span class="small muted">Applies from your next message.<\/span><div class="actions">/.test(h), 'Learned box: ' + h);
   b.out.x = b.msgHtml({ who: 'Cue', text: 'Rejected. Nothing was written to Canvas.', time: at('5:00'), request_id: 'cue-1' }, '');
-  assert.ok(/^<div class="msg cue" data-stream-category="chat"><span class="who">Cue<\/span><span class="stream-pill stream-slate">Chat<\/span>Rejected\./.test(b.out.x), 'main chat shows the browser-local label');
+  assert.ok(/^<div class="msg cue" data-stream-category="chat"><span class="who">Cue<\/span>Rejected\./.test(b.out.x), 'a plain chat message has no Chat label (Kiko 2 Dec 2026 17:35:21Z)');
   const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'IndexStyle.html'), 'utf8');
   assert.ok(/#tmsgs \.msg\.cue \{ max-width:88%; background:var\(--panel\); border:1px solid var\(--line\); border-radius:12px 12px 12px 2px;/.test(css), 'bubble');
   assert.ok(/#tmsgs \.msg\.cue\.act \{[^}]*font-size:12px/.test(css) && /\.actx \{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; \}/.test(css), '12px, one line');

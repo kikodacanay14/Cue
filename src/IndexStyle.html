@@ -732,9 +732,16 @@
 
   /* Cue stream styling applies to conversation bubbles, not task/Requirements cards. */
   body.cue-stream { --stream-magenta:#C8106E; --stream-pale:#FCE8F3; }
-  body.cue-stream:not(.ch-list) .clist { display:none; }
-  body.cue-stream.ch-list .clist { display:flex; flex:1; width:auto; border-right:0; }
-  body.cue-stream.ch-list .left, body.cue-stream.ch-list .pane { display:none; }
+  /* CUE-SIDE-BY-SIDE-2026-12-02 (Kiko 2 Dec 2026 17:15:01Z "can you merge the Channels and the Chat window in Cue. so like i see the
+     channels on the left and a chat window at the same time"): on a PC the channel list and the open chat show together again, as
+     approved on 18 Nov (CUE-CHANNELS-2026-11-18). Only a phone (640px and under) shows one at a time, list first. */
+  @media (max-width: 640px) {
+    body.cue-stream:not(.ch-list) .clist { display:none; }
+    body.cue-stream.ch-list .clist { display:flex; flex:1; width:auto; border-right:0; }
+    body.cue-stream.ch-list .left, body.cue-stream.ch-list .pane { display:none; }
+  }
+  /* On a PC the chat's own bar already says Cue › Channels › name, so the list's header says just Channels. */
+  @media (min-width: 641px) { .lhead #l-home, .lhead #l-home + .sep { display:none; } }
   body.cue-stream .pane-back { display:inline-flex; }
   body.cue-stream #scroller main, body.cue-stream #tmsgs { width:100%; max-width:920px; margin-inline:auto; }
   /* AGENT-NOTES-2026-12-02 (Kiko 2 Dec 2026 10:54:29Z "can you change the color if a message came from the sender... red message doesnt

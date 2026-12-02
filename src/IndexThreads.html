@@ -1712,6 +1712,7 @@
     dirty(); renderChat();
   }
   function streamPill(cat, id) {
+    if (cat === 'chat') return '';   // CUE-NO-CHAT-PILL-2026-12-02 (Kiko 2 Dec 2026 17:35:21Z "remove that pelase"): a plain chat message has no Chat label
     var col = streamPrefs.colors[cat] || STREAM_DEFAULT[cat] || '#2810dc', name = streamAll()[cat] || STREAM_LABELS.update;
     var pill = col.charAt(0) === '#' ? '<span class="stream-pill stream-custom" style="--sc:' + esc(col) + '">' + esc(name) + '</span>'
       : '<span class="stream-pill stream-' + col + '">' + esc(name) + '</span>';
