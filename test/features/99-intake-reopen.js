@@ -89,3 +89,9 @@ test('IRO6 the reopened-card cache does not replace the requirements approval he
   assert.ok(!/\bagdReopen\s*=|var agdReopen\b|agdReopen\[/.test(page), 'nothing assigns over agdReopen');
   assert.ok(/var agdReopenAns = \{\};/.test(page));
 });
+
+test('IRO7 a save Canvas only partly applied names the details it did not change', () => {
+  const page = cuePage();
+  assert.ok(/var rpSkip = \(res && res\.skipped \|\| \[\]\)\.join\(', '\);/.test(page), 'the save reads Canvas skipped details');
+  assert.ok(page.includes("'. Canvas did not change: ' + rpSkip"), 'and shows them beside Saved');
+});

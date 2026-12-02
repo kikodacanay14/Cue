@@ -2628,7 +2628,9 @@
             function (res) {
               delete running[id];
               agdReopenAns[id] = (res && res.now && res.now.ok) ? res.now : rp;
-              agdIntakeSaved[id] = res && res.moved_from ? 'Saved. The Project ID is now ' + res.project_id : 'Saved';
+              var rpSkip = (res && res.skipped || []).join(', ');
+              agdIntakeSaved[id] = (res && res.moved_from ? 'Saved. The Project ID is now ' + res.project_id : 'Saved') +
+                (rpSkip ? '. Canvas did not change: ' + rpSkip : '');
               render();
             },
             function (e) { delete running[id]; b.disabled = false; b.textContent = 'Save edits'; alertErr(e, id); });
