@@ -727,7 +727,9 @@
   body.cue-stream.ch-list .left, body.cue-stream.ch-list .pane { display:none; }
   body.cue-stream .pane-back { display:inline-flex; }
   body.cue-stream #scroller main, body.cue-stream #tmsgs { width:100%; max-width:920px; margin-inline:auto; }
-  body.cue-stream #msgs > .msg.me, body.cue-stream #tmsgs > .msg.me { background:var(--stream-pale); border:1px solid #F2B8D6; color:var(--text); align-self:flex-end; }
+  /* AGENT-NOTES-2026-12-02 (Kiko 2 Dec 2026 10:54:29Z "can you change the color if a message came from the sender... red message doesnt
+     look right"): Kiko's own bubbles use the soft brand lavender with a plum-tint border instead of pink. */
+  body.cue-stream #msgs > .msg.me, body.cue-stream #tmsgs > .msg.me { background:var(--soft); border:1px solid #D9CFF2; color:var(--text); align-self:flex-end; }
   body.cue-stream #msgs > .msg.cue, body.cue-stream #tmsgs > .msg.cue { background:#fff; align-self:flex-start; }
   body.cue-stream #msgs > .msg.cue:has(.stream-pill) { border-inline-start:4px solid var(--stream-magenta); }
   /* CUE-ONE-BAR-2026-11-25 (Kiko 25 Nov 2026 "keep the color one the left of each message and card"; "labels - place them on upper right"):

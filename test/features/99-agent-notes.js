@@ -11,7 +11,7 @@ const AGN = (() => {
   const ctx = { esc, noTok: t => String(t || ''), msgWhen: v => v ? String(v).slice(11, 16) : '', agdLabel: v => String(v), agKv: t => t, agdNextLines: t => t,
     cardOf: r => '<div class="card">CARD ' + r.id + '</div>', moreBtn: () => '', isDismissed: () => false, askOf: m => m.ask || null,
     lineKind: m => /^Saved for /.test(String(m.text || '')) ? 'agm' : '' };
-  vm.runInNewContext(AGN_SRC.slice(a, b) + '\nthis.f = { agentNotes, agentButtonEcho, agentNoteLine };', ctx); return ctx.f;
+  vm.runInNewContext(AGN_SRC.slice(a, b) + '\nthis.f = { agentNotes, agentButtonEcho, agentNoteLine, agentNoteSays };', ctx); return ctx.f;
 })();
 const AGN_R = { id: 'cue-ei1', created: '2026-12-02T09:20:00Z', agd: { agent: 'Email Intake', type: 'update', status: 'Unread',
   replies: [{ at: '2026-12-02T09:32:00Z', text: 'Email route' }, { at: '2026-12-02T09:33:00Z', text: 'Email route' }, { at: '2026-12-02T09:34:00Z', text: 'please check KLM' }] } };
@@ -27,14 +27,23 @@ test('AGN1 a card button echo is recognised; a typed reply is not', () => {
 });
 test('AGN2 the notices of a card are its button echoes folded with Cue answers, plus its other Cue lines, oldest first', () => {
   const n = AGN.agentNotes(AGN_R, AGN_LINES);
-  deq(n.map(x => x.text), ['Email route: Canvas now shows it as Unread.', 'Email route: Canvas now shows it as Unread.', 'Canvas did not take it: draft is closed']);
+  deq(n.map(x => x.text), ['You sent an email route to Email Intake. Canvas saved it and now shows this card as Unread.', 'You sent an email route to Email Intake. Canvas saved it and now shows this card as Unread.', 'Canvas did not take it: draft is closed']);
   deq(n.map(x => !!x.bad), [false, false, true]);
   deq(n.used.map(m => m.time), ['2026-12-02T09:32:05Z', '2026-12-02T09:33:04Z', '2026-12-02T09:35:00Z'], 'the Saved-for line, other cards and Kiko stay in the chat');
 });
 test('AGN3 an echo with no answer yet still shows; an answer far from the echo is not folded into it', () => {
   const r = { id: 'x', agd: { replies: [{ at: '2026-12-02T09:00:00Z', text: 'Email route' }] } };
-  deq(AGN.agentNotes(r, []).map(x => x.text), ['Email route']);
-  deq(AGN.agentNotes(r, [{ who: 'Cue', text: 'Sent.', time: '2026-12-02T09:30:00Z', request_id: 'x' }]).map(x => x.text), ['Email route', 'Sent.']);
+  deq(AGN.agentNotes(r, []).map(x => x.text), ['You sent an email route to the agent. Canvas has not confirmed it yet.']);
+  deq(AGN.agentNotes(r, [{ who: 'Cue', text: 'Sent.', time: '2026-12-02T09:30:00Z', request_id: 'x' }]).map(x => x.text), ['You sent an email route to the agent. Canvas has not confirmed it yet.', 'Sent.']);
+  deq(AGN.agentNotes({ id: 'y', agd: { agent: 'Email Intake', replies: [{ at: '2026-12-02T09:00:00Z', text: 'Email route correction' }] } }, []).map(x => x.text), ['You sent a route correction to Email Intake. Canvas has not confirmed it yet.']);
+});
+test('AGN6 each notice is a full sentence; Kiko\'s own bubble is lavender, not pink', () => {
+  assert.strictEqual(AGN.agentNoteSays('Canvas now shows it as Read.'), 'Canvas saved it and now shows this card as Read.');
+  assert.strictEqual(AGN.agentNoteSays('Sent to a@b.com.'), 'Sent to a@b.com.');
+  assert.ok(/#tmsgs > \.msg\.me \{ background:var\(--soft\); border:1px solid #D9CFF2;/.test(AGN_CSS) && !/\.msg\.me \{ background:var\(--stream-pale\)/.test(AGN_CSS));
+});
+test('AGN7 the save status under Kiko\'s typed message reads as a full sentence', () => {
+  assert.ok(AGN_SRC.includes("'Saved for $1. It reads your message on its next run.'"));
 });
 test('AGN4 a notice line is small and muted, not a bubble, with its time; text is escaped', () => {
   const h = AGN.agentNoteLine({ text: '<b>x</b>', at: '2026-12-02T09:32:05Z' });

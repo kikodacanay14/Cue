@@ -962,7 +962,7 @@
     if (typeof thread !== 'string') thread = '';   // map() passes an index
     var lk = inThread === true ? lineKind(m) : '';
     // AGENT-REPLIES-2026-11-14: under Kiko's line in an agent's thread, the save status as a small line (approved mockup), not a bubble.
-    if (lk === 'agm') return '<div class="small muted agm">' + esc(m.text) + '</div>';
+    if (lk === 'agm') return '<div class="small muted agm">' + esc(String(m.text || '').replace(/^Saved for (.{1,40}) · it reads it on its next run$/, 'Saved for $1. It reads your message on its next run.')) + '</div>';   // AGENT-NOTES-2026-12-02: a full sentence
     if (lk === 'agmx') {   // the line ends with its message's id, [agm:<id>]: Try again resends that message (Codex review on Cue PR #386)
       var mx = String(m.text || '').match(/^([\s\S]*?)\s*\[agm:([A-Za-z0-9]{8,40})\]$/);
       return '<div class="err agm">' + esc(mx ? mx[1] : m.text) + (mx ? ' <button class="linkbtn" data-agm-retry="' + esc(m.request_id || '') + '" data-agm-mid="' + mx[2] + '">Try again</button>' : '') + '</div>';
@@ -1494,14 +1494,17 @@
     var out = [], used = [];
     (lines || []).forEach(function (m) {
       if (m.who === 'Kiko' || m.request_id !== r.id || agentEcho(m) || askOf(m) || /^(agm|agmx|learn)$/.test(lineKind(m))) return;   // the save status under Kiko's own line stays there
-      used.push(m); out.push({ text: String(m.text || ''), at: m.time, t: Date.parse(m.time) || 0, bad: /^(Canvas did not|Canvas refused|Not sent|Something went wrong)/.test(String(m.text || '')) });
+      used.push(m); out.push({ text: agentNoteSays(m.text), at: m.time, t: Date.parse(m.time) || 0, bad: /^(Canvas did not|Canvas refused|Not sent|Something went wrong)/.test(String(m.text || '')) });
     });
     agentReplies(r).filter(agentButtonEcho).forEach(function (x) {
       var t = Date.parse(x.at) || 0, a = out.find(function (n) { return !n.echo && n.t >= t - 5000 && n.t - t <= 180000; });
-      if (a) { a.text = x.text + ': ' + a.text; a.echo = true; } else out.push({ text: x.text, at: x.at, t: t, echo: true });
+      if (a) { a.text = agentEchoSays(r, x) + ' ' + a.text; a.echo = true; } else out.push({ text: agentEchoSays(r, x) + ' Canvas has not confirmed it yet.', at: x.at, t: t, echo: true });
     });
     out.sort(function (a, b) { return a.t - b.t; }); out.used = used; return out;
   }
+  // Kiko 2 Dec 2026 10:54:45Z "reword some of the lines. make it a sentence with a complete thought": each notice is a full sentence.
+  function agentEchoSays(r, x) { var a = (r.agd || {}).agent, ag = a ? agdLabel(a) : 'the agent'; return /correction$/.test(String(x.text)) ? 'You sent a route correction to ' + ag + '.' : 'You sent an email route to ' + ag + '.'; }
+  function agentNoteSays(t) { t = String(t || ''); var m = t.match(/^Canvas now shows it as (.+?)\.?$/); return m ? 'Canvas saved it and now shows this card as ' + m[1] + '.' : t; }
   function agentNoteLine(n) { return '<div class="agnote' + (n.bad ? ' bad' : '') + '"><span class="agnx">' + esc(n.text) + '</span>' + (msgWhen(n.at) ? '<span class="agnw">' + esc(msgWhen(n.at)) + '</span>' : '') + '</div>'; }
   function agentNotesHtml(nt) { return nt.length ? '<div class="agnotes">' + nt.map(agentNoteLine).join('') + '</div>' : ''; }
   $('tmsgs').addEventListener('click', function (e) {
