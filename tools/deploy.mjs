@@ -55,8 +55,18 @@ const live = dep.versionNumber;
 console.log(`Cue web app is on Version ${live || '(head)'}`);
 if (live) diff(`live Version ${live} vs src/`, sums(pull(work, live)), want);
 if (mode === 'check') { console.log('CHECK OK: nothing was changed'); process.exit(0); }
-const notBase = deployGuard.baseGuard(mode, live, process.env.BASE_VERSION);
-if (notBase) fail(notBase);
+// A ship (workflow ship.yml, SHIP_SHA = the PR's merge commit on main) is built on main, not on a Version: main-only deploys are
+// cumulative (R-DEP-1, Kiko 2 Dec 2026), so instead of base_version it stops when that commit is already in the live Version.
+if (process.env.SHIP_SHA) {
+  const liveSha = (String(dep.description || '').match(/^Cue ([0-9a-f]{7,40})/) || [])[1];
+  let inLive = false;
+  if (liveSha) { try { execFileSync('git', ['merge-base', '--is-ancestor', process.env.SHIP_SHA, liveSha]); inLive = true; } catch (e) { inLive = false; } }
+  const notShip = deployGuard.shipBaseGuard(inLive);
+  if (notShip) fail(notShip);
+} else {
+  const notBase = deployGuard.baseGuard(mode, live, process.env.BASE_VERSION);
+  if (notBase) fail(notBase);
+}
 
 const pushDir = project('push');
 for (const f of Object.keys(want)) fs.copyFileSync(path.join('src', f), path.join(pushDir, 'src', f));
@@ -67,7 +77,7 @@ if (mode === 'preview' || mode === 'test') {
   if (now === was) fail('Cue.gs has no "const CUE_DEV_ = false;" line to mark the test build');
   fs.writeFileSync(f, now); want['Cue.gs'] = md5(f);
 }
-const desc = 'Cue ' + (process.env.GITHUB_SHA || 'local').slice(0, 7);
+const desc = 'Cue ' + (process.env.SHIP_SHA || process.env.GITHUB_SHA || 'local').slice(0, 7);
 clasp(pushDir, 'push', '--force');
 if (mode === 'preview') {
   // The test link is the head deployment's /dev address, never the live /exec deployment's. Read head back so a stale push shows.
@@ -104,4 +114,12 @@ const bad = diff(`live Version ${done.versionNumber} vs src/`, sums(pull(project
 const line = `Cue is live as Version ${done.versionNumber} (was ${live || 'head'}; rollback = Version ${live || 'none'}); files ${bad ? 'MISMATCH' : 'match'}`;
 console.log('LIVE: ' + line);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
-if (done.versionNumber !== versionNumber || bad) fail('after-deploy check failed');
+if (done.versionNumber !== versionNumber || bad) {
+  // R-DEP-1 (BSE-M-1490): a failed after-deploy check rolls back by itself to the Version that was live before.
+  if (!live) fail('after-deploy check failed, and there was no earlier live Version to roll back to');
+  const back = clasp(pushDir, 'update-deployment', cfg.deploymentId, '--versionNumber', String(live), '--description', String(dep.description || 'rollback to Version ' + live));
+  const msg = `ROLLED BACK: after-deploy check failed on Version ${done.versionNumber}; live is back on Version ${back.versionNumber}`;
+  console.log(msg);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, msg + '\n');
+  fail('after-deploy check failed (rolled back)');
+}

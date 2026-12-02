@@ -1,5 +1,15 @@
 # Changelog
 
+## Deploy tools: Ship Cue (not deployed; no change to the app)
+
+Asked by Kiko in the "Build the deploy Token Ring" thread (CON-DEP-01): 2 December 2026 02:30Z, decision card "Type 'ship' on the PR" (GitHub never lets a pull request's author approve it, and chats open pull requests as Kiko); 02:32Z "Yes, earlier work ships too". Rules: R-DEP-1 (BSE-M-1490) and R-DEP-2 (BSE-M-1491), approved 2 December 2026 05:53 Manila.
+
+- New `.github/workflows/ship.yml` (Ship Cue): Kiko's own `ship` comment on a pull request merged to main runs the tests and deploys that merge commit live, one at a time (same lane as Deploy Cue), and writes the result on the pull request.
+- `tools/deploy.mjs`: a failed after-deploy check rolls live back to the previous Version (`ROLLED BACK`); a ship stops when its change is already live.
+- `.github/workflows/deploy.yml`: `mode=deploy` refuses any branch but main.
+
+Tests: `node test/cue.test.js` 1,059 passed (6 new, SHIP1 to SHIP6 in `test/features/99-deploy-base-guard.js`; all 6 failed before the change).
+
 ## Cue 1.28.115: Cue tells Concord it is alive (not deployed)
 
 Asked by Kiko in the "Share n8n run and connectivity status with other chats" thread: 26 November 2026 06:21Z "1. Yes" (real online checks for Cue, Canvas and Chase; down alerts to info@ and Cue alerts); 1 December 2026 17:11Z "3. B" (Cue's heartbeat at a Cue address only Concord's key can read) and "4. A" (Cue sends the info@ email). Spec: Concord project files, concord/docs/specs/app-health-and-alerts-spec.md.
