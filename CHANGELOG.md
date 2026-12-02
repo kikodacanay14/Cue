@@ -1,5 +1,16 @@
 # Changelog
 
+## Cue (no release number claimed): action notices sit under their card in agent threads (not deployed)
+
+Asked by Kiko on 2 December 2026 at 09:36 UTC: "is there a way to properly position these message notifications within threads? its always off. if the notification can be below the card where it applies so that it can be understandable. and make it subtle different from a real message UI". Follow-ups at 10:54 UTC ("change the color if a message came from the sender... red message doesnt look right"; "reword some of the lines. make it a sentence with a complete thought") and 11:00 UTC ("messages sent by you also put the time on the left. and then for the ones coming from the sender make it 1 line as well as much as possible"). Kiko approved on the decision card at 12:04 UTC.
+
+- In every agent thread, a card button's echo (such as "Email route") and Cue's answer for that card now show as one small grey notice line right under the card, with a thin line on the left and the time on the right, instead of two chat bubbles at the bottom of the thread. Errors stay red.
+- Notice wording is short full sentences: "Route sent. Canvas marked it Unread.", "Correction sent. ...", "Route sent. Canvas has not confirmed it yet." The save line under a typed message reads "Saved. <agent> reads it on its next run." Only the display changes; what Cue saves and sends is unchanged.
+- Kiko's own bubbles are soft lavender instead of pink.
+- In threads, a chat bubble's time sits beside it on the same line: left of Kiko's bubble, right of Cue's. Cards and notice lines keep their time as before.
+
+Tests: `node test/cue.test.js` 1,073 passed (new `test/features/99-agent-notes.js`, AGN1 to AGN8; AGC3 and AGR3 updated). `node tools/map.mjs --check` current. PR #507.
+
 ## Cue (no release number claimed): Reroute replaces Mark read on the Email Intake card (live as Version 302, 2 Dec 2026; rollback 301)
 
 Live: Deploy Cue run 46818894589 on 2 December 2026 at 05:44 UTC put main (66bf750) live as Version 302 (was 301; rollback 301), files match. Kiko approved PR #503 at 05:36 UTC and tapped "Deploy Cue now" at 05:40 UTC.
