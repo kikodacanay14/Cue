@@ -11,6 +11,7 @@ Asked by Kiko on 2 December 2026 at 16:17 UTC: "i reopened a Project Intake Card
 - Tests: 1088/1088.
 
 ## Cue: Account Specialist bubble without Items, spaced project picker, readable Email Intake message (not deployed)
+## Cue: Account Specialist bubble without Items, spaced project picker, readable Email Intake message (live as Version 309, 2 Dec 2026 18:10Z; rollback Version 308; Deploy Cue run 46936025434; live screen checked 2 Dec)
 
 Asked by Kiko on 2 December 2026: 14:24 UTC "this notification can we remove the Items already", 14:25 UTC "please put space between objects align them properly", 15:14 UTC "it shows as a code". Kiko approved all three ("a") at 17:47 UTC.
 
