@@ -9,7 +9,11 @@ function reoBox(read, saveAnswer) {
   const t = sandbox({ bridgeFn: b => {
     if (b.action === 'agent_drafts') return { drafts: [card] };
     if (b.action === 'intake_project_read') { st.reads.push(b); return read; }
-    if (b.action === 'intake_project_save') { st.saves.push(b); return saveAnswer; }
+    if (b.action === 'intake_project_save') {   // Canvas's plan rule (zbWrite_): only the claimed command, with the claimed payload
+      const pl = (t.log.plans_ || {})[b.task_id], c = pl && JSON.parse(pl).commands.find(x => x.command_id === b.command_id);
+      const h = require('crypto').createHash('sha256').update(JSON.stringify([b.action, b.project_id || '', b.expected_project_number || '', b.args])).digest('hex');
+      if (!c || c.payload_hash !== h) throw new Error('no claimed plan for this task');
+      st.saves.push(b); return saveAnswer; }
   } });
   delete t.props.CUE_AGD_STATE; t.ctx.cueAgdTick_();
   const id = t.tabs.Requests.rows.slice(1).map(r => { try { return JSON.parse(r.slice(10).join('')); } catch (e) { return null; } })

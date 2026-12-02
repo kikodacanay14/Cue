@@ -469,7 +469,11 @@ function cueAgdIntakeProjectSave(id, projectId, changes, eventDateText) {
   if (!Object.keys(ch).length) throw new Error('No changes to save.');
   const args = { card_id: c.draft.draft_id, changes: ch };
   if (eventDateText) args.event_date_text = String(eventDateText).slice(0, 50);
-  const res = cueBridge_(c.state, 'intake_project_save', args, String(projectId || ''));
+  // Canvas runs a bridge write only as the one command of a claimed plan (zbWrite_), so each save is its own small task.
+  const s = { id: cueEditId_('cue-iro-') }, pid = String(projectId || '');
+  const cmd = { command_id: 'cue:' + s.id + ':intake_project_save:0', action: 'intake_project_save', args, pid };
+  cueBridgePlan_(s, [cmd]);
+  const res = cueBridgeParse_('intake_project_save', UrlFetchApp.fetchAll([cueBridgeReq_(s, 'intake_project_save', args, pid, cmd.command_id)])[0]);
   if (!res || !res.saved) throw new Error('Canvas did not confirm the save.');
   return res;
 }
