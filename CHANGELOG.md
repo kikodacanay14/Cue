@@ -13,7 +13,9 @@ Asked by Kiko on 2 December 2026 at 05:23 UTC: "also the dropdown can you make t
 - Must not go live before Canvas (CanvasWorkspace PR #800) and Email Intake accept the copies list.
 - Tests: 1071 passed (new MA1 to MA6; RR2, RR4 and RR5 updated for the tick list).
 
-## Cue (no release number claimed): Reroute replaces Mark read on the Email Intake card (not deployed)
+## Cue (no release number claimed): Reroute replaces Mark read on the Email Intake card (live as Version 302, 2 Dec 2026; rollback 301)
+
+Live: Deploy Cue run 46818894589 on 2 December 2026 at 05:44 UTC put main (66bf750) live as Version 302 (was 301; rollback 301), files match. Kiko approved PR #503 at 05:36 UTC and tapped "Deploy Cue now" at 05:40 UTC.
 
 Asked by Kiko on 2 December 2026 at 05:01 UTC: "Change the Mark Read to Reroute and then when clicked the Destination becomes a dropdown of agent names". At 05:05 UTC Kiko chose "Save or Cancel marks it read", and approved the mockup at 05:13 UTC.
 
