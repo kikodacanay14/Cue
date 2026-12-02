@@ -1,5 +1,14 @@
 # Changelog
 
+## Cue: Account Specialist bubble without Items, spaced project picker, readable Email Intake message (not deployed)
+
+Asked by Kiko on 2 December 2026: 14:24 UTC "this notification can we remove the Items already", 14:25 UTC "please put space between objects align them properly", 15:14 UTC "it shows as a code". Kiko approved all three ("a") at 17:47 UTC.
+
+- The Account Specialist chat bubble no longer shows the "Items:" line. Details still shows the full summary.
+- On the Project Intake Request card, "Existing project" sits below the original message with space above it, a bold label, and the dropdown and "Use this project" on one row at the same height. On a phone the button wraps to its own line on the right.
+- In an Email Intake row, Original message hides style code, tracking links and "[link omitted]" scraps from HTML emails, so only the words show. Plain emails are unchanged; only the display changes, not the saved email.
+- Tests: new AGC-NI1, AGC-PS1, EIC-B1.
+
 ## Cue: channel list beside the chat on a PC again (not deployed)
 
 Asked by Kiko on 2 December 2026 at 17:15 UTC: "can you merge the Channels and the Chat window in Cue. so like i see the channels on the left and a chat window at the same time". Kiko approved the screens and the release at 17:22 UTC.
