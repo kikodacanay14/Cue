@@ -7,6 +7,7 @@ Asked by Kiko on 2 December 2026 at 17:15 UTC: "can you merge the Channels and t
 - On a PC or tablet (wider than 640px) the channel list stays on the left and the open channel's chat on the right, as approved on 18 November. A 21 November styling change had hidden the list on every screen size.
 - On a PC, "Channels" in the chat's bar moves to the list instead of swapping pages, and the list's header says just "Channels".
 - A phone is unchanged: the list first, then the chat with Cue › Channels › name to go back.
+- No "Chat" label on a plain chat message (Kiko, 2 Dec 2026 17:35 UTC: "remove that pelase"). Email, Intake, Bids, Approval, Update and Kiko's own labels stay, and the Filter still lists Chat.
 - Tests: 1081/1081.
 
 ## Cue: simpler Email Intake header (live as Version 307, 2 Dec 2026 13:49Z; rollback Version 305; Deploy Cue run 46895533329; live screen checked 2 Dec)
