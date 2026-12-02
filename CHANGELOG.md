@@ -1,6 +1,12 @@
 # Changelog
 
-## Cue (no release number claimed): action notices sit under their card in agent threads (not deployed)
+## Cue (no release number claimed): Routed / Not routed labels sit on the left on phone (not deployed)
+
+Kiko asked on 2 Dec 2026 12:05:11Z, with a phone screenshot: "why are the buttons in the middle". On a phone the Email
+Intake report's status labels were centred under each row. They now line up on the left, like the rest of the row. The
+computer view is unchanged. Tests: 1074 pass (AGN9 checks the rule).
+
+## Cue (no release number claimed): action notices sit under their card in agent threads (live as Version 303, 2 Dec 2026; rollback 302)
 
 Asked by Kiko on 2 December 2026 at 09:36 UTC: "is there a way to properly position these message notifications within threads? its always off. if the notification can be below the card where it applies so that it can be understandable. and make it subtle different from a real message UI". Follow-ups at 10:54 UTC ("change the color if a message came from the sender... red message doesnt look right"; "reword some of the lines. make it a sentence with a complete thought") and 11:00 UTC ("messages sent by you also put the time on the left. and then for the ones coming from the sender make it 1 line as well as much as possible"). Kiko approved on the decision card at 12:04 UTC.
 
