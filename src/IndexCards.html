@@ -1105,9 +1105,10 @@
       var destCell = destinations;
       if (agdReroute[r.id] && !saved && entry.kind !== 'skipped') {
         var curRole = heldRow ? '' : (options.filter(function (role) { return agdLabel(role) === String(agdLabel(x.routed_to)).replace(/ agent$/, ''); })[0] || '');
-        destCell = options.length ? '<select class="cue-email-rr" aria-label="Destination for email ' + esc(String(x.number || index + 1)) + '" data-reroute data-row="' + esc(k) +
-          '" data-kind="' + (heldRow ? 'held' : 'routed') + '" data-cur="' + esc(curRole) + '">' + (curRole ? '' : '<option value="">Choose an agent</option>') +
-          options.map(function (role) { return '<option value="' + esc(role) + '"' + (role === curRole ? ' selected' : '') + '>' + esc(agdLabel(role)) + '</option>'; }).join('') + '</select>'
+        var picked = agdReroute[r.id][k], pick = picked != null ? picked : curRole;   // a choice survives a redraw (expand, Lessons)
+        destCell = options.length ? '<select class="cue-email-rr" aria-label="Destination for email ' + esc(String(x.number || index + 1)) + '" data-reroute data-id="' + id + '" data-row="' + esc(k) +
+          '" data-kind="' + (heldRow ? 'held' : 'routed') + '" data-cur="' + esc(curRole) + '">' + (curRole ? '' : '<option value=""' + (pick ? '' : ' selected') + '>Choose an agent</option>') +
+          options.map(function (role) { return '<option value="' + esc(role) + '"' + (role === pick ? ' selected' : '') + '>' + esc(agdLabel(role)) + '</option>'; }).join('') + '</select>'
           : destinations + '<span class="cue-email-from">Can\'t reroute this one yet</span>';
       }
       return '<tr class="agrow"><td><button type="button" class="cue-email-toggle" data-act="agd-row" data-id="' +
@@ -2149,6 +2150,8 @@
     Array.prototype.forEach.call(card.querySelectorAll('input[' + attr + ']'), function (x) { if (!x.disabled) x.checked = on; }); arRecount(card, attr); });
   document.addEventListener('change', function (e) { var x = e.target; if (!x || !x.closest) return;
     ['data-amk', 'data-asd'].forEach(function (a) { if (x.hasAttribute(a)) arRecount(x.closest('.card'), a); }); });
+  document.addEventListener('change', function (e) { var x = e.target;   // EMAIL-REROUTE-2026-12-02: remember each Reroute choice
+    if (x && x.hasAttribute && x.hasAttribute('data-reroute') && agdReroute[x.getAttribute('data-id')]) agdReroute[x.getAttribute('data-id')][x.getAttribute('data-row')] = x.value; });
   document.addEventListener('change', pickRecount); document.addEventListener('input', pickRecount);
   document.addEventListener('change', function (e) {   // Friday status updates: "Someone else…" shows the typed To box
     var x = e.target; if (!x || !x.hasAttribute || !x.hasAttribute('data-stsel')) return;
@@ -2453,7 +2456,7 @@
             note:ed ? ed.querySelector('textarea').value : ''}}], function () { delete running[id]; refresh(); },
             function (e) { delete running[id]; b.disabled = false; alertErr(e,id); refresh(); });
         }
-        if (act === 'agd-reroute') { agdReroute[id] = 1; return render(); }   // EMAIL-REROUTE-2026-12-02
+        if (act === 'agd-reroute') { agdReroute[id] = {}; return render(); }   // EMAIL-REROUTE-2026-12-02
         if (act === 'agd-reroute-cancel' || act === 'agd-reroute-save') {   // Kiko 2 Dec 2026 05:05:12Z: Save routes or Cancel also marks the card read
           if (running[id]) return;
           var rrA = agdOf(id), rrI = (rrA.handover || {}).intake || {}, rrCard = b.closest('.card') || scope;
@@ -2473,7 +2476,9 @@
           b.disabled = true; running[id] = 1;
           return (function next(i) {
             if (i === rrJobs.length) { delete running[id]; delete agdReroute[id]; return refresh(); }
-            call('cueAgdDecide', [id, rrJobs[i]], function () { next(i + 1); },
+            call('cueAgdDecide', [id, rrJobs[i]], function (res) {   // Canvas refusing comes back as an error on the card: stop, keep the choices
+              if (res && res.error) { delete running[id]; b.disabled = false; return refresh(); }
+              next(i + 1); },
               function (e) { delete running[id]; b.disabled = false; alertErr(e, id); refresh(); });
           })(0);
         }
