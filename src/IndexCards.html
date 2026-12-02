@@ -1178,8 +1178,10 @@
       // EMAIL-PHONE-LEFT-2026-12-02 (Kiko 2 Dec 2026 12:05:11Z "why are the buttons in the middle"): stacked on a phone, the Status label sits left like the rest of the row
       + '@media(max-width:600px){.cue-email-body,.cue-email-hero{padding:14px}.cue-email-report .cue-intake-routes table,.cue-email-report .cue-intake-routes tbody{display:block}.cue-email-report thead{display:none}.cue-email-report .agrow{display:grid;grid-template-columns:24px minmax(0,1fr);padding:7px 0;border-bottom:1px solid #e7e0ef}.cue-email-report .agrow td{display:block;width:auto;min-width:0;border:0;padding:3px;text-align:left!important}.cue-email-report .agrow td:nth-child(n+3){grid-column:2}.cue-email-report .agrow td:nth-child(4)::before{content:"Destination: ";font-weight:700}.cue-email-report .cue-email-detail-row,.cue-email-report .cue-email-detail-row td{display:block;width:100%;max-width:none;box-sizing:border-box}}</style>';
     return style + '<div class="card cue-email-report" data-card="' + id +
-      '"><header class="cue-email-hero"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2>Email Intake</h2>' + cardLabel('email') + '</div><p>Review a run and correct where individual emails go.</p></header>' +
-      '<div class="cue-email-body"><div class="cue-email-run"><strong>' + esc(I.read_at || I.run_id || 'Email Intake run') +
+      '"><header class="cue-email-hero"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2>Email Intake</h2></div></header>' +   // EMAIL-INTAKE-HEADER-2026-12-02 (Kiko 2 Dec 2026 12:25:26Z): no Email tag, no note
+      '<div class="cue-email-body"><div class="cue-email-run"><strong>' + esc(/^\d{4}-\d{2}-\d{2}T/.test(I.read_at || '') && !isNaN(Date.parse(I.read_at))
+        ? new Date(I.read_at).toLocaleString('en-US', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })   // "Dec 2, 7:24 PM", not military
+        : I.read_at || I.run_id || 'Email Intake run') +
       '</strong><span>' + esc(String(I.total_read != null ? I.total_read : rows.length)) + ' emails · ' + attention +
       ' need attention</span></div><div class="cue-email-run"><span>' + esc(I.mailbox || '') +
       '</span><span>' + esc([I.status,A.draft_id].filter(Boolean).join(' · ')) + '</span></div>' +

@@ -1,5 +1,13 @@
 # Changelog
 
+## Cue: simpler Email Intake header (not deployed)
+
+Asked by Kiko on 2 December 2026 at 12:25 UTC: "remove the Email tag on the header then the note as well in the header remove it. The Time make it simple.. not military".
+
+- The Email Intake card header shows only "Email Intake": no Email tag and no "Review a run and correct where individual emails go." note.
+- A run time sent as a full date and time (for example 2026-12-02T19:24:55.074+08:00) shows as "Dec 2, 7:24 PM" in Manila time. Any other text is shown as given.
+- Tests: 1081/1081 (new EIC-H1; OB10 now checks that the Email Intake header has no label).
+
 ## Cue Version 305: one email to several agents from Reroute (live 2 Dec 2026 12:18Z, rollback 304, run 46879670818)
 
 Asked by Kiko on 2 December 2026 at 05:23 UTC: "also the dropdown can you make that a checkbox? so we can send to many". Kiko approved the scope and mockup ("A") at 05:32 UTC. Rules R-ER9 to R-ER12 (CanvasWorkspace ADR-0275).
