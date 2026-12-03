@@ -7,12 +7,14 @@
     // CUE-ONE-BAR-2026-11-25 (Kiko 25 Nov 2026): the bar is a breadcrumb, Cue › Channels › name. "Cue" opens General and "Channels" the list, on every
     // width, so the phone's back button, the ✕ and the three-dot Archive button are gone ("There are 2 x for Close? Retain 1 only";
     // "remove the Archive button already").
-    var back = '<button type="button" data-p="close">Cue</button><span class="sep" aria-hidden="true">›</span><button type="button" data-p="pane">Channels</button>';
-    if (!it) h = '<span class="crumb">' + back + '</span>';
+    // CUE-NO-CRUMB-2026-12-03 (Kiko 3 Dec 2026, screenshot of "Cue › Channels › Thread": "can we remove this already?"): no breadcrumb.
+    // The header shows the channel's name only; on a phone "‹ Channels" goes back to the list (on a PC the list is always beside it).
+    var back = '<button type="button" class="pane-back ph" data-p="pane" aria-label="Back to channels">' + icon('back') + 'Channels</button>';
+    if (!it) h = back;
     else {
       var t = thOf(th, it.id), name = it.id === 'sys:flagged' ? 'Flagged' : t ? threadTitle(t) : 'Thread';   // CUE-FLAG-2026-11-18
       var busy = t && t.reqs.some(function (r) { return WORK[r.status] || r.status === 'Scheduled'; });
-      h = '<span class="crumb">' + back + '<span class="sep" aria-hidden="true">›</span><span class="t" aria-current="page" title="' + esc(name) + '">' + esc(name) + '</span></span>';
+      h = back + '<span class="crumb"><span class="t" aria-current="page" title="' + esc(name) + '">' + esc(name) + '</span></span>';
       // Kiko 24 Oct: the ✓ shows in every thread that still has an open run (older runs count too); running runs are left alone.
       var open = t && t.reqs.some(function (r) { return !CLOSED[r.status]; });
       h += (open && !(busy && t.reqs.every(function (r) { return CLOSED[r.status] || WORK[r.status] || r.status === 'Scheduled'; })) ? ib('data-act="close-thread" data-id="' + esc(it.id) + '"', 'check', 'Close this thread') : '');

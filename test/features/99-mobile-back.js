@@ -8,13 +8,13 @@ test('MB1 the page script declares the icon set IC once, and it holds the back, 
   ['back', 'x', 'chev', 'search', 'more', 'reply'].forEach(k => assert.ok(new RegExp('\\n    ' + k + ": '<").test(viewer), 'IC.' + k));
   assert.ok(/var CH_IC = \{ mail:/.test(MB_PAGE) && !/\bIC\.(mail|sms|app)\b/.test(MB_PAGE.replace(/CH_IC\./g, '')), 'channel icons renamed CH_IC');
 });
-test('MB2 CUE-ONE-BAR-2026-11-25: the channel header starts with the Cue › Channels breadcrumb, which goes back to the list on every width; General has one too', () => {
+test('MB2 CUE-NO-CRUMB-2026-12-03: no breadcrumb; a channel and General start with a phone-only "Channels" button that goes back to the list', () => {
   const th = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexThreads.html'), 'utf8');
-  assert.ok(th.includes(`var back = '<button type="button" data-p="close">Cue</button><span class="sep" aria-hidden="true">›</span><button type="button" data-p="pane">Channels</button>';`));
-  assert.ok(th.includes(`h = '<span class="crumb">' + back + '`), 'a channel header starts with it');
+  assert.ok(th.includes(`var back = '<button type="button" class="pane-back ph" data-p="pane" aria-label="Back to channels">' + icon('back') + 'Channels</button>';`));
+  assert.ok(th.includes(`if (!it) h = back;`) && th.includes(`h = back + '<span class="crumb"><span class="t"`), 'a channel header starts with it');
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexStyle.html'), 'utf8');
-  assert.ok(/\n  \.pane-back \{ display:none; \}/.test(css), 'hidden on a wide screen');
-  assert.ok(/@media \(max-width: 640px\) \{[^@]*\.pane-back \{ display:inline-flex; \}[^@]*\.pane-x \{ display:none; \}/.test(css), 'shown on a phone');
+  assert.ok(/\n  body \.pane-back\.ph \{ display:none; \}\n  @media \(max-width: 640px\) \{ body:not\(\.bar-in-canvas\) \.pane-back\.ph \{ display:inline-flex; \} #general nav \.crumb \{ display:none; \} \}/.test(css), 'shown on a phone only, never inside Canvas');
+  assert.ok(css.indexOf('body .pane-back.ph { display:none; }') > css.indexOf('body.cue-stream .pane-back { display:inline-flex; }'), 'comes after the stream rule, so it wins');
   const viewer = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexViewer.html'), 'utf8');
   assert.ok(viewer.includes("if (p === 'pane') return showList();") && viewer.includes("$('gen-back').onclick = showList;"), 'back shows the list');
 });
