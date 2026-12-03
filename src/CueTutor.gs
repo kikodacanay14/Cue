@@ -141,7 +141,7 @@ function cueTutorGate_(s, t, ref, d, cands, found, orig, unsure) {
   let use = cmd, checks = '';
   if (!alts.length && code && code !== cmd) {
     const tie = cueTutorTie_(s, t, cmd, code);
-    const said = 'Claude says ' + CUE_ROUTE_CMDS_[cmd] + ', your past examples say ' + CUE_ROUTE_CMDS_[code];
+    const said = 'Cue says ' + CUE_ROUTE_CMDS_[cmd] + ', your past examples say ' + CUE_ROUTE_CMDS_[code];
     if (!tie) {   // still split: Kiko picks
       const choices = [cmd, code].filter(c => c !== 'chat').concat(['chat']), keep = {};
       choices.forEach(c => { if (cands[c]) keep[c] = cands[c]; });

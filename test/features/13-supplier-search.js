@@ -2,7 +2,7 @@
 test('V1 supplier search: the chat call starts it; Canvas lookup, no web search when the DB has 3+; 1 AI call in the run; Preferred first', () => {
   const t = vendorRun(), v = t.v;
   assert.strictEqual(v.kind, 'vendor'); assert.strictEqual(v.status, 'Done'); assert.strictEqual(v.metrics.ai_calls, 1, 'Claude only');
-  deq(t.log.lookup, { item: 'LED wall', city: 'Cebu' }); assert.strictEqual(t.log.gpt.length, 1, 'only the chat call'); assert.ok(!t.log.gpt.some(g => g.tools));
+  deq(t.log.lookup, { item: 'LED wall', city: 'Cebu' }); assert.strictEqual(t.log.gpt.length, 1, 'only the chat call'); assert.ok(!t.log.gpt.some(g => (g.tools || []).some(tool => /web_search/.test(tool.type))));
   deq(v.vendor.cands.map(c => c.name), ['Sonic Pro', 'Brightwave', 'Glow Rentals', 'Lumen Co'], 'Preferred first even though Claude ranked Glow Rentals first');
   assert.strictEqual(v.vendor.cands[1].strengths, undefined, 'Claude did not rank it: no invented lines'); assert.strictEqual(v.vendor.cands[2].strengths, 'cheap');
   assert.ok(t.tabs.Chat.rows.some(x => /^4 suppliers for LED wall suppliers in Cebu\. Claude's pick: Sonic Pro \(Preferred\)/.test(x[2])));
