@@ -61,7 +61,7 @@
      (the main chat) or a thread. On a phone the list fills the screen and a channel opens over it, with "Channels" to go back.
      The dot, Back to Team Cue and K moved here from the header, which Canvas hides (its purple bar carries the Cue logo, 04:19:17Z). -->
 <aside class="clist" id="clist" aria-label="Channels">
-  <div class="lhead" id="lhead"><span class="crumb"><button type="button" id="l-home">Cue</button><span class="sep" aria-hidden="true">›</span><span class="t" aria-current="page">Channels</span></span><span class="grow"></span><span id="lbtns"></span>
+  <div class="lhead" id="lhead"><span class="lt">Channels</span><span class="grow"></span><span id="lbtns"></span>
     <span class="dot" id="dot" title="Connected"></span>
     <button class="btn ghost tcue" id="team-cue" type="button" hidden>Back to Team Cue</button></div>
   <div id="lscroll">
@@ -76,8 +76,9 @@
 </aside>
 <div class="left" id="general" aria-label="General">
 <nav>
-  <!-- CUE-ONE-BAR-2026-11-25 (Kiko 25 Nov 2026 "make the header like Cue > Channels > Account Specialist - like a breadcrumb and should be clickable to navigate"; mockup approved "Approve all") -->
-  <span class="crumb"><button type="button" id="gen-home">Cue</button><span class="sep" aria-hidden="true">›</span><button type="button" id="gen-back">Channels</button><span class="sep" aria-hidden="true">›</span><span class="t" aria-current="page">General</span></span><div id="stream-tools" aria-label="Message filters"></div>
+  <!-- CUE-ONE-BAR-2026-11-25 (Kiko 25 Nov 2026) made this a Cue › Channels › General breadcrumb. CUE-NO-CRUMB-2026-12-03 (Kiko 3 Dec 2026,
+       screenshot of the breadcrumb: "can we remove this already?"): the bar shows only the name; on a phone "Channels" goes back to the list. -->
+  <button type="button" class="pane-back ph" id="gen-back" aria-label="Back to channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Channels</button><span class="crumb"><span class="t" aria-current="page">General</span></span><div id="stream-tools" aria-label="Message filters"></div>
   <button class="ntab" id="tab-threads" aria-controls="clist" aria-pressed="false" hidden>Channels<span class="badge" id="needCount" hidden></span></button>
 </nav>
 <div id="scroller">
