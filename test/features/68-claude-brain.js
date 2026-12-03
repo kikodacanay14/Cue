@@ -35,7 +35,7 @@ test('CB3 the request: Sonnet 5.5, low effort, Cue\'s rules and voice cached, th
   t.ctx.cueSend('hello there Cue', [], 'chat');
   const b = t.log.agent[0];
   assert.strictEqual(b.model, 'claude-sonnet-5-5'); deq(b.output_config, { effort: 'low' }); assert.ok(!b.tool_choice, 'auto: Sonnet 5.5 refuses forced tool use');
-  assert.ok(/^You are Cue, the personal assistant/.test(b.system[0].text) && /You are Claude, working as Cue/.test(b.system[0].text)); deq(b.system[0].cache_control, { type: 'ephemeral' });
+  assert.ok(/^You are Cue, the personal assistant/.test(b.system[0].text) && /You are working as Cue/.test(b.system[0].text)); deq(b.system[0].cache_control, { type: 'ephemeral' });
   deq(b.tools.map(x => x.name), ['find_contact', 'search_gmail', 'read_email', 'find_project', 'canvas_tabs', 'canvas_read', 'add_work_days', 'answer']);
   deq(b.tools[7].cache_control, { type: 'ephemeral' }); deq(Object.keys(b.tools[7].input_schema.properties).sort(), CHAT_FIELDS);
   assert.ok(/Hello there Cue|hello there Cue/.test(b.messages[0].content) && /Today is /.test(b.messages[0].content));
@@ -79,4 +79,28 @@ test('CB6 a field Claude leaves out of the answer gets its empty value, so the c
   const t = sandbox({}), d = t.ctx.cueAgentFill_({ reply: 'Hi.' }, vm.runInContext('CUE_TALK_SCHEMA_', t.ctx));
   deq([d.reply, d.start_intake, d.sure, d.looks_like_inquiry, d.choices, d.email, d.vendor], ['Hi.', '', true, false, [], null, null]);
   deq(Object.keys(d).sort(), CHAT_FIELDS);
+});
+test('GPT chat carries the read-only lookup and reasoning into its structured reply without sending mail', () => {
+  const rounds = [];
+  const t = ctSandbox({ web: req => {
+    if (!req.url.includes('api.openai.com')) return null;
+    const body = JSON.parse(req.payload);
+    rounds.push(body);
+    if (rounds.length === 1) return resp(200, {status:'completed', output:[
+      { type:'reasoning', id:'reason1', summary:[], encrypted_content:'synthetic reasoning' },
+      { type:'function_call', call_id:'lookup1', name:'find_contact', arguments:JSON.stringify({names:['Ruth'],company:'Moldex'}) }
+    ]});
+    return gptOk({reply:'Ruth is listed in Canvas.', sure:true});
+  }});
+  const reply = t.ctx.cueSend('find Ruth at Moldex', [], 'chat');
+  assert.strictEqual(reply.reply,'Ruth is listed in Canvas.');
+  assert.strictEqual(rounds.length,2);
+  assert.strictEqual(rounds[0].store,false);
+  assert.strictEqual(rounds[0].text.format.strict,true);
+  assert.deepStrictEqual(rounds[0].tools.map(x=>x.name),['find_contact','search_gmail','read_email','find_project','canvas_tabs','canvas_read','add_work_days']);
+  assert.strictEqual(rounds[1].input[1].encrypted_content,'synthetic reasoning');
+  const result = rounds[1].input.find(x=>x.type==='function_call_output');
+  assert.strictEqual(result.call_id,'lookup1');
+  assert.match(result.output,/Ruth Andres|Ruth: ruth/);
+  assert.ok(!t.log.claude.length && !t.log.gmail.length && !(t.log.sent || []).length);
 });

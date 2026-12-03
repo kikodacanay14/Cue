@@ -530,13 +530,13 @@ function cueTalkCands_(d, t, force) {
     vendor: d.vendor && d.vendor.job ? d.vendor : null, workflow: d.workflow && d.workflow.job === 'map' && !cuePlanAsk_(t, force) ? d.workflow : null,
     email: d.email && d.email.job && String(d.email.to || '').trim() ? d.email : null };
 }
-/** CUE-CLAUDE-BRAIN-2026-10-30 (CueAgent.gs): Claude answers the chat message and may look things up first. When Claude cannot answer,
- *  the one form call from before answers instead (GPT, or Claude in tutor mode), so Kiko always gets a reply. */
+/** GPT answers Ask Cue, including tutor conversations. An explicit rollback restores the legacy route. */
 function cueTalkCall_(s, tutorOn, o) {
-  const a = cueAgent_(s, o);
-  if (a.ok) return a;
-  console.warn('Chat agent: ' + a.error);
-  return cueAiAll_(s, [(tutorOn ? cueClaude_ : cueGpt_)(o)])[0];
+  const chat = cueProp_('CUE_CHAT_PROVIDER', ''), legacy = chat ? chat === 'Claude' : cueAiClaude_();   // CUE-ON-GPT-2026-12-03: with no CUE_CHAT_PROVIDER, CUE_AI = claude also switches the chat back
+  const answer = legacy ? cueClaudeAgent_(s, o) : cueGptAgent_(s, o);
+  if (answer.ok) return answer;
+  console.warn('Chat agent: ' + answer.error);
+  return cueAiAll_(s, [(legacy && tutorOn ? cueClaude_ : cueGpt_)(o)])[0];
 }
 /** opt (tutor mode, CueTutor.gs): replay = a plan Kiko approved with Go, used instead of a new AI call; quiet = Kiko's original message
  * when t carries a correction to the plan (Kiko's line is already in the chat). */

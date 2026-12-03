@@ -135,7 +135,7 @@ function sandbox(o = {}) {
     CUE_AI: 'claude',   // CUE-ON-GPT-2026-12-03: these older tests check the Claude path; 99-cue-on-gpt.js runs the ChatGPT default
     CUE_TUTOR: o.tutor ? 'on' : 'off',   // tutor mode has its own tests (TU)   // the seeded intake rules and skills have their own tests (TC5, SK1)
        // the one-card intake tests below run with the switch off; PH tests turn it on
-    ...(o.props || {}) };   // the CE award kind is taken out below except in its own tests (A1 to A9), like the RFQ kind
+    CUE_CHAT_PROVIDER: o.agent ? "Claude" : "GPT", ...(o.props || {}) };   // the CE award kind is taken out below except in its own tests (A1 to A9), like the RFQ kind
   const tabs = { Requests: sheetMock(), Chat: sheetMock(), 'AI Runs': sheetMock(), 'Triage log': sheetMock(), 'Triage rules': sheetMock() }; Object.keys(tabs).forEach(k => tabs[k].appendRow(['header']));
   const log = { gpt: [], claude: [], bridge: [], gmail: [], batches: [] }, drive = { n: 0, files: {}, meta: {}, parent: {}, type: {} };
   let now = Date.parse('2026-10-21T03:00:00Z');
@@ -154,10 +154,6 @@ function sandbox(o = {}) {
     if (u.indexOf('api.anthropic.com') >= 0 && body && (body.tools || []).some(x => x.name === 'answer')) {
       (log.agent = log.agent || []).push(body);
       return o.agent ? o.agent(body, log.agent.length) : resp(400, { type: 'error', error: { type: 'invalid_request_error', message: 'agent not mocked in this test' } });
-    }
-    if (u.indexOf('api.openai.com') >= 0 && body && (body.tools || []).some(x => x.type === 'function' && x.name === 'answer')) {   // the chat agent on ChatGPT (CUE-ON-GPT-2026-12-03)
-      (log.agentGpt = log.agentGpt || []).push(JSON.parse(JSON.stringify(body)));
-      return o.agentGpt ? o.agentGpt(body, log.agentGpt.length) : resp(400, { error: { type: 'invalid_request_error', message: 'agent not mocked in this test' } });
     }
     if (u.indexOf('api.openai.com') >= 0) {
       const n = body.text.format.name; log.gpt.push(body);
@@ -180,6 +176,11 @@ function sandbox(o = {}) {
       if (n === 'personal') return gptOk(o.personal);
       if (n === 'email_draft') return (o.fail || {}).mail ? o.fail.mail() : gptOk(o.mailDraft || MAIL_DRAFT);
       if (n === 'tiebreak') return gptOk(typeof o.tie === 'function' ? o.tie(body) : o.tie || { pick: 'neither', why: 'unclear' });
+      if (n === 'chat' && body.text.format.schema.properties.plan) {
+        log.plans = (log.plans || 0) + 1;
+        const plan = o.plan || o.talk;
+        return gptOk((Array.isArray(plan) ? plan[Math.min(log.plans, plan.length) - 1] : plan) || { reply: 'Doing well! Ready when you are.', sure: true, choices: [] });
+      }
       if (n === 'chat') return gptOk(o.talk || { reply: 'Doing well! Ready when you are.', looks_like_inquiry: false });
       if (n === 'finance_research') return gptOk(o.finResearch || { facts: [{ fact: 'A 10 kVA generator rents for about ₱6,500 a day in Metro Manila', source: 'https://rent.example/gen' }] });
       if (n === 'lookup') return gptOk(o.lookup || { found: [] });
