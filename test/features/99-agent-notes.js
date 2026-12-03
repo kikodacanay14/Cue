@@ -37,6 +37,17 @@ test('AGN3 an echo with no answer yet still shows; an answer far from the echo i
   deq(AGN.agentNotes(r, [{ who: 'Cue', text: 'Sent.', time: '2026-12-02T09:30:00Z', request_id: 'x' }]).map(x => x.text), ['Route sent. Canvas has not confirmed it yet.', 'Sent.']);
   deq(AGN.agentNotes({ id: 'y', agd: { agent: 'Email Intake', replies: [{ at: '2026-12-02T09:00:00Z', text: 'Email route correction' }] } }, []).map(x => x.text), ['Correction sent. Canvas has not confirmed it yet.']);
 });
+// Bug (3 Dec 2026, live Cue V305): a saved route showed "Canvas has not confirmed it yet" because Canvas's answer is the "You replied ...
+// reads it on its next run" line, which the thread hides as an echo. That answer now completes the notice.
+test('AGN3b a route Canvas saved says who picks it up next, not that Canvas has not confirmed it', () => {
+  const r = { id: 'z', agd: { agent: 'Email Intake', replies: [{ at: '2026-12-03T02:40:00Z', text: 'Email route' }] } };
+  const saved = { who: 'Cue', text: 'You replied: "Email route". Email Intake reads it on its next run.', time: '2026-12-03T02:40:06Z', request_id: 'z' };
+  const n = AGN.agentNotes(r, [saved]);
+  deq(n.map(x => x.text), ['Route sent. Email Intake reads it on its next run.']);
+  deq(n.used.map(m => m.time), ['2026-12-03T02:40:06Z'], 'the answer is folded under the card, not repeated in the chat');
+  deq(AGN.agentNotes(r, [Object.assign({}, saved, { request_id: 'other' })]).map(x => x.text), ['Route sent. Canvas has not confirmed it yet.'], 'another card\'s answer does not count');
+  deq(AGN.agentNotes(r, [Object.assign({}, saved, { time: '2026-12-03T03:40:00Z' })]).map(x => x.text), ['Route sent. Canvas has not confirmed it yet.'], 'an answer an hour later is not this one');
+});
 test('AGN6 each notice is a full sentence; Kiko\'s own bubble is lavender, not pink', () => {
   assert.strictEqual(AGN.agentNoteSays('Canvas now shows it as Read.'), 'Canvas marked it Read.');
   assert.strictEqual(AGN.agentNoteSays('Sent to a@b.com.'), 'Sent to a@b.com.');

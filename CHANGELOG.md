@@ -1,5 +1,24 @@
 # Changelog
 
+## Cue: a saved route no longer says "Canvas has not confirmed it yet" (not deployed)
+
+Bug found on 3 December 2026 in live Cue Version 305 while testing a held email routed to Account Specialist with Finance copied. Canvas had saved the route, but the note under the Email Intake card said "Route sent. Canvas has not confirmed it yet." Canvas's answer is the "You replied ... reads it on its next run" line, which the thread hides, so the note never saw it.
+
+- The note now reads, for example, "Route sent. Email Intake reads it on its next run." when Canvas saved it within three minutes of the tap.
+- With no answer from Canvas, the note still says "Canvas has not confirmed it yet."
+- Display only: nothing is saved or sent differently.
+- Tests: 1095/1095 (new: AGN3b).
+
+## Cue: no "Cue › Channels ›" breadcrumb (live as Version 311, 3 Dec 2026 03:13 UTC; rollback Version 310)
+
+Asked by Kiko on 3 December 2026 at 02:52 UTC, with a screenshot of the "Cue › Channels › Thread" bar: "can we remove this already?". This undoes the breadcrumb added on 25 November 2026 (CUE-ONE-BAR) in Cue's own page. Canvas's Cue panel bar is not changed.
+
+- A channel's bar and General's bar show only the name, as plain text. The underlined Cue and Channels links and the › marks are gone.
+- The channel list's header says just "Channels".
+- On a phone, a "‹ Channels" button at the left of the bar goes back to the list. On a PC the list is always beside the chat, so there is no back button.
+- The ✓ close-thread button stays.
+- Tests: 1094/1094.
+
 ## Cue: a reopened Project Intake card can be edited again (live as Version 310, 2 Dec 2026 22:26:36Z; rollback Version 309)
 
 Asked by Kiko on 2 December 2026 at 16:17 UTC: "i reopened a Project Intake Card but i cant edit this appears". Kiko chose "Full card back, edits update Canvas" (17:47 UTC) and approved the mockup and its rules with "Approve, build and ship" (17:53 UTC). Rules R-IRO1 to R-IRO3, CanvasWorkspace ADR-0276. Needs the Canvas release with `intake_project_read` and `intake_project_save` live first.
