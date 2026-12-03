@@ -608,3 +608,7 @@ Evidence: `test/features/99-email-route-held.js` ER-D1 and ER-S1, `test/features
 bridge calls checked against `test/fixtures/ZapBridge.gs`); Canvas `tools/test/email-route-held.test.js` (9 checks). Built: PR #519, live as Cue Version 312 (3 Dec 2026 04:02Z).
 Manual gaps: the live screen check is pending, and nothing picks routes up yet (the n8n pickup was never built; Email
 Intake moves to GPT, Kiko 3 Dec 2026 03:16:21Z), so a saved route waits until that pickup exists.
+
+### Ask Cue chat provider (3 December 2026)
+
+Ask Cue uses GPT for the main and tutor conversations, including read-only lookups and the structured reply passed to Cue’s existing approval cards. Kiko may explicitly restore the earlier chat route with the CUE_CHAT_PROVIDER script property set to Claude. Other specialist calls retain their own configuration.
