@@ -589,3 +589,22 @@ R-IRO3 in CanvasWorkspace `docs/business-rules.md`, ADR-0276 (live in Canvas V61
 Evidence: `test/features/99-intake-reopen.js` IRO1 to IRO10 (synthetic, bridge calls checked against `test/fixtures/ZapBridge.gs`);
 Canvas `tools/test/intake-reopen.test.js` (11 checks). Built: PR #516, not yet live. Manual gap: the live check in Kiko's browser on
 the ZZ TEST card is pending.
+
+### CUE-060: Reroute works on Skipped emails, and Destination shows the agent a route is waiting for
+
+**Status: APPROVED by Kiko, 3 Dec 2026**, in the "Reroute emails and guide Email Intake lessons" thread: 02:16:04Z, on a Skipped
+row, "it wont let me reroute"; "A" 03:25:21Z to ship both changes. The Destination wording follows his 2 Dec 2026 22:27Z "A/A/A"
+on the lesson-options mockup (Destination shows the picked agent while the route waits). Canvas side: rule R-ER20 in
+CanvasWorkspace `docs/business-rules.md`, ADR-0278 (live in Canvas V615, 3 Dec 2026 03:55Z).
+
+- A Skipped row in the Email Intake card opens the same Reroute tick list as a held row. Ticking agents and saving sends the same
+  route to Canvas, which saves it as a route.
+- Until Email Intake's receipt comes back for a route to one agent, the Destination column names the picked agent followed by
+  "· waiting for Email Intake" (for example "Admin · waiting for Email Intake"), not the old destination. A route with copies keeps
+  its Replies and Copy labels (R-ER9, R-ER10).
+- Nothing else changes: who replies, the copies and the read marking follow the existing Reroute rules.
+
+Evidence: `test/features/99-email-route-held.js` ER-D1 and ER-S1, `test/features/99-email-reroute.js` RR2 and MA3 (synthetic,
+bridge calls checked against `test/fixtures/ZapBridge.gs`); Canvas `tools/test/email-route-held.test.js` (9 checks). Built: PR #519,
+not yet live. Manual gaps: the live screen check is pending, and nothing picks routes up yet (the n8n pickup was never built; Email
+Intake moves to GPT, Kiko 3 Dec 2026 03:16:21Z), so a saved route waits until that pickup exists.
