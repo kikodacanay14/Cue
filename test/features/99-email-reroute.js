@@ -23,7 +23,7 @@ test('RR2 after Reroute each Destination is a tick list of the agents; the curre
   assert.ok(/data-kind="held" data-cur=""/.test(h3) && />Choose agents<\/button>/.test(h3) && (h3.match(/data-rrtick/g) || []).length === 6 && !/ checked/.test(h3), h3);
   assert.ok(/class="menu" role="group" aria-label="Send to" hidden><div class="lead">Tick every agent who should get it\. The first one ticked replies to the sender\.<\/div>/.test(r1), 'menu closed until the button is tapped');
   assert.ok(!pick('r2') && /Finance agent<span class="cue-email-from">Can't reroute this one yet<\/span>/.test(html), 'no reroute key, no tick list');
-  assert.ok(!pick('s4'), 'a skipped email has no tick list');
+  assert.ok(/data-kind="held" data-cur=""/.test(pick('s4') || ''), 'a skipped email reroutes like a held one (EMAIL-ROUTE-SKIPPED-2026-12-03)');
   assert.ok(/<div class="actions"[^>]*><button class="btn ghost" type="button" data-act="agd-reroute-cancel"[^>]*>Cancel<\/button><button class="btn ghost"[^>]*>Lessons<\/button><button class="btn" type="button" data-act="agd-reroute-save"[^>]*>Save routes<\/button>/.test(html), "Cancel sits beside Save routes");
   assert.ok(!/>Reroute<\/button>/.test(html) && !/Mark read/.test(html) && !/<select class="cue-email-rr"/.test(html));
 });
@@ -70,7 +70,7 @@ test('MA2 a saved route sends the first agent as the replier and the rest as cop
 test('MA3 the menu opens for one row at a time from its button', () => {
   const { v, ctx } = rrCard(); ctx.agdReroute[v.id] = {}; ctx.agdRrOpen[v.id] = 'r1'; const html = ctx.agdUpdHtml(v);
   assert.ok(/data-act="agd-rr-pick" data-id="[^"]+" data-row="r1" aria-expanded="true"/.test(html) && /data-row="h3" aria-expanded="false"/.test(html));
-  assert.equal((html.match(/aria-label="Send to" hidden/g) || []).length, 1, 'only the held row stays closed');
+  assert.equal((html.match(/aria-label="Send to" hidden/g) || []).length, 2, 'the held and skipped rows stay closed');
   assert.ok(/if \(act === 'agd-rr-pick'\) \{ var rrRow = b\.getAttribute\('data-row'\); agdRrOpen\[id\] = agdRrOpen\[id\] === rrRow \? null : rrRow; return render\(\); \}/.test(cuePage()));
 });
 test('MA4 unticking a copy shows what changes; a routed row with everything unticked cannot be saved', () => {

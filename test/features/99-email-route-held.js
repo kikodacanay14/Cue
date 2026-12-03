@@ -68,3 +68,13 @@ test('ER-D1 a saved route shows the picked agent in Destination while it waits; 
   v.agd.replies[0].correction_receipt = Object.assign({ status: 'received_by_email_intake', received_at: '2026-11-25T12:40:00Z' }, rc);
   assert.ok(!/waiting for Email Intake/.test(dest(ctx.agdUpdHtml(v)) || ''));
 });
+// EMAIL-ROUTE-SKIPPED-2026-12-03 (Kiko 3 Dec 2026 02:16:04Z "it wont let me reroute", on a Skipped row).
+test('ER-S1 Reroute opens on a Skipped row with all six agents; Save routes sends it as a route', () => {
+  const sk = [{ number: 5, msg_id: '19ac44de0b7f2a65', from: 'Google Workspace <no-reply@google.test>', subject: 'Quarantine alert', noise_kind: 'no-reply' }];
+  const v = eicView({ run: eicRun, skipped: sk }), ctx = eicGrab(); ctx.agdReroute[v.id] = {};
+  const row = (ctx.agdUpdHtml(v).split('<tr class="agrow">').find(x => /Quarantine alert/.test(x)) || '').split('</tr>')[0];
+  assert.ok(/data-reroute[^>]*data-row="19ac44de0b7f2a65" data-kind="held"/.test(row), row);
+  assert.ok(/Skipped/.test(row));
+  const page = cuePage();
+  assert.ok(/\(rrI\.not_routed \|\| \[\]\)\.concat\(rrI\.skipped \|\| \[\]\)/.test(page));
+});

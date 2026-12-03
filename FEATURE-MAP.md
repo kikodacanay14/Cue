@@ -50,7 +50,7 @@ Page checks count the kind's remaining `kind === ...` checks in the page.
 | `readiness` | Readiness check | Readiness check | Draft and send | `CueReady.gs` | `CueReady.gs` | 1 |
 | `relnotes` | Page only (not in the command list) |  | Approve | none | none | 1 |
 | `routed` | Page only (not in the command list) |  |  | none | none | 2 |
-| `skipped` | Page only (not in the command list) |  |  | none | none | 1 |
+| `skipped` | Page only (not in the command list) |  |  | none | none | 2 |
 | `staff` | Page only (not in the command list) |  |  | none | none | 1 |
 | `status` | Friday status updates |  | Draft and send | `CueStatus.gs` | `CueStatus.gs` | 2 |
 | `style` | Learning your style |  | Approve | `CueStyle.gs` | `CueStyle.gs` | 3 |
