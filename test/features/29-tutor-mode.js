@@ -5,10 +5,10 @@ const PLAN = (v, pattern) => Object.assign(VTALK(v), { sure: true, choices: [], 
 const chatCalls = t => t.log.gpt.filter(b => b.text.format.name === 'chat').length;
 const tieWins = cmd => body => ({ pick: /Plan 1: (.*)/.exec(body.input)[1] === cmd ? 'plan1' : 'plan2', why: 'fits' });
 
-test('TU1 tutor mode: Claude plans, nothing starts, one plan card with Go / Change / Not that; Go runs the same plan with no new AI call', () => {
+test('TU1 tutor mode: GPT plans, nothing starts, one plan card with Go / Change / Not that; Go runs the same plan with no new AI call', () => {
   const t = sandbox({ tutor: true, plan: PLAN() });
   const out = t.ctx.cueSend('Find LED wall suppliers in Cebu for 14 Nov', [], '');
-  deq([!!out.ask, t.tabs.Requests.rows.length, t.log.plans, chatCalls(t)], [true, 1, 1, 0], 'planned by Claude, nothing started, no GPT chat call');
+  deq([!!out.ask, t.tabs.Requests.rows.length, t.log.plans, chatCalls(t)], [true, 1, 1, 1], 'one GPT plan call, nothing started');
   const q = askLine(t); assert.ok(/:go,change,not$/.test(q[3]));
   assert.ok(/^Here's what I'll do\nI think you want: Supplier search for an LED wall in Cebu\n1\. List BSE suppliers for LED walls \(Canvas\)\n2\. Compare them \(Claude\)\nLearning: approved 0 of 3/.test(q[2]), q[2]);
   deq(t.tabs.Chat.rows.slice(-2).map(r => r[1]), ['Kiko', 'Cue']);
@@ -63,7 +63,7 @@ test('TU4 Change: Kiko says what to do instead, Claude plans again with that cor
   assert.throws(() => t.ctx.cueAskPick(askId(q), 'change', ''), /Say what I should do instead/);
   t.ctx.cueAskPick(askId(q), 'change', 'no, check if the AMI project is ready');
   deq(t.log.plans, 2);
-  assert.ok(/Kiko corrected your plan for the message above: no, check if the AMI project is ready/.test(t.log.claude[1].messages[0].content));
+  assert.ok(/Kiko corrected your plan for the message above: no, check if the AMI project is ready/.test(t.log.gpt.filter(b => b.text.format.name === 'chat')[1].input));
   const q2 = askLine(t); assert.ok(/I think you want: Readiness check for AMI Group/.test(q2[2]) && askId(q2) !== askId(q));
   deq(t.tabs.Chat.rows.filter(r => r[1] === 'Kiko').map(r => r[2]), ['LED wall for AMI Group', 'Change: no, check if the AMI project is ready']);
   const go = t.ctx.cueAskPick(askId(q2), 'go');
@@ -75,14 +75,14 @@ test('TU5 Claude and the code disagree: ChatGPT breaks the tie (2 of 3); still s
   const t = sandbox({ tutor: true, plan: PLAN(), tie: tieWins('Project intake') }); seed(t);
   t.ctx.cueSend('LED wall for AMI Group', [], '');
   const q = askLine(t);
-  assert.ok(/I think you want: Project intake/.test(q[2]) && /Checks: Claude says Supplier search, your past examples say Project intake\. ChatGPT broke the tie: Project intake \(2 of 3\)/.test(q[2]), q[2]);
+  assert.ok(/I think you want: Project intake/.test(q[2]) && /Checks: Cue says Supplier search, your past examples say Project intake\. ChatGPT broke the tie: Project intake \(2 of 3\)/.test(q[2]), q[2]);
   deq(t.log.gpt.filter(b => b.text.format.name === 'tiebreak').length, 1);
-  assert.ok(!/Supplier search|Project intake/.test(t.log.gpt[0].instructions.split('What the commands do')[0]) && /Plan 1: .*\nPlan 2: /.test(t.log.gpt[0].input), 'no names on the plans');
+  assert.ok(!/Supplier search|Project intake/.test(t.log.gpt.find(b => b.text.format.name === 'tiebreak').instructions.split('What the commands do')[0]) && /Plan 1: .*\nPlan 2: /.test(t.log.gpt.find(b => b.text.format.name === 'tiebreak').input), 'no names on the plans');
   const go = t.ctx.cueAskPick(askId(q), 'go');
   deq(t.ctx.cueLoad_(go.request_id).s.kind, 'intake');
   const u = sandbox({ tutor: true, plan: PLAN() }); seed(u);
   u.ctx.cueSend('LED wall for AMI Group', [], '');
-  const s = askLine(u); assert.ok(/^Cue is split\. Claude says Supplier search, your past examples say Project intake, and ChatGPT could not pick/.test(s[2]) && /:vendor,intake,chat$/.test(s[3]));
+  const s = askLine(u); assert.ok(/^Cue is split\. Cue says Supplier search, your past examples say Project intake, and ChatGPT could not pick/.test(s[2]) && /:vendor,intake,chat$/.test(s[3]));
   const v = u.ctx.cueAskPick(askId(s), 'vendor'); deq([u.ctx.cueLoad_(v.request_id).s.kind, u.log.plans], ['vendor', 1], 'the button starts it from the same plan');
   deq(u.tabs['Routing examples'].rows.slice(-1).map(r => r.slice(1)), [['LED wall for AMI Group', 'vendor']]);
   const w = sandbox({ tutor: true, plan: PLAN(), tie: tieWins('Just chat') }); w.ctx.cueRouteSave_('LED wall for AMI Group', 'chat');
