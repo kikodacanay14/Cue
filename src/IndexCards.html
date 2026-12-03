@@ -1106,7 +1106,9 @@
       var destinations = outcomes.map(function (o) { return esc(agdLabel(o.routed_to)); }).join('<br>') || 'Not routed';
       // EMAIL-ROUTE-HELD-2026-11-25 (Kiko 25 Nov 2026, R-ER1 to R-ER8, "Approve, ECII in"): a held row gets Route to, from its
       // eligible agents or all six, and Email Intake's suggestions; the route goes through the same receipt chain as a correction.
-      var heldRow = entry.kind === 'held';
+      // EMAIL-ROUTE-SKIPPED-2026-12-03 (Kiko 3 Dec 2026 02:16:04Z "it wont let me reroute", on a Skipped row): Reroute treats a
+      // skipped email like a held one, open to all six agents.
+      var heldRow = entry.kind === 'held' || entry.kind === 'skipped';
       var options = x.correction ? x.correction.eligible_roles.filter(function (role) { return role !== 'ECII'; })
         : heldRow ? ((x.eligible_roles || []).length ? x.eligible_roles : AGD_EMAIL_ROLES) : [];
       var saved = x.correction ? (A.replies || []).find(function (reply) {
@@ -1124,6 +1126,9 @@
             return replacement[field] === correction[field];
           })) replacement = null;
       var currentDispatch = replacement && replacement.dispatch && replacement.dispatch.state;
+      // EMAIL-DEST-WAITING-2026-12-03 (Kiko 2 Dec 2026 22:27:28Z "A": "show the picked agent in Destination, e.g. Admin · waiting for
+      // Email Intake"): until Email Intake's receipt comes back, Destination names the agent Kiko picked.
+      if (correction && !saved.correction_receipt && !correction.copy_roles) destinations = esc(agdLabel(correction.to_role)) + ' · waiting for Email Intake';
       if (correction && correction.copy_roles) destinations = '<div class="dest">' + [correction.to_role].concat(correction.copy_roles).map(function (role, i) {   // R-ER9, R-ER10
         return '<span>' + esc(agdLabel(role)) + ' <span class="cue-email-pill' + (i ? ' plain">Copy' : '">Replies') + '</span></span>'; }).join('') + '</div>';
       if (replacement) {
@@ -1145,7 +1150,7 @@
       // becomes a dropdown of agent names"; mockup approved 05:13:50Z): in Reroute mode each Destination is a dropdown. It saves through
       // the same correction (routed) and route (held) chain as the row editor, so a row without Email Intake's reroute key says so.
       var destCell = destinations;
-      if (agdReroute[r.id] && !saved && entry.kind !== 'skipped') {   // EMAIL-MULTI-AGENT-2026-12-02: a tick list; ECII may be ticked on corrections (approved point A5)
+      if (agdReroute[r.id] && !saved) {   // EMAIL-MULTI-AGENT-2026-12-02: a tick list; ECII may be ticked on corrections (approved point A5)
         var rrOpts = x.correction ? x.correction.eligible_roles : options;
         var curRoles = heldRow ? [] : rrOpts.filter(function (role) { return agdLabel(role) === String(agdLabel(x.routed_to)).replace(/ agent$/, ''); }).slice(0, 1)
           .concat((x.correction && x.correction.copy_roles) || []);   // ASSUMPTION: Email Intake lists a routed row's current copies here
@@ -2540,7 +2545,7 @@
         if (act === 'agd-email-route') {   // EMAIL-ROUTE-HELD-2026-11-25 (R-ER1, R-ER2): one tap, no extra window
           if (running[id]) return;
           var held = agdOf(id).handover || {}, msgId = b.getAttribute('data-row'), box = b.closest('.cue-email-detail') || b.closest('td') || document;
-          var hrow = ((held.intake || {}).not_routed || []).find(function (x) { return x.msg_id === msgId; })
+          var hrow = ((held.intake || {}).not_routed || []).concat((held.intake || {}).skipped || []).find(function (x) { return x.msg_id === msgId; })   // EMAIL-ROUTE-SKIPPED-2026-12-03
             || (held.route_decision && held.route_decision.message_id === msgId ? held.route_decision : null);
           var ed = box.querySelector('[data-correction-editor]'), to = b.getAttribute('data-to') || (ed && ed.querySelector('select').value);
           if (!hrow) return alertErr(new Error('Reload this report before saving.'), id);
@@ -2561,7 +2566,7 @@
           }).map(function (pk) {
             var rk = pk.getAttribute('data-row'), list = agdReroute[id][rk];
             if (pk.getAttribute('data-kind') === 'held') {
-              var hr = (rrI.not_routed || []).find(function (x) { return x.msg_id === rk; });
+              var hr = (rrI.not_routed || []).concat(rrI.skipped || []).find(function (x) { return x.msg_id === rk; });
               if (!list.length) return { skip: 1 };   // nothing ticked on a held row: left as it was
               return hr && {decision:'reply',note:'Email route',email_route:agdRrTo({number:hr.number,msg_id:rk,note:''}, list)};
             }
