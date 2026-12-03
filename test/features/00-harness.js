@@ -132,9 +132,10 @@ function sandbox(o = {}) {
   const props = { CUE_SHEET_ID: 'cue', OPENAI_API_KEY: 'sk-test', ANTHROPIC_API_KEY: 'sk-ant-test', ZAD_SECRET: SECRET, CUE_BRIDGE_URL: URL,
     CUE_PHASED: o.phased ? 'on' : 'off', CUE_CRMTICK_AT: String(Date.parse('2026-10-21T03:00:00Z')), CUE_AC_AT: String(Date.parse('2026-10-21T03:00:00Z')), CUE_SD_STATE: JSON.stringify({ at: Date.parse('2026-10-21T03:00:00Z') }), CUE_AGD_STATE: JSON.stringify({ at: Date.parse('2026-10-21T03:00:00Z') }), CUE_CN_STATE: JSON.stringify({ kind: 'rewind', from: 0, to: Date.parse('2026-10-21T03:00:00Z'), token: '', done: true }),   // the Gmail contacts job (CN tests) is idle unless a test clears this
     CUE_MEMORY_SEEDED: '1', CUE_SKILLS_SEEDED: '1', CUE_ROLES_SET: '1',   // the role chats have their own tests (A12)
+    CUE_AI: 'claude',   // CUE-ON-GPT-2026-12-03: these older tests check the Claude path; 99-cue-on-gpt.js runs the ChatGPT default
     CUE_TUTOR: o.tutor ? 'on' : 'off',   // tutor mode has its own tests (TU)   // the seeded intake rules and skills have their own tests (TC5, SK1)
        // the one-card intake tests below run with the switch off; PH tests turn it on
-    ...(o.agent ? { CUE_CHAT_PROVIDER: "Claude" } : {}), ...(o.props || {}) };   // the CE award kind is taken out below except in its own tests (A1 to A9), like the RFQ kind
+    CUE_CHAT_PROVIDER: o.agent ? "Claude" : "GPT", ...(o.props || {}) };   // the CE award kind is taken out below except in its own tests (A1 to A9), like the RFQ kind
   const tabs = { Requests: sheetMock(), Chat: sheetMock(), 'AI Runs': sheetMock(), 'Triage log': sheetMock(), 'Triage rules': sheetMock() }; Object.keys(tabs).forEach(k => tabs[k].appendRow(['header']));
   const log = { gpt: [], claude: [], bridge: [], gmail: [], batches: [] }, drive = { n: 0, files: {}, meta: {}, parent: {}, type: {} };
   let now = Date.parse('2026-10-21T03:00:00Z');
