@@ -1,6 +1,6 @@
 # Changelog
 
-## Cue: no "Cue › Channels ›" breadcrumb (not deployed)
+## Cue: no "Cue › Channels ›" breadcrumb (live as Version 311, 3 Dec 2026 03:13 UTC; rollback Version 310)
 
 Asked by Kiko on 3 December 2026 at 02:52 UTC, with a screenshot of the "Cue › Channels › Thread" bar: "can we remove this already?". This undoes the breadcrumb added on 25 November 2026 (CUE-ONE-BAR) in Cue's own page. Canvas's Cue panel bar is not changed.
 
