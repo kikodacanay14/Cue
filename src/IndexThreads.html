@@ -1500,9 +1500,13 @@
       if (m.who === 'Kiko' || m.request_id !== r.id || agentEcho(m) || askOf(m) || /^(agm|agmx|learn)$/.test(lineKind(m))) return;   // the save status under Kiko's own line stays there
       used.push(m); out.push({ text: agentNoteSays(m.text), at: m.time, t: Date.parse(m.time) || 0, bad: /^(Canvas did not|Canvas refused|Not sent|Something went wrong)/.test(String(m.text || '')) });
     });
+    // Bug fix 3 Dec 2026 (live V305): Canvas's answer to a saved route is the hidden "You replied ... reads it on its next run" line.
+    var saved = (lines || []).filter(function (m) { return m.who !== 'Kiko' && m.request_id === r.id && /^You replied/.test(String(m.text || '')) && / reads it on its next run\.\s*$/.test(String(m.text)); });
+    var near = function (t) { return function (n) { var nt = n.t != null ? n.t : Date.parse(n.time) || 0; return nt >= t - 5000 && nt - t <= 180000; }; };
     agentReplies(r).filter(agentButtonEcho).forEach(function (x) {
-      var t = Date.parse(x.at) || 0, a = out.find(function (n) { return !n.echo && n.t >= t - 5000 && n.t - t <= 180000; });
-      if (a) { a.text = agentEchoSays(r, x) + ' ' + a.text; a.echo = true; } else out.push({ text: agentEchoSays(r, x) + ' Canvas has not confirmed it yet.', at: x.at, t: t, echo: true });
+      var t = Date.parse(x.at) || 0, a = out.find(function (n) { return !n.echo && near(t)(n); }), s = !a && saved.find(near(t));
+      if (s) { saved.splice(saved.indexOf(s), 1); used.push(s); out.push({ text: agentEchoSays(r, x) + ' ' + String(s.text).match(/([^.]+ reads it on its next run\.)\s*$/)[1].trim(), at: x.at, t: t, echo: true }); }
+      else if (a) { a.text = agentEchoSays(r, x) + ' ' + a.text; a.echo = true; } else out.push({ text: agentEchoSays(r, x) + ' Canvas has not confirmed it yet.', at: x.at, t: t, echo: true });
     });
     out.sort(function (a, b) { return a.t - b.t; }); out.used = used; return out;
   }
