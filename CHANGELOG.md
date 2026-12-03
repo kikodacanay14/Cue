@@ -1,5 +1,14 @@
 # Changelog
 
+## Cue: Reroute opens on Skipped rows, and Destination shows the waiting agent (not deployed)
+
+Asked by Kiko on 3 December 2026 at 02:16 UTC on a Skipped row of an Email Intake card: "it wont let me reroute". Kiko approved the before/after with "A" at 03:25 UTC. The Destination change is Kiko's answer A of 2 December 2026 at 22:27 UTC. Needs Canvas Version 615 (live 3 Dec 2026 03:55 UTC), which accepts a route for a skipped email (CanvasWorkspace ADR-0278, rule R-ER20).
+
+- In Reroute mode, a Skipped row now gets the same "Choose agents" list as a held row, and its detail shows the Route to editor.
+- After Kiko saves a route, the Destination column names the picked agent, for example "Admin · waiting for Email Intake", until Email Intake's receipt comes back.
+- Email Intake still has to pick the route up; until it reads routes, the row stays "waiting".
+- Tests: new ER-D1 and ER-S1; RR2 and MA3 updated.
+
 ## Cue: a saved route no longer says "Canvas has not confirmed it yet" (not deployed)
 
 Bug found on 3 December 2026 in live Cue Version 305 while testing a held email routed to Account Specialist with Finance copied. Canvas had saved the route, but the note under the Email Intake card said "Route sent. Canvas has not confirmed it yet." Canvas's answer is the "You replied ... reads it on its next run" line, which the thread hides, so the note never saw it.
