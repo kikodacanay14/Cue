@@ -132,6 +132,7 @@ function sandbox(o = {}) {
   const props = { CUE_SHEET_ID: 'cue', OPENAI_API_KEY: 'sk-test', ANTHROPIC_API_KEY: 'sk-ant-test', ZAD_SECRET: SECRET, CUE_BRIDGE_URL: URL,
     CUE_PHASED: o.phased ? 'on' : 'off', CUE_CRMTICK_AT: String(Date.parse('2026-10-21T03:00:00Z')), CUE_AC_AT: String(Date.parse('2026-10-21T03:00:00Z')), CUE_SD_STATE: JSON.stringify({ at: Date.parse('2026-10-21T03:00:00Z') }), CUE_AGD_STATE: JSON.stringify({ at: Date.parse('2026-10-21T03:00:00Z') }), CUE_CN_STATE: JSON.stringify({ kind: 'rewind', from: 0, to: Date.parse('2026-10-21T03:00:00Z'), token: '', done: true }),   // the Gmail contacts job (CN tests) is idle unless a test clears this
     CUE_MEMORY_SEEDED: '1', CUE_SKILLS_SEEDED: '1', CUE_ROLES_SET: '1',   // the role chats have their own tests (A12)
+    CUE_AI: 'claude',   // CUE-ON-GPT-2026-12-03: these older tests check the Claude path; 99-cue-on-gpt.js runs the ChatGPT default
     CUE_TUTOR: o.tutor ? 'on' : 'off',   // tutor mode has its own tests (TU)   // the seeded intake rules and skills have their own tests (TC5, SK1)
        // the one-card intake tests below run with the switch off; PH tests turn it on
     ...(o.props || {}) };   // the CE award kind is taken out below except in its own tests (A1 to A9), like the RFQ kind
@@ -153,6 +154,10 @@ function sandbox(o = {}) {
     if (u.indexOf('api.anthropic.com') >= 0 && body && (body.tools || []).some(x => x.name === 'answer')) {
       (log.agent = log.agent || []).push(body);
       return o.agent ? o.agent(body, log.agent.length) : resp(400, { type: 'error', error: { type: 'invalid_request_error', message: 'agent not mocked in this test' } });
+    }
+    if (u.indexOf('api.openai.com') >= 0 && body && (body.tools || []).some(x => x.type === 'function' && x.name === 'answer')) {   // the chat agent on ChatGPT (CUE-ON-GPT-2026-12-03)
+      (log.agentGpt = log.agentGpt || []).push(JSON.parse(JSON.stringify(body)));
+      return o.agentGpt ? o.agentGpt(body, log.agentGpt.length) : resp(400, { error: { type: 'invalid_request_error', message: 'agent not mocked in this test' } });
     }
     if (u.indexOf('api.openai.com') >= 0) {
       const n = body.text.format.name; log.gpt.push(body);

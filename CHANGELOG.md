@@ -1,5 +1,18 @@
 # Changelog
 
+## Cue: every AI step runs on ChatGPT (not deployed)
+
+Asked by Kiko on 3 December 2026 at 05:47 UTC: "but switch already the Cue to GPT". Scope from the Email Intake project doc, section 84 (every Claude call moves to ChatGPT; one setting switches all back; Teach facts and role instructions unchanged; n8n agents and Canvas out of scope).
+
+- Every step that called Claude (expenses, suppliers, finance, inbox roles, team inbox, intake, triage, help, contacts, style, release notes and the rest) now calls ChatGPT through the OpenAI Responses API. Documents and images are sent as ChatGPT file and image parts.
+- The main Ask Cue chat runs its tool loop (look-ups, then the answer) on ChatGPT too.
+- Script Property `CUE_AI = claude` sends every step and the chat back to Claude at once, with no new release. Blank or `gpt` means ChatGPT.
+- Model: `OPENAI_MODEL` (default gpt-5-mini). A step that named a Claude model or effort keeps its effort; the Claude model name is dropped.
+- Not changed: Teach facts, role instructions, n8n agent workflows (Admin, Finance, MM), Canvas.
+- Known gap: the per-chat "ChatGPT API / Claude" choice in Settings no longer changes anything while `CUE_AI` is not `claude`.
+- Before live: compare ChatGPT and Claude answers on real examples (judging and matching steps first) and record it in the Cue QA file.
+- Tests: 1101/1101 (new GP1 to GP4).
+
 ## Cue: Reroute opens on Skipped rows, and Destination shows the waiting agent (live as Version 312, 3 Dec 2026 04:02 UTC; rollback Version 311; Deploy Cue run 47032122935)
 
 Asked by Kiko on 3 December 2026 at 02:16 UTC on a Skipped row of an Email Intake card: "it wont let me reroute". Kiko approved the before/after with "A" at 03:25 UTC. The Destination change is Kiko's answer A of 2 December 2026 at 22:27 UTC. Needs Canvas Version 615 (live 3 Dec 2026 03:55 UTC), which accepts a route for a skipped email (CanvasWorkspace ADR-0278, rule R-ER20).

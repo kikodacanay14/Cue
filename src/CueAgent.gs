@@ -99,6 +99,7 @@ function cueAgentHeads_(m) {
 /** Claude answers one chat message, looking things up first when it needs to. o = { system, user, schema, step }.
  *  Returns { ok, data } like one cueAiAll_ result, data shaped by o.schema; { ok: false, error } when Claude could not answer. */
 function cueAgent_(s, o) {
+  if (!cueAiClaude_()) return cueAgentGpt_(s, o);   // CUE-ON-GPT-2026-12-03: ChatGPT answers the chat unless CUE_AI = claude
   const model = cueProp_('CUE_CLAUDE_MODEL', 'claude-sonnet-5-5'), t0 = cueNow_();
   const tools = CUE_AGENT_TOOLS_.concat([{ name: 'answer', description: 'Your answer to Kiko. Call it once, last.', input_schema: o.schema }]);
   tools[tools.length - 1] = Object.assign({}, tools[tools.length - 1], { cache_control: { type: 'ephemeral' } });
@@ -131,6 +132,43 @@ function cueAgent_(s, o) {
       : [{ type: 'text', text: 'Call the answer tool now.' }] });
   }
   return { ok: false, error: 'Claude (chat): no answer' };
+}
+/** CUE-ON-GPT-2026-12-03: the same chat loop on ChatGPT (Responses API, function tools). Same tools, same answer form, same rules;
+ *  a tool every round, and on the last round only the answer tool. Store is off, so each round sends back the items it got. */
+function cueAgentGpt_(s, o) {
+  const model = cueProp_('OPENAI_MODEL', 'gpt-5-mini'), effort = cueProp_('CUE_GPT_REASONING', 'low'), t0 = cueNow_();
+  const tools = CUE_AGENT_TOOLS_.concat([{ name: 'answer', description: 'Your answer to Kiko. Call it once, last.', input_schema: o.schema }])
+    .map(t => ({ type: 'function', name: t.name, description: t.description || '', parameters: t.input_schema, strict: false }));
+  const instructions = String(o.system) + CUE_AGENT_SYSTEM_.replace('You are Claude, working as Cue.', 'You are working as Cue.') + cueTeachAdd_({ step: o.step, user: o.user });
+  const input = [{ role: 'user', content: String(o.user) }], call = { step: o.step || 'chat', provider: 'GPT', model };
+  const req = body => ({ method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(body),
+    headers: { Authorization: 'Bearer ' + cueKey_('OPENAI_API_KEY') } });
+  for (let round = 1; round <= CUE_AGENT_.rounds; round++) {
+    const last = round === CUE_AGENT_.rounds || cueNow_() - t0 > CUE_AGENT_.secs * 1000;
+    const body = { model, instructions, input, tools, store: false, include: ['reasoning.encrypted_content'], max_output_tokens: CUE_AGENT_.maxTokens,
+      tool_choice: last ? { type: 'function', name: 'answer' } : 'required' };
+    if (effort !== 'off') body.reasoning = { effort };
+    const r0 = cueNow_();
+    let res = UrlFetchApp.fetch(CUE_OPENAI_URL_, req(body)); cueCount_(s, 1);
+    if (res.getResponseCode() === 429 || res.getResponseCode() >= 500) { Utilities.sleep(2000); res = UrlFetchApp.fetch(CUE_OPENAI_URL_, req(body)); cueCount_(s, 1); }
+    const secs = Math.round((cueNow_() - r0) / 100) / 10, code = res.getResponseCode();
+    let msg = null; try { msg = JSON.parse(res.getContentText()); } catch (e) { msg = null; }
+    if (code !== 200 || !msg || (msg.status && msg.status !== 'completed')) {
+      const why = code !== 200 || !msg ? 'HTTP ' + code + (msg && msg.error ? ' ' + cueStr_(msg.error.message || msg.error.type, 200) : '') : 'did not finish (' + msg.status + ')';
+      cueAiLog_(s, call, model, 0, 0, secs, 'Failed', why); return { ok: false, error: 'GPT (chat): ' + why };
+    }
+    const u = msg.usage || {}, out = msg.output || [], uses = out.filter(x => x && x.type === 'function_call');
+    cueAiLog_(s, call, msg.model || model, u.input_tokens || 0, u.output_tokens || 0, secs, 'OK', uses.length ? 'tools: ' + uses.map(x => x.name).join(', ') : '');
+    const done = uses.filter(x => x.name === 'answer')[0];
+    if (done) { let a = {}; try { a = JSON.parse(done.arguments || '{}'); } catch (e) { return { ok: false, error: 'GPT (chat): the answer was not JSON' }; }
+      return { ok: true, data: cueAgentFill_(a, o.schema) }; }
+    if (last) return { ok: false, error: 'GPT (chat): no answer after ' + round + ' rounds' };
+    out.forEach(x => input.push(x));
+    uses.forEach(x => { let a = {}; try { a = JSON.parse(x.arguments || '{}'); } catch (e) { a = {}; }
+      input.push({ type: 'function_call_output', call_id: x.call_id, output: cueStr_(cueAgentTool_(s, x.name, a), CUE_AGENT_.text) }); });
+    if (!uses.length) input.push({ role: 'user', content: 'Call the answer tool now.' });
+  }
+  return { ok: false, error: 'GPT (chat): no answer' };
 }
 function cueAgentReq_(body) {
   return { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(body),
