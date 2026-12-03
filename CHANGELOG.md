@@ -1,5 +1,16 @@
 # Changelog
 
+## Cue: Ask Cue chat uses OpenAI GPT by default (live as Version 315, 3 Dec 2026 06:26 UTC; rollback Version 312; Deploy Cue run 47049980343)
+
+Cue PR #524 (merge c433553). Deployed on 3 December 2026 at 06:26 UTC (2:26 p.m. Manila) without a CHANGELOG entry; this entry was added afterwards. Kiko chose "Keep V315" on 3 December 2026 in the Dev Ops project, which records the rule "Ask Cue chat defaults to OpenAI GPT" (Decision Log V2, row 100).
+
+- Ordinary and tutor chat in Ask Cue now go to the configured OpenAI model instead of Claude.
+- Structured replies, read-only tools, Teach Cue context and the approval flow are unchanged.
+- Setting the script property `CUE_CHAT_PROVIDER` to `Claude` restores the previous chat route.
+- Preview check: Check Cue run 47044511514 (05:42 to 05:45 UTC, PR head 7fef9f5, check Version 314) ran the read-only Likha thread review prompt through `cueSend` and PASSED. Its output is in the run's `cue-check` artifact. That GPT was recorded for each call in AI Runs is reported in the PR, not verified here.
+- Live: Deploy Cue `mode=check` run 47049862253, then `mode=deploy` run 47049980343: "Cue is live as Version 315 (was 312; rollback = Version 312); files match".
+- Tests: 1098/1098 (new: a two-round GPT contact lookup that sends no mail).
+
 ## Cue: Reroute opens on Skipped rows, and Destination shows the waiting agent (live as Version 312, 3 Dec 2026 04:02 UTC; rollback Version 311; Deploy Cue run 47032122935)
 
 Asked by Kiko on 3 December 2026 at 02:16 UTC on a Skipped row of an Email Intake card: "it wont let me reroute". Kiko approved the before/after with "A" at 03:25 UTC. The Destination change is Kiko's answer A of 2 December 2026 at 22:27 UTC. Needs Canvas Version 615 (live 3 Dec 2026 03:55 UTC), which accepts a route for a skipped email (CanvasWorkspace ADR-0278, rule R-ER20).
