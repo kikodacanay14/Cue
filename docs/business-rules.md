@@ -605,6 +605,6 @@ CanvasWorkspace `docs/business-rules.md`, ADR-0278 (live in Canvas V615, 3 Dec 2
 - Nothing else changes: who replies, the copies and the read marking follow the existing Reroute rules.
 
 Evidence: `test/features/99-email-route-held.js` ER-D1 and ER-S1, `test/features/99-email-reroute.js` RR2 and MA3 (synthetic,
-bridge calls checked against `test/fixtures/ZapBridge.gs`); Canvas `tools/test/email-route-held.test.js` (9 checks). Built: PR #519,
-not yet live. Manual gaps: the live screen check is pending, and nothing picks routes up yet (the n8n pickup was never built; Email
+bridge calls checked against `test/fixtures/ZapBridge.gs`); Canvas `tools/test/email-route-held.test.js` (9 checks). Built: PR #519, live as Cue Version 312 (3 Dec 2026 04:02Z).
+Manual gaps: the live screen check is pending, and nothing picks routes up yet (the n8n pickup was never built; Email
 Intake moves to GPT, Kiko 3 Dec 2026 03:16:21Z), so a saved route waits until that pickup exists.
