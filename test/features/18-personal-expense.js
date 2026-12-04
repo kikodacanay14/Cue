@@ -124,7 +124,7 @@ test('PE a typed table keeps its own format and the receipt still reads back', (
   const t = peCard();
   let rejectFormat = true;
   t.ctx.SpreadsheetApp.flush = () => {
-    if (rejectFormat) {
+    if (rejectFormat && t.pe.log.text.length) {
       rejectFormat = false;
       throw new Error("You can't set the number format of cells in a typed column.");
     }
