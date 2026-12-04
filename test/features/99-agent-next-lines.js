@@ -19,7 +19,7 @@ test('ANL1 the bubble puts each Note on its own line, keeps the owner on the las
 });
 test('ANL2 the Details card shows the same lines, and Cue keeps up to 4000 characters of the next step', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexCards.html'), 'utf8');
-  assert.ok(page.includes("['Next action', H.next_action ? '<span style=\"white-space:pre-wrap\">' + agKv(agdNextLines(H.next_action)) + '</span>' : 'Not given']"), 'Details card');
+  assert.ok(page.includes("['Next action', H.next_action ? '<span style=\"white-space:pre-wrap\">' + agKv(agdNextLines(H.next_action)) + '</span>' : 'Not given', !!H.next_action]"), 'Details card');
   const t = sandbox({}), long = 'Note: x. '.repeat(400).trim();
   assert.strictEqual(t.ctx.cueAgdHand_({ summary: 'y', next_action: long }).next_action, long.slice(0, 4000));
   assert.strictEqual(t.ctx.cueAgdHand_({ summary: 'y', next_action: long }).next_action.length, 3599, 'a 3599-character next step is kept whole');
