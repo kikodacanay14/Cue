@@ -245,7 +245,7 @@ function cuePeWrite_(s) {
     try {
       // Same reference saved meanwhile (another tap, another task): never a second row.
       const key = cuePeKey_(x.ref), now = sh.getLastRow() > 1 ? sh.getRange(2, cRef + 1, sh.getLastRow() - 1, 1).getValues() : [];
-      if (key.length >= 6 && x.state !== 'duplicate' && now.some(r => cuePeMatchesRef_(r[0], key))) throw new Error('its reference is already in the sheet');
+      if (key.length >= 6 && now.some(r => cuePeMatchesRef_(r[0], key))) throw new Error('its reference is already in the sheet');
       const files = cuePeProofs_(s, x, folder);
       const last = sh.getLastRow(), row = last + 1;
       if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);

@@ -111,3 +111,12 @@ test('PE8 same day and amount: a payment with no reference is "maybe recorded"; 
   const v = peCard({ personal: { items, notes: '' } }).v.personal.items;
   deq(v.map(x => [x.state, x.selected]), [['maybe_duplicate', false], ['new', true]]);
 });
+test('PE reselecting an exact duplicate adds no row', () => {
+  const item = Object.assign({}, PE_ITEM, {ref: '784554821'});
+  const t = peCard({personal: {items: [item], notes: ''}});
+  assert.strictEqual(t.v.personal.items[0].state, 'duplicate');
+  const before = t.pe.v.length;
+  const result = t.ctx.cueApprove(t.id, {items: {0: {selected: true}}});
+  assert.strictEqual(t.pe.v.length, before);
+  assert.match(result.personal.items[0].save_error, /already in the sheet/);
+});
