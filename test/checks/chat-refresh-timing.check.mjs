@@ -15,7 +15,13 @@ export default {
         await sender.locator('#send').click();
         const message = reader.locator('#msgs .msg.me').filter({ hasText: marker });
         await message.first().waitFor({ state: 'visible', timeout: 90000 });
-        console.log('Trial ' + trial + ' send to visible: ' + (Date.now() - start) + ' ms');
+        const visible = Date.now();
+        const deadline = Date.now() + 120000;
+        while (!h.samples.has(marker) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve,100));
+        const trace = h.samples.get(marker);
+        if (!trace?.saved || !trace.aiEnd) throw new Error('Missing server timing');
+        console.log('SAMPLE ' + JSON.stringify({trial, sendToSave:trace.saved-start, saveToVisible:visible-trace.saved,
+          ai:trace.aiEnd-trace.aiStart, aiBeforeSave:trace.aiEnd<=trace.saved, sendToVisible:visible-start}));
         if (await message.count() !== 1) throw new Error('Duplicate test message');
       }
     } finally { await reader.close(); }

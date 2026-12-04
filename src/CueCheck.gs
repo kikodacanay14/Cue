@@ -57,7 +57,7 @@ function cueCheckDoor_(q) {
   if (CUE_CHECK_FNS_.indexOf(fn) < 0 || typeof globalThis[fn] !== 'function') return { ok: false, error: fn + ' is not part of a check.' };
   try {
     const out = globalThis[fn].apply(null, Array.isArray(q.args) ? q.args : []);
-    return { ok: true, result: out === undefined ? null : JSON.parse(JSON.stringify(out)) };
+    return { ok: true, timings: globalThis.cueTimingSample_, result: out === undefined ? null : JSON.parse(JSON.stringify(out)) };
   } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 1000) }; }
 }
 

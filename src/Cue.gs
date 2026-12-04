@@ -226,7 +226,10 @@ function cueChatRepeat_(sh, who, text, id) {
 function cueChat_(who, text, id, src) {
   try { const sh = cueSheet_('Chat'), t = String(text).slice(0, 9000); if (cueChatRepeat_(sh, who, t, String(id || ''))) return; } catch (e) { console.warn('Chat repeat check: ' + e); }
   const tag = globalThis.CUE_CHECK_ON_ ? [cueCheckTag_()] : [];
-  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag)); } catch (e) { console.error('Chat log: ' + e); }
+  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag));
+    const trace = globalThis.cueTimingSample_;
+    if (trace && !trace.saved && who === 'Kiko' && text === trace.text) { SpreadsheetApp.flush(); trace.saved = Date.now(); }
+  } catch (e) { console.error('Chat log: ' + e); }
   if (/^>cue-/.test(String(id || ''))) try { cuePlogTask_(String(id).slice(1), text); } catch (e) { console.error('Project log (task): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
 }
 
@@ -237,6 +240,7 @@ function cueSend(text, files, mode, ref, reply, mid) { return cueSendWith_(text,
 /** forced = a chat-call result already made (Teach Cue add-on, CueRoute.gs: a button under "which did you mean?"), so no second call. */
 function cueSendWith_(text, files, mode, ref, forced, reply, mid) {
   cueOwner_();
+  if (globalThis.CUE_CHECK_ON_ && /^Hello Cue, private timing sample \d+$/.test(text)) globalThis.cueTimingSample_ = { text, entered: Date.now() };
   const has = !!(files && files.length);
   // CUE-106: an explicit reply is a destination, never a hint that may fall back to intake.
   const exactReply = String(reply || '');
@@ -564,6 +568,7 @@ function cueTalk_(t, ref, force, opt) {
   const people = cached ? '' : cueChatContacts_(s, t, /^email draft to /.test(about));   // CUE-CONTACT-FIND-2026-10-30 (CueContacts.gs)
   const schema = tutorOn ? Object.assign({}, CUE_TALK_SCHEMA_, { required: CUE_TALK_SCHEMA_.required.concat(['plan']),
     properties: Object.assign({}, CUE_TALK_SCHEMA_.properties, { plan: CUE_TUTOR_PLAN_SCHEMA_ }) }) : CUE_TALK_SCHEMA_;
+  if (globalThis.cueTimingSample_) globalThis.cueTimingSample_.aiStart = Date.now();
   const r = replay ? { ok: true, data: replay } : cueTalkCall_(s, tutorOn, { step: 'chat', name: 'chat', system: CUE_TALK_SYSTEM_ + cueVoice_(), schema, maxTokens: cuePlanAsk_(t, force) ? 4000 : tutorOn ? 2500 : 1500, effort: cueProp_('CUE_TUTOR_EFFORT', 'low'),
     user: 'Today is ' + wd + ' ' + today.day + ', ' + String(today.hour).padStart(2, '0') + ':' + String(today.minute).padStart(2, '0') + ' Philippine time.\nWaiting on Kiko: ' + (waiting.join('; ') || 'nothing') + (about ? '\nKiko is replying about this task: ' + about : '')
       + '\nCanvas projects: ' + found
@@ -572,6 +577,7 @@ function cueTalk_(t, ref, force, opt) {
       + (ex.length ? '\nWhat Kiko meant before (Kiko\'s own corrections; follow them):\n' + ex.join('\n') : '')
       + (force ? '\nKiko corrected Cue: this message is a ' + CUE_ROUTE_CMDS_[force] + ' request. Fill only that field, set sure to true and choices to [].' : '')
       + '\n<chat>\n' + hist + '\n</chat>\nKiko: ' + t });
+  if (globalThis.cueTimingSample_) globalThis.cueTimingSample_.aiEnd = Date.now();
   let pick = !ref && r.ok && tasks.some(x => x.id === r.data.task) ? cueNewest_(st.requests, root, r.data.task) : '';
   // PC retest 17:58Z: "write a plan for a year-end campaign" joined the Morning batch thread. A plan, brainstorm or analysis ask
   // joins a task's thread only when it names that task's project or topic; otherwise it is answered in the main chat.
