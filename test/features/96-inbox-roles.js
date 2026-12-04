@@ -127,6 +127,19 @@ test('R13 a decision Kiko makes while a role call is running is kept, never over
 
 test('R18 a hidden Cue tab stops refreshing and refreshes once when shown (Kiko 11 Nov 2026, "too many scripts running", answer A)', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexThreads.html'), 'utf8');
-  assert.ok(/function schedule\(\) \{ clearTimeout\(polling\); polling = null; if \(document\.hidden\) return; polling = setTimeout\(refresh, busy\(\) \? 2000 : 20000\); \}/.test(html));
-  assert.ok(/addEventListener\('visibilitychange', function \(\) \{ if \(!document\.hidden && !polling\) refresh\(\); \}\)/.test(html));
+  const start = html.indexOf('  var lastFullRefresh');
+  const end = html.indexOf("  document.addEventListener('visibilitychange'", start);
+  assert.ok(start >= 0 && end > start);
+  let timer, now = 0, calls = [], refreshes = 0;
+  const context = { polling:null, document:{hidden:false}, state:{chatRow:7}, busy:()=>false,
+    Date:{now:()=>now}, clearTimeout:()=>{timer=null;}, setTimeout:(fn,ms)=>{timer={fn,ms};return 1;},
+    refresh:()=>{refreshes++;}, call:(name,args,ok,bad)=>calls.push({name,ok,bad}) };
+  vm.runInNewContext(html.slice(start,end),context);
+  context.schedule();
+  assert.strictEqual(timer.ms,2000);
+  timer.fn(); calls.pop().ok(7); assert.strictEqual(refreshes,0);
+  timer.fn(); calls.pop().ok(8); assert.strictEqual(refreshes,1);
+  context.schedule(); timer.fn(); calls.pop().bad(); assert.strictEqual(timer.ms,20000);
+  context.document.hidden=true; context.schedule(); assert.strictEqual(timer,null);
+  context.document.hidden=false; now=20001; context.schedule(); timer.fn(); assert.strictEqual(refreshes,2);
 });

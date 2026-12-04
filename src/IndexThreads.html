@@ -703,7 +703,7 @@
   $('box').addEventListener('keydown', function (e) { if (tagKey(e)) return; if (e.key === 'Escape' && replyTo) { setReply(''); return; } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('send').click(); } });
   $('tbox').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('tsend').click(); } });
 
-  function refresh(after) { call('cueState', [], function (s) { state = s; if (after) after(); render(); myRulesCheck(); arPoll(); schedule(); }, function () { if (after) after(); schedule(); }); }
+  function refresh(after) { call('cueState', [], function (s) { state = s; lastFullRefresh = Date.now(); if (after) after(); render(); myRulesCheck(); arPoll(); schedule(); }, function () { if (after) after(); schedule(true); }); }
   // CREW-DOCS-2026-10-26: Canvas makes FSAs and ARs in the background (it can take 20 minutes), so the page asks Cue to look
   // every 30 seconds instead of polling every 2; cueResume looks every 5 minutes when the page is closed.
   var arMaking = function (r) { return r.kind === 'ar' && r.status === 'Working' && r.stage === 'Canvas is making'; }, arLooked = {};
@@ -712,8 +712,22 @@
   function busy() { return state.requests.some(function (r) { return WORK[r.status] && !arMaking(r); }) || Object.keys(running).some(function (id) { return !state.requests.some(function (r) { return r.id === id && arMaking(r); }); }); }
   // A hidden tab does not refresh: every refresh is one Apps Script run, and Google allows about 30 at once per account across
   // Cue and Canvas (Kiko 11 Nov 2026: "too many scripts running"; "A" to pausing hidden tabs). Showing the tab refreshes at once.
-  function schedule() { clearTimeout(polling); polling = null; if (document.hidden) return; polling = setTimeout(refresh, busy() ? 2000 : 20000); }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !polling) refresh(); });
+  var lastFullRefresh = 0;
+  function checkChat() {
+    if (document.hidden) return;
+    if (busy() || Date.now() - lastFullRefresh >= 20000) { refresh(); return; }
+    call('cueChatLastRow', [], function (row) {
+      if (!document.hidden && row !== state.chatRow) refresh();
+      else schedule();
+    }, function () { schedule(true); });
+  }
+  function schedule(failed) {
+    clearTimeout(polling);
+    polling = null;
+    if (document.hidden) return;
+    polling = setTimeout(checkChat, failed ? 20000 : 2000);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(polling); polling = null; } else if (!polling) refresh(); });
 
   function render() { renderChat(); renderWidgets(); renderBatch(); $('ver').textContent = state.version ? '· ' + state.version : ''; }
   function setHtml(el, h) {

@@ -1123,6 +1123,11 @@ function cueSeen(key, iso) {
     return out;
   });
 }
+function cueChatLastRow() {
+  cueOwner_();
+  return cueSheet_('Chat').getLastRow();
+}
+
 function cueState() {
   cueOwner_();
   const chk = globalThis.CUE_CHECK_ON_ ? cueCheckTag_() : '';   // a cloud check sees only its own tasks and lines; Kiko never sees them
@@ -1175,7 +1180,7 @@ function cueState() {
   let today = null; try { today = cueTodayFrom_(list, cuePh_(cueNow_()).day); } catch (e) { console.error('cueTodayFrom_: ' + e); }   // CUE-TODAY: one chat line a day
   // AGENT-TAG-2026-11-15 (Codex review on Cue PR #390): every agent Kiko can tag, from all requests, not only the 20 above.
   let agents = []; if (!chk) try { agents = cueAgdAgents_(rows); } catch (e) { console.error('cueAgdAgents_: ' + e); }
-  return { version: CUE_VERSION_, app_url: cueAdminAppUrl_(), requests: list, agents, chat, chan_rules: chanRules, seen: chk ? {} : cueSeenMap_(), stream_prefs: chk ? null : cueStreamPrefs_(), flags: chk ? [] : cueStateFlags_(), dismissed: chk ? [] : cueStateDismissed_(), batches, today, uploads_url: /^[\w-]{10,}$/.test(up) ? 'https://drive.google.com/drive/folders/' + up : '', metrics: { runs: done.length, avg_ai_calls: avg('ai_calls'), avg_seconds: avg('seconds_total'),
+  return { version: CUE_VERSION_, app_url: cueAdminAppUrl_(), requests: list, agents, chat, chatRow: n + 1, chan_rules: chanRules, seen: chk ? {} : cueSeenMap_(), stream_prefs: chk ? null : cueStreamPrefs_(), flags: chk ? [] : cueStateFlags_(), dismissed: chk ? [] : cueStateDismissed_(), batches, today, uploads_url: /^[\w-]{10,}$/.test(up) ? 'https://drive.google.com/drive/folders/' + up : '', metrics: { runs: done.length, avg_ai_calls: avg('ai_calls'), avg_seconds: avg('seconds_total'),
     over_budget: done.filter(x => x.metrics.flag).length, budget: CUE_BUDGET_ } };
 }
 

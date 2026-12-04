@@ -48,7 +48,17 @@ const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^
 const textOf = () => page.evaluate(() => document.body.innerText);
 
 // What a check script can do. Each waits up to `timeout` ms (default 60 s: Canvas and AI calls can be slow).
+async function openCuePage() {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  await page.exposeFunction('__cueCall', async (fn, args) => { calls.push(fn); return door('check_call', { fn, args }); });
+  await page.addInitScript(SHIM);
+  const html = require(path.join(ROOT, 'test', 'page.js')).cuePage();   // src/Index.html joined from its parts, as doGet serves it
+  await page.route('https://cue.check/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await page.goto('https://cue.check/');
+  return page;
+}
 const h = {
+  openCuePage,
   config,
   door,
   /** Types in the main chat box and presses Send. */
@@ -108,12 +118,7 @@ try {
   if (ping.send !== (config.send === true)) throw new Error('The check link ' + (ping.send ? 'may' : 'may not') + ' email, but config.json says send is ' + (config.send === true));
   const { chromium } = require('playwright');
   browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
-  await page.exposeFunction('__cueCall', async (fn, args) => { calls.push(fn); return door('check_call', { fn, args }); });
-  await page.addInitScript(SHIM);
-  const html = require(path.join(ROOT, 'test', 'page.js')).cuePage();   // src/Index.html joined from its parts, as doGet serves it
-  await page.route('https://cue.check/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
-  await page.goto('https://cue.check/');
+  page = await openCuePage();
   await h.see(ping.version.replace(/^Cue /, ''), 60000).catch(() => {});   // the page has loaded its first state
   for (const step of script.steps) {
     const at = Date.now(), r = { title: step.title, ok: false, ms: 0, error: '', shot: '' };
