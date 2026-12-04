@@ -251,10 +251,16 @@ function cuePeWrite_(s) {
       if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);
       // Format, validation and formulas from the row above; values from this item only.
       const f = last > 1 ? sh.getRange(last, 1, 1, nc).getFormulas()[0] : [];
-      if (last > 1) sh.getRange(last, 1, 1, nc).copyTo(sh.getRange(row, 1, 1, nc), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
       const v = cuePeRow_(s, x, pe.head, files);
-      const text = ['Reference Number', 'Recipient Account / Mobile', 'Sender Account', 'Invoice No.', 'Amount / Date Match Key'].map(pe.col).filter(c => c >= 0);
-      text.forEach(c => sh.getRange(row, c + 1).setNumberFormat('@'));
+      try {
+        if (last > 1) sh.getRange(last, 1, 1, nc).copyTo(sh.getRange(row, 1, 1, nc), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+        const text = ['Reference Number', 'Recipient Account / Mobile', 'Sender Account', 'Invoice No.', 'Amount / Date Match Key'].map(pe.col).filter(c => c >= 0);
+        text.forEach(c => sh.getRange(row, c + 1).setNumberFormat('@'));
+        SpreadsheetApp.flush();
+      } catch (formatError) {
+        // Typed table columns own their format. Flush before writing any receipt values.
+        if (!/number format of cells in a typed column/i.test(String(formatError))) throw formatError;
+      }
       v.forEach((val, c) => { if (f[c]) sh.getRange(last, c + 1).copyTo(sh.getRange(row, c + 1), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false); });
       // Plain cells are written one block at a time so a formula column is never overwritten.
       let c0 = 0;

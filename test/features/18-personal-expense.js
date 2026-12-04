@@ -120,3 +120,16 @@ test('PE reselecting an exact duplicate adds no row', () => {
   assert.strictEqual(t.pe.v.length, before);
   assert.match(result.personal.items[0].save_error, /already in the sheet/);
 });
+test('PE a typed table keeps its own format and the receipt still reads back', () => {
+  const t = peCard();
+  let rejectFormat = true;
+  t.ctx.SpreadsheetApp.flush = () => {
+    if (rejectFormat) {
+      rejectFormat = false;
+      throw new Error("You can't set the number format of cells in a typed column.");
+    }
+  };
+  const r = t.ctx.cueApprove(t.id, {});
+  assert.strictEqual(r.personal.items[0].verified, true);
+  assert.strictEqual(t.pe.v.length, 3);
+});
