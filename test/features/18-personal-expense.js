@@ -54,6 +54,13 @@ test('PE2 checks: duplicate reference, Transfers reference (project), own-wallet
   deq(v.map(x => [x.state, x.selected]), [['duplicate', false], ['project', false], ['not_expense', false], ['evidence', true], ['project', false]]);
   assert.strictEqual(v[0].row, 2); assert.strictEqual(v[1].request_id, 'AP-TEN-ANN-1'); assert.strictEqual(v[4].request_id, 'AP-HOS-1');
 });
+test('PE complete references: a substring of an existing labelled transaction can be saved as a distinct expense', () => {
+  const item = Object.assign({}, PE_ITEM, {ref: '845548'});
+  const t = peCard({personal: {items: [item], notes: ''}});
+  assert.strictEqual(t.v.personal.items[0].state, 'new');
+  assert.strictEqual(t.ctx.cueApprove(t.id, {}).status, 'Done');
+  assert.strictEqual(t.pe.v.length, 3);
+});
 test('PE3 GPT unsure: Claude looks again with the same image (2 AI calls) and its reading replaces only that item', () => {
   const unsure = Object.assign({}, PE_ITEM, { unsure: true, unsure_why: 'blurry total', total: 2500 });
   const t = peCard({ personal: { items: [unsure], notes: '' }, cost: { items: [Object.assign({}, PE_ITEM, { total: 250 })], notes: '' } });
