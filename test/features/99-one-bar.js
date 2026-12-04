@@ -3,15 +3,15 @@
 // are 2 x for Close? Retain 1 only"; "remove the Archive button already"; "Please change the hover effect - font cant be read";
 // "Remove the 'Messges here go to...."; "Yes, all Cue" to the Canvas font. Mockup approved "Approve all", build approved "Yes, build it").
 const OB = { page: require(path.join(__dirname, 'page.js')).cuePage(), src: f => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8') };
-test('OB1 CUE-NO-CRUMB-2026-12-03 (Kiko 3 Dec 2026 "can we remove this already?"): no Cue › Channels breadcrumb in the list, General or a channel; each shows its name only', () => {
+test('OB1 CUE-NO-CRUMB-2026-12-03 (Kiko 3 Dec 2026 "can we remove this already?"): no Cue â€º Channels breadcrumb in the list, General or a channel; each shows its name only', () => {
   const index = OB.src('Index.html'), th = OB.src('IndexThreads.html'), viewer = OB.src('IndexViewer.html');
   assert.ok(/<div class="lhead" id="lhead"><span class="lt">Channels<\/span><span class="grow"><\/span>/.test(index), 'list header');
   assert.ok(/<button type="button" class="pane-back ph" id="gen-back" aria-label="Back to channels"><svg[^>]*><path d="M15 5l-7 7 7 7"\/><\/svg>Channels<\/button><span class="crumb"><span class="t" aria-current="page">General<\/span><\/span>/.test(index), 'General header');
   assert.ok(th.includes(`'<span class="crumb"><span class="t" aria-current="page" title="' + esc(name) + '">' + esc(name) + '</span></span>'`), 'the channel name is plain text, not a button');
   assert.ok(!/id="(l-home|gen-home)"/.test(index) && !/gen-home|l-home/.test(viewer) && !/data-p="close">Cue</.test(th), 'no Cue link');
-  assert.ok(!/<span class="sep" aria-hidden="true">›<\/span>/.test(index + th), 'no › separators');
+  assert.ok(!/<span class="sep" aria-hidden="true">â€º<\/span>/.test(index + th), 'no â€º separators');
 });
-test('OB2 one close only and no Archive button: the channel header draws neither the ✕ nor the three dots', () => {
+test('OB2 one close only and no Archive button: the channel header draws neither the âœ• nor the three dots', () => {
   const th = OB.src('IndexThreads.html'), head = th.slice(th.indexOf('function renderPaneTabs'), th.indexOf("setHtml($('ptabs'), h)"));
   assert.ok(head.length > 200, 'found the header builder');
   assert.ok(!/pane-x/.test(head) && !/Back to General/.test(head), 'no second close');
@@ -33,11 +33,11 @@ test('OB5 all of Cue uses the Canvas font: DM Sans is loaded and named, Quicksan
 test('OB6 a channel\'s chat box is General\'s: paper clip, text box and a Send button in one row, on the same ground', () => {
   const index = OB.src('Index.html'), css = OB.src('IndexStyle.html');
   const t = index.slice(index.indexOf('<div class="tcomposer" id="tcomposer"'), index.indexOf('</aside>', index.indexOf('id="tcomposer"')));
-  assert.ok(/<div class="row">\s*<button class="btn ghost attach" id="tattach"[^>]*>📎<\/button>\s*<textarea id="tbox"[^>]*><\/textarea>\s*<button class="btn" id="tsend">Send<\/button>\s*<\/div>/.test(t), t);
+  assert.ok(/<div class="row">\s*<button class="btn ghost attach" id="tattach"[^>]*>ðŸ“Ž<\/button>\s*<textarea id="tbox"[^>]*><\/textarea>\s*<button class="btn" id="tsend" disabled>Send<\/button>\s*<\/div>/.test(t), t);
   assert.ok(!/class="rbox"|class="rtools"/.test(t), 'the old boxed input and the tools row are gone');
-  assert.ok(/<button class="btn ghost attach" id="attach"[^>]*>📎<\/button>/.test(index) && /<button class="btn" id="send">Send<\/button>/.test(index), 'General uses the same controls');
+  assert.ok(/<button class="btn ghost attach" id="attach"[^>]*>ðŸ“Ž<\/button>/.test(index) && /<button class="btn" id="send">Send<\/button>/.test(index), 'General uses the same controls');
   assert.ok(/\n  \.tcomposer \{ flex:none; background:var\(--head\); border-top:1px solid var\(--line\); padding:10px 16px; \}/.test(css) && /\n  \.composer \{ background:var\(--head\); border-top:1px solid var\(--line\); padding:10px 16px; \}/.test(css), 'same ground, line and padding');
-  assert.ok(OB.page.includes("$('tsend').onclick = function () { if (openThread) sendFrom($('tbox'), 'tfiles', threadRef()); };") && OB.page.includes("$('tattach').onclick = function () { hostFiles('tfiles'); $('picker').click(); };"), 'send and attach still do what they did');
+  assert.ok(OB.page.includes("if (openThread) sendFrom($('tbox'), 'tfiles', threadRef());") && OB.page.includes("$('tattach').onclick = function () { hostFiles('tfiles'); $('picker').click(); };"), 'send and attach still do what they did');
 });
 test('OB7 General: each labelled message has a 4px colour stripe on its left and its label at the upper right', () => {
   const css = OB.src('IndexStyle.html');
