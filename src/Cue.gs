@@ -223,13 +223,15 @@ function cueChatRepeat_(sh, who, text, id) {
 }
 // CUE-DRAG-TO-CHANNEL-2026-11-18: src names where a General line came from (column F, e.g. 'msgr-setup'), so Kiko's channel rule
 // (CueChannels.gs) can send the next lines from the same place to a channel. Only Cue's own General posts carry one.
-function cueChat_(who, text, id, src) {
+function cueChat_(who, text, id, src, commitNow) {
   try { const sh = cueSheet_('Chat'), t = String(text).slice(0, 9000); if (cueChatRepeat_(sh, who, t, String(id || ''))) return; } catch (e) { console.warn('Chat repeat check: ' + e); }
   const tag = globalThis.CUE_CHECK_ON_ ? [cueCheckTag_()] : [];
   try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag));
     const trace = globalThis.cueTimingSample_;
-    if (trace && !trace.saved && who === 'Kiko' && text === trace.text) { SpreadsheetApp.flush(); trace.saved = Date.now(); }
-  } catch (e) { console.error('Chat log: ' + e); }
+    const timingThisLine = trace && !trace.saved && who === 'Kiko' && text === trace.text;
+    if (commitNow || timingThisLine) SpreadsheetApp.flush();
+    if (timingThisLine) trace.saved = Date.now();
+  } catch (e) { if (commitNow) throw e; console.error('Chat log: ' + e); }
   if (/^>cue-/.test(String(id || ''))) try { cuePlogTask_(String(id).slice(1), text); } catch (e) { console.error('Project log (task): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
 }
 
@@ -549,7 +551,12 @@ function cueTalk_(t, ref, force, opt) {
   if (!t) throw new Error('Type a message first.');
   if (t.length > 4000) throw new Error('That is long for a chat message. If it is a client inquiry, tap New project intake first.');
   const now = cueNow_(), s = { id: 'chat-' + now.toString(36), metrics: { ai_calls: 0, calls: [] } };
-  const st = cueState(), waiting = st.requests.filter(r => r.status === 'Needs you' || r.status === 'Failed' || r.status === 'Reopened')
+  const st = cueState(); // Snapshot history before appending the current prompt.
+  if (!force && !opt.replay && !opt.quiet) {
+    cueChat_('Kiko', t, ref, '', true);
+    s.userLineSaved = true;
+  }
+  const waiting = st.requests.filter(r => r.status === 'Needs you' || r.status === 'Failed' || r.status === 'Reopened')
     .map(r => ((r.kind === 'personal' && 'a personal expense') || ((r.kind === 'memory' || r.kind === 'process') && 'learning Kiko\'s ' + r.kind) || (r.ready && r.ready.project && r.ready.project.name) || (r.vendor && 'supplier search for ' + r.vendor.ask) || (r.workflow && 'workflow map ' + (r.workflow.name || '')) || (r.change && r.change.project) || (r.proposal && r.proposal.client && r.proposal.client.company) || 'an intake') + ' (' + r.status
       + (r.error ? ': ' + String(r.error).slice(0, 160) : '') + ')');
   // Kiko 06:07Z: each task has its own thread. A reply in a thread sees that thread's lines, not the whole chat.
@@ -618,7 +625,7 @@ function cueTalk_(t, ref, force, opt) {
     const ask = choices.filter(c => c !== 'chat').map(c => CUE_ROUTE_CMDS_[c]).join(' or ');
     const cands = cueTalkCands_(r.data, t, force);
     const keep = {}; choices.forEach(c => { if (cands[c]) keep[c] = cands[c]; });
-    cueChat_('Kiko', opt.quiet ? 'Re-planned with your change.' : t, ref);
+    if (!s.userLineSaved) cueChat_('Kiko', opt.quiet ? 'Re-planned with your change.' : t, ref);
     if (ref) { cueChat_('Cue', (reply ? reply + '\n\n' : '') + 'Did you mean ' + ask + '? Say which and I will start it.', ref); return { chat: true, reply, task: '' }; }
     const q = /\?\s*$/.test(reply) ? reply : (reply ? reply + '\n\n' : '') + 'I am not sure what you want me to do. Did you mean ' + ask + '?';
     const id = cueAskOpen_({ type: 'route', text: t, choices: choices.filter(c => c !== 'chat').concat(['chat']), cands: keep, found: keep.email ? found : '' }, q,
@@ -639,12 +646,12 @@ function cueTalk_(t, ref, force, opt) {
     const d = r.ok ? r.data : {}, joins = !String(d.start_intake || '').trim() && (String(d.readiness || '').trim().length >= 2 || !!(d.vendor && d.vendor.job)
       || !!(d.workflow && d.workflow.job === 'map' && !cuePlanAsk_(t, force)) || !!(d.email && d.email.job && String(d.email.to || '').trim()));
     const nm = name ? String(name).replace(/^the\s+/i, '') : '';
-    if (!opt.replay && !opt.quiet) cueChat_('Kiko', t, '');
+    if (!s.userLineSaved && !opt.replay && !opt.quiet) cueChat_('Kiko', t, '');
     cueChat_('Cue', joins ? 'On it. Continuing in the ' + (nm || 'earlier') + ' thread.' : nm ? 'Answered in the ' + nm + ' thread.' : 'Answered in that task\'s thread.', '>' + pick);
   }
   // A Canvas edit (CueEdit.gs) answers with its own card; the chat call's reply would only guess at it.
   if (r.ok && cueStr_(r.data.canvas_edit, 2000).trim().length >= 8 && !String(r.data.start_intake || '').trim()) reply = 'Working out the change. Nothing is saved until you approve.';
-  if (!force && !opt.replay && !opt.quiet) cueChat_('Kiko', t, where);   // a correction's message is already in the chat
+  if ((!s.userLineSaved || pick) && !force && !opt.replay && !opt.quiet) cueChat_('Kiko', t, where);   // a correction's message is already in the chat
   cueChat_('Cue', reply || '…', where);
   if (auto) cueTutorRanOwn_(auto, where);
   // Kiko 17:03Z: a correction is saved at once, with Keep or Undo, and used from the next message.
