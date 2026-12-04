@@ -102,7 +102,7 @@ test('DC6 Cue Admin › Channel rules: under Rules before Triage; Source, Goes t
   const page = cuePage(), pages = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexPages.html'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexStyle.html'), 'utf8');
   assert.ok(page.includes('<button data-s="chanrules">Channel rules</button><button data-s="triage">Triage</button>'));
   assert.ok(page.includes('<section data-sec="chanrules" hidden>'));
-  assert.ok(pages.includes("'<div class=\"card\"><table class=\"chr\"><thead><tr><th>Source</th><th>Goes to</th><th>Added</th><th>Moved</th><th></th></tr></thead><tbody>'"));
+  assert.ok(pages.includes("'<div class=\"card scroll\"><table class=\"chr\"><thead><tr><th>Source</th><th>Goes to</th><th>Added</th><th>Moved</th><th></th></tr></thead><tbody>'"));
   assert.ok(/table\.chr th \{[^}]*text-align:center; vertical-align:middle;/.test(css) && /table\.chr td \{[^}]*vertical-align:middle; text-align:center; \} table\.chr td\.l \{ text-align:left; \}/.test(css));
   assert.ok(pages.includes("ask('Remove the rule for ' + srcName(src) + '?', 'New messages from it stay in General. Messages it already moved stay in their channel.', null, 'Remove',"));
 });
