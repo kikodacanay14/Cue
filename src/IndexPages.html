@@ -394,7 +394,7 @@
     setHtml($('w-chanrules'), '<div class="small muted" style="margin-bottom:10px">Messages from these sources skip General and go to the channel. Remove stops future moves; messages already moved stay.</div>'
       + (chrErr ? '<div class="err">' + esc(chrErr) + '</div>' : '') + (chrList ? '' : '<div class="small muted">Loading…</div>')
       + (chrList && !L.length ? '<div class="card small muted">No channel rules yet. Drag a message from General onto a channel, then pick Yes, always.</div>' : '')
-      + (L.length ? '<div class="card"><table class="chr"><thead><tr><th>Source</th><th>Goes to</th><th>Added</th><th>Moved</th><th></th></tr></thead><tbody>'
+      + (L.length ? '<div class="card scroll"><table class="chr"><thead><tr><th>Source</th><th>Goes to</th><th>Added</th><th>Moved</th><th></th></tr></thead><tbody>'
         + L.map(function (x) { return '<tr><td class="l">' + esc(srcName(x.src)) + '</td><td>' + esc(chanName(x.chan, th)) + '</td><td>' + esc(chrDay(x.at)) + '</td><td>' + (Number(x.moved) || 0) + '</td>'
           + '<td><button class="btn ghost" data-chr-del="' + esc(x.src) + '">Remove</button></td></tr>'; }).join('') + '</tbody></table></div>' : ''));
   }
