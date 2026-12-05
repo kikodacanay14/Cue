@@ -223,10 +223,15 @@ function cueChatRepeat_(sh, who, text, id) {
 }
 // CUE-DRAG-TO-CHANNEL-2026-11-18: src names where a General line came from (column F, e.g. 'msgr-setup'), so Kiko's channel rule
 // (CueChannels.gs) can send the next lines from the same place to a channel. Only Cue's own General posts carry one.
-function cueChat_(who, text, id, src) {
+function cueChat_(who, text, id, src, commitNow) {
   try { const sh = cueSheet_('Chat'), t = String(text).slice(0, 9000); if (cueChatRepeat_(sh, who, t, String(id || ''))) return; } catch (e) { console.warn('Chat repeat check: ' + e); }
   const tag = globalThis.CUE_CHECK_ON_ ? [cueCheckTag_()] : [];
-  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag)); } catch (e) { console.error('Chat log: ' + e); }
+  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag));
+    const trace = globalThis.cueTimingSample_;
+    const timingThisLine = trace && !trace.saved && who === 'Kiko' && text === trace.text;
+    if (commitNow || timingThisLine) SpreadsheetApp.flush();
+    if (timingThisLine) trace.saved = Date.now();
+  } catch (e) { if (commitNow) throw e; console.error('Chat log: ' + e); }
   if (/^>cue-/.test(String(id || ''))) try { cuePlogTask_(String(id).slice(1), text); } catch (e) { console.error('Project log (task): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
 }
 
@@ -237,6 +242,7 @@ function cueSend(text, files, mode, ref, reply, mid) { return cueSendWith_(text,
 /** forced = a chat-call result already made (Teach Cue add-on, CueRoute.gs: a button under "which did you mean?"), so no second call. */
 function cueSendWith_(text, files, mode, ref, forced, reply, mid) {
   cueOwner_();
+  if (globalThis.CUE_CHECK_ON_ && /^Hello Cue, private timing sample \d+$/.test(text)) globalThis.cueTimingSample_ = { text, entered: Date.now() };
   const has = !!(files && files.length);
   // CUE-106: an explicit reply is a destination, never a hint that may fall back to intake.
   const exactReply = String(reply || '');
@@ -545,7 +551,12 @@ function cueTalk_(t, ref, force, opt) {
   if (!t) throw new Error('Type a message first.');
   if (t.length > 4000) throw new Error('That is long for a chat message. If it is a client inquiry, tap New project intake first.');
   const now = cueNow_(), s = { id: 'chat-' + now.toString(36), metrics: { ai_calls: 0, calls: [] } };
-  const st = cueState(), waiting = st.requests.filter(r => r.status === 'Needs you' || r.status === 'Failed' || r.status === 'Reopened')
+  const st = cueState(); // Snapshot history before appending the current prompt.
+  if (!force && !opt.replay && !opt.quiet) {
+    cueChat_('Kiko', t, ref, '', true);
+    s.userLineSaved = true;
+  }
+  const waiting = st.requests.filter(r => r.status === 'Needs you' || r.status === 'Failed' || r.status === 'Reopened')
     .map(r => ((r.kind === 'personal' && 'a personal expense') || ((r.kind === 'memory' || r.kind === 'process') && 'learning Kiko\'s ' + r.kind) || (r.ready && r.ready.project && r.ready.project.name) || (r.vendor && 'supplier search for ' + r.vendor.ask) || (r.workflow && 'workflow map ' + (r.workflow.name || '')) || (r.change && r.change.project) || (r.proposal && r.proposal.client && r.proposal.client.company) || 'an intake') + ' (' + r.status
       + (r.error ? ': ' + String(r.error).slice(0, 160) : '') + ')');
   // Kiko 06:07Z: each task has its own thread. A reply in a thread sees that thread's lines, not the whole chat.
@@ -564,6 +575,7 @@ function cueTalk_(t, ref, force, opt) {
   const people = cached ? '' : cueChatContacts_(s, t, /^email draft to /.test(about));   // CUE-CONTACT-FIND-2026-10-30 (CueContacts.gs)
   const schema = tutorOn ? Object.assign({}, CUE_TALK_SCHEMA_, { required: CUE_TALK_SCHEMA_.required.concat(['plan']),
     properties: Object.assign({}, CUE_TALK_SCHEMA_.properties, { plan: CUE_TUTOR_PLAN_SCHEMA_ }) }) : CUE_TALK_SCHEMA_;
+  if (globalThis.cueTimingSample_) globalThis.cueTimingSample_.aiStart = Date.now();
   const r = replay ? { ok: true, data: replay } : cueTalkCall_(s, tutorOn, { step: 'chat', name: 'chat', system: CUE_TALK_SYSTEM_ + cueVoice_(), schema, maxTokens: cuePlanAsk_(t, force) ? 4000 : tutorOn ? 2500 : 1500, effort: cueProp_('CUE_TUTOR_EFFORT', 'low'),
     user: 'Today is ' + wd + ' ' + today.day + ', ' + String(today.hour).padStart(2, '0') + ':' + String(today.minute).padStart(2, '0') + ' Philippine time.\nWaiting on Kiko: ' + (waiting.join('; ') || 'nothing') + (about ? '\nKiko is replying about this task: ' + about : '')
       + '\nCanvas projects: ' + found
@@ -572,6 +584,7 @@ function cueTalk_(t, ref, force, opt) {
       + (ex.length ? '\nWhat Kiko meant before (Kiko\'s own corrections; follow them):\n' + ex.join('\n') : '')
       + (force ? '\nKiko corrected Cue: this message is a ' + CUE_ROUTE_CMDS_[force] + ' request. Fill only that field, set sure to true and choices to [].' : '')
       + '\n<chat>\n' + hist + '\n</chat>\nKiko: ' + t });
+  if (globalThis.cueTimingSample_) globalThis.cueTimingSample_.aiEnd = Date.now();
   let pick = !ref && r.ok && tasks.some(x => x.id === r.data.task) ? cueNewest_(st.requests, root, r.data.task) : '';
   // PC retest 17:58Z: "write a plan for a year-end campaign" joined the Morning batch thread. A plan, brainstorm or analysis ask
   // joins a task's thread only when it names that task's project or topic; otherwise it is answered in the main chat.
@@ -612,7 +625,7 @@ function cueTalk_(t, ref, force, opt) {
     const ask = choices.filter(c => c !== 'chat').map(c => CUE_ROUTE_CMDS_[c]).join(' or ');
     const cands = cueTalkCands_(r.data, t, force);
     const keep = {}; choices.forEach(c => { if (cands[c]) keep[c] = cands[c]; });
-    cueChat_('Kiko', opt.quiet ? 'Re-planned with your change.' : t, ref);
+    if (!s.userLineSaved) cueChat_('Kiko', opt.quiet ? 'Re-planned with your change.' : t, ref);
     if (ref) { cueChat_('Cue', (reply ? reply + '\n\n' : '') + 'Did you mean ' + ask + '? Say which and I will start it.', ref); return { chat: true, reply, task: '' }; }
     const q = /\?\s*$/.test(reply) ? reply : (reply ? reply + '\n\n' : '') + 'I am not sure what you want me to do. Did you mean ' + ask + '?';
     const id = cueAskOpen_({ type: 'route', text: t, choices: choices.filter(c => c !== 'chat').concat(['chat']), cands: keep, found: keep.email ? found : '' }, q,
@@ -633,12 +646,12 @@ function cueTalk_(t, ref, force, opt) {
     const d = r.ok ? r.data : {}, joins = !String(d.start_intake || '').trim() && (String(d.readiness || '').trim().length >= 2 || !!(d.vendor && d.vendor.job)
       || !!(d.workflow && d.workflow.job === 'map' && !cuePlanAsk_(t, force)) || !!(d.email && d.email.job && String(d.email.to || '').trim()));
     const nm = name ? String(name).replace(/^the\s+/i, '') : '';
-    if (!opt.replay && !opt.quiet) cueChat_('Kiko', t, '');
+    if (!s.userLineSaved && !opt.replay && !opt.quiet) cueChat_('Kiko', t, '');
     cueChat_('Cue', joins ? 'On it. Continuing in the ' + (nm || 'earlier') + ' thread.' : nm ? 'Answered in the ' + nm + ' thread.' : 'Answered in that task\'s thread.', '>' + pick);
   }
   // A Canvas edit (CueEdit.gs) answers with its own card; the chat call's reply would only guess at it.
   if (r.ok && cueStr_(r.data.canvas_edit, 2000).trim().length >= 8 && !String(r.data.start_intake || '').trim()) reply = 'Working out the change. Nothing is saved until you approve.';
-  if (!force && !opt.replay && !opt.quiet) cueChat_('Kiko', t, where);   // a correction's message is already in the chat
+  if ((!s.userLineSaved || pick) && !force && !opt.replay && !opt.quiet) cueChat_('Kiko', t, where);   // a correction's message is already in the chat
   cueChat_('Cue', reply || '…', where);
   if (auto) cueTutorRanOwn_(auto, where);
   // Kiko 17:03Z: a correction is saved at once, with Keep or Undo, and used from the next message.
@@ -1123,6 +1136,20 @@ function cueSeen(key, iso) {
     return out;
   });
 }
+function cueChatWindow_(ch, n, chk) {
+  // CUE-DRAG-TO-CHANNEL-2026-11-18: column F is the line's source and G the channel Kiko moved it to (CueChannels.gs).
+  return n > 0 ? ch.getRange(Math.max(2, n - 298), 1, Math.min(n, 300), 7).getValues().filter(r => String(r[4] || '') === chk)
+    .map(r => cueChanLine_({ time: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), who: String(r[1]), text: String(r[2]), request_id: String(r[3]) }, r)) : [];
+}
+
+function cueChatUpdates(previousRow) {
+  cueOwner_();
+  const ch = cueSheet_('Chat'), row = ch.getLastRow();
+  if (row === previousRow) return { row };
+  const tag = globalThis.CUE_CHECK_ON_ ? cueCheckTag_() : '';
+  return { row, chat: cueChatWindow_(ch, row - 1, tag) };
+}
+
 function cueState() {
   cueOwner_();
   const chk = globalThis.CUE_CHECK_ON_ ? cueCheckTag_() : '';   // a cloud check sees only its own tasks and lines; Kiko never sees them
@@ -1165,9 +1192,7 @@ function cueState() {
   }
   let batches = {}; try { batches = cueBatchView_(cueBatchAll_()); } catch (e) { console.error('cueBatchAll_: ' + e); }   // image batches (1.27.5), before the chat so a dropped-batch line shows now
   const ch = cueSheet_('Chat'), n = ch.getLastRow() - 1;
-  // CUE-DRAG-TO-CHANNEL-2026-11-18: column F is the line's source and G the channel Kiko moved it to (CueChannels.gs).
-  const chat = n > 0 ? ch.getRange(Math.max(2, n - 298), 1, Math.min(n, 300), 7).getValues().filter(r => String(r[4] || '') === chk)
-    .map(r => cueChanLine_({ time: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), who: String(r[1]), text: String(r[2]), request_id: String(r[3]) }, r)) : [];
+  const chat = cueChatWindow_(ch, n, chk);
   let chanRules = []; try { chanRules = cueChanRules_(); } catch (e) { console.error('cueChanRules_: ' + e); }
   const done = list.filter(x => x.metrics.seconds_total != null);
   const avg = k => done.length ? Math.round(done.reduce((a, x) => a + (Number(x.metrics[k]) || 0), 0) / done.length * 10) / 10 : null;
@@ -1175,7 +1200,7 @@ function cueState() {
   let today = null; try { today = cueTodayFrom_(list, cuePh_(cueNow_()).day); } catch (e) { console.error('cueTodayFrom_: ' + e); }   // CUE-TODAY: one chat line a day
   // AGENT-TAG-2026-11-15 (Codex review on Cue PR #390): every agent Kiko can tag, from all requests, not only the 20 above.
   let agents = []; if (!chk) try { agents = cueAgdAgents_(rows); } catch (e) { console.error('cueAgdAgents_: ' + e); }
-  return { version: CUE_VERSION_, app_url: cueAdminAppUrl_(), requests: list, agents, chat, chan_rules: chanRules, seen: chk ? {} : cueSeenMap_(), stream_prefs: chk ? null : cueStreamPrefs_(), flags: chk ? [] : cueStateFlags_(), dismissed: chk ? [] : cueStateDismissed_(), batches, today, uploads_url: /^[\w-]{10,}$/.test(up) ? 'https://drive.google.com/drive/folders/' + up : '', metrics: { runs: done.length, avg_ai_calls: avg('ai_calls'), avg_seconds: avg('seconds_total'),
+  return { version: CUE_VERSION_, app_url: cueAdminAppUrl_(), requests: list, agents, chat, chatRow: n + 1, chan_rules: chanRules, seen: chk ? {} : cueSeenMap_(), stream_prefs: chk ? null : cueStreamPrefs_(), flags: chk ? [] : cueStateFlags_(), dismissed: chk ? [] : cueStateDismissed_(), batches, today, uploads_url: /^[\w-]{10,}$/.test(up) ? 'https://drive.google.com/drive/folders/' + up : '', metrics: { runs: done.length, avg_ai_calls: avg('ai_calls'), avg_seconds: avg('seconds_total'),
     over_budget: done.filter(x => x.metrics.flag).length, budget: CUE_BUDGET_ } };
 }
 

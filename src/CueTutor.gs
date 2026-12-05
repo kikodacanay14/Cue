@@ -146,7 +146,7 @@ function cueTutorGate_(s, t, ref, d, cands, found, orig, unsure) {
       const choices = [cmd, code].filter(c => c !== 'chat').concat(['chat']), keep = {};
       choices.forEach(c => { if (cands[c]) keep[c] = cands[c]; });
       if (cmd === 'intake' && !keep.intake) keep.intake = String(d.start_intake || '').trim();
-      if (!orig) cueChat_('Kiko', msg, ref);
+      if (!orig && !s.userLineSaved) cueChat_('Kiko', msg, ref);
       const q = 'Cue is split. ' + said + ', and ChatGPT could not pick. Which did you mean?';
       const id = cueAskOpen_({ type: 'route', text: msg, choices, cands: keep, found: keep.email ? found : '', learn: true }, q, choices, ref);
       return { out: { chat: true, reply: q, task: '', ask: id } };
@@ -165,7 +165,7 @@ function cueTutorGate_(s, t, ref, d, cands, found, orig, unsure) {
     + (alts.length ? '\nNot sure: ' + (others.length ? 'it could also be ' + others.map(c => CUE_ROUTE_CMDS_[c]).join(' or ') + '. ' : '') + 'Tap Not that to pick another.' : '')
     + (checks ? '\nChecks: ' + checks : '')
     + (CUE_TUTOR_NEVER_.indexOf(use) >= 0 ? '\nEmails always ask first.' : '\nLearning: approved ' + (upat ? upat.n : 0) + ' of ' + CUE_TUTOR_MAX_.graduate + ' times so far.');
-  if (!orig) cueChat_('Kiko', msg, ref);
+  if (!orig && !s.userLineSaved) cueChat_('Kiko', msg, ref);
   const keepData = filled && JSON.stringify(d).length < 6000;   // a Script Property holds 9 KB; a bigger plan is re-planned on Go
   const id = cueAskOpen_({ type: 'plan', text: msg, ref: ref || '', cmd: use, key: ukey, data: keepData ? d : null, cands: cands[use] ? { [use]: cands[use] } : {},
     found: use === 'email' ? found : '', alts: others }, text, ['go', 'change', 'not'], ref);

@@ -612,3 +612,7 @@ Intake moves to GPT, Kiko 3 Dec 2026 03:16:21Z), so a saved route waits until th
 ### Ask Cue chat provider (3 December 2026)
 
 Ask Cue uses GPT for the main and tutor conversations, including read-only lookups and the structured reply passed to Cue’s existing approval cards. Kiko may explicitly restore the earlier chat route with the CUE_CHAT_PROVIDER script property set to Claude. Other specialist calls retain their own configuration.
+
+A visible, idle Cue chat checks for newly appended chat rows two seconds after the previous check completes. It still reconciles the full state periodically. Hidden windows stop scheduling checks, and failed checks retry after twenty seconds.
+
+For ordinary chat, Cue commits the sender's message in its originating conversation before asking AI for a reply. A reply routed to another thread still carries the original message there.

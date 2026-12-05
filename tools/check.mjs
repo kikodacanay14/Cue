@@ -25,7 +25,9 @@ const confFile = SCRIPT && fs.existsSync(path.join('test', 'checks', SCRIPT + '.
 const conf = JSON.parse(fs.readFileSync(confFile, 'utf8'));
 const fail = m => { console.error('STOPPED: ' + m); process.exit(1); };
 const RUN_MINUTES = 45;                      // the door shuts by itself after this (check_finish works 30 minutes more)
-const CHECK_DESC = 'Cue check', OFF_DESC = 'Cue check off';
+const runId = process.env.GITHUB_RUN_ID, attempt = process.env.GITHUB_RUN_ATTEMPT;
+const isolated = /^\d+$/.test(runId || '') && /^\d+$/.test(attempt || '');
+const CHECK_DESC = isolated ? 'Cue check ' + runId + '-' + attempt : 'Cue check', OFF_DESC = 'Cue check off';
 
 function project(name) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), name + '-'));
@@ -120,6 +122,15 @@ if (mode === 'open') {
   out('url', 'https://script.google.com/macros/s/' + id + '/exec'); out('key', key);
   summary(`Cue check link open on Version ${v} until ${new Date(until).toISOString()} (writes only to ${conf.project_id}; ${conf.send === true ? 'may email the test addresses' : 'emails no one'}). Live /exec untouched.`);
 } else {
+  if (isolated) {
+    const check = named(CHECK_DESC);
+    if (check) {
+      execFileSync('clasp', ['delete-deployment', check.deploymentId], {cwd: work, stdio: ['ignore','pipe','inherit']});
+      if (named(CHECK_DESC)) fail('The temporary check deployment is still listed.');
+    }
+    summary('Temporary check deployment closed.');
+    process.exit(0);
+  }
   const had = named(OFF_DESC);
   let offV = had && had.versionNumber;
   if (!offV) { offV = versionOf(lockedCopy({ fp: 'off', until: 1, pid: 'off', mail: 'off', send: 'no' }), OFF_DESC); point(OFF_DESC, offV); }
