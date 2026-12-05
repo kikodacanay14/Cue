@@ -49,11 +49,17 @@ const textOf = () => page.evaluate(() => document.body.innerText);
 
 // What a check script can do. Each waits up to `timeout` ms (default 60 s: Canvas and AI calls can be slow).
 const samples = new Map();
-async function openCuePage() {
+const readerEvents = [];
+async function openCuePage(role) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   await page.exposeFunction('__cueCall', async (fn, args) => {
     calls.push(fn);
+    const start = Date.now();
     const response = await door('check_call', { fn, args });
+    if (role === 'reader' && (fn === 'cueChatUpdates' || fn === 'cueState')) {
+      const markers = (response.result?.chat || []).filter(m => m.who === 'Kiko' && /^Hello Cue, private timing sample \d+$/.test(m.text)).map(m => m.text);
+      readerEvents.push({fn, start, end:Date.now(), markers});
+    }
     if (response.timings) samples.set(response.timings.text,response.timings);
     return response;
   });
@@ -64,7 +70,7 @@ async function openCuePage() {
   return page;
 }
 const h = {
-  openCuePage, samples,
+  openCuePage, samples, readerEvents,
   config,
   door,
   /** Types in the main chat box and presses Send. */

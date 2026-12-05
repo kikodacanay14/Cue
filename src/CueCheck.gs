@@ -16,7 +16,7 @@
  *       the page Kiko uses never shows them. check_finish cancels any Send later and closes the run's tasks.
  * A refused write throws; the unsafe ones are also kept for check_finish, so the run fails and says what was stopped. */
 
-const CUE_CHECK_FNS_ = ['cueState', 'cueChatLastRow', 'cueSend', 'cueRun', 'cueRetry', 'cueApprove', 'cueReject', 'cueReopen', 'cueCloseTask', 'cueArchive',
+const CUE_CHECK_FNS_ = ['cueState', 'cueChatUpdates', 'cueSend', 'cueRun', 'cueRetry', 'cueApprove', 'cueReject', 'cueReopen', 'cueCloseTask', 'cueArchive',
   'cueAsNew', 'cueAskPick', 'cueSameAnswer', 'cueWrongCommand', 'cueCancelIntake', 'cueRescan', 'cueRfq', 'cueRfqPick', 'cueDrafts',
   'cueFolders', 'cueSupplierCanvas', 'cueSupplierSaved', 'cueReadyFollowups', 'cueReadyPick', 'cueReadyRecheck', 'cueHelpAct',
   'cueBidsClose', 'cueGtAct', 'cueGtClose', 'cueGtDraftAll',

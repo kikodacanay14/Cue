@@ -1136,9 +1136,18 @@ function cueSeen(key, iso) {
     return out;
   });
 }
-function cueChatLastRow() {
+function cueChatWindow_(ch, n, chk) {
+  // CUE-DRAG-TO-CHANNEL-2026-11-18: column F is the line's source and G the channel Kiko moved it to (CueChannels.gs).
+  return n > 0 ? ch.getRange(Math.max(2, n - 298), 1, Math.min(n, 300), 7).getValues().filter(r => String(r[4] || '') === chk)
+    .map(r => cueChanLine_({ time: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), who: String(r[1]), text: String(r[2]), request_id: String(r[3]) }, r)) : [];
+}
+
+function cueChatUpdates(previousRow) {
   cueOwner_();
-  return cueSheet_('Chat').getLastRow();
+  const ch = cueSheet_('Chat'), row = ch.getLastRow();
+  if (row === previousRow) return { row };
+  const tag = globalThis.CUE_CHECK_ON_ ? cueCheckTag_() : '';
+  return { row, chat: cueChatWindow_(ch, row - 1, tag) };
 }
 
 function cueState() {
@@ -1183,9 +1192,7 @@ function cueState() {
   }
   let batches = {}; try { batches = cueBatchView_(cueBatchAll_()); } catch (e) { console.error('cueBatchAll_: ' + e); }   // image batches (1.27.5), before the chat so a dropped-batch line shows now
   const ch = cueSheet_('Chat'), n = ch.getLastRow() - 1;
-  // CUE-DRAG-TO-CHANNEL-2026-11-18: column F is the line's source and G the channel Kiko moved it to (CueChannels.gs).
-  const chat = n > 0 ? ch.getRange(Math.max(2, n - 298), 1, Math.min(n, 300), 7).getValues().filter(r => String(r[4] || '') === chk)
-    .map(r => cueChanLine_({ time: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), who: String(r[1]), text: String(r[2]), request_id: String(r[3]) }, r)) : [];
+  const chat = cueChatWindow_(ch, n, chk);
   let chanRules = []; try { chanRules = cueChanRules_(); } catch (e) { console.error('cueChanRules_: ' + e); }
   const done = list.filter(x => x.metrics.seconds_total != null);
   const avg = k => done.length ? Math.round(done.reduce((a, x) => a + (Number(x.metrics[k]) || 0), 0) / done.length * 10) / 10 : null;

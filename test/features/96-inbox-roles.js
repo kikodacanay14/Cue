@@ -133,13 +133,13 @@ test('R18 a hidden Cue tab stops refreshing and refreshes once when shown (Kiko 
   let timer, now = 0, calls = [], refreshes = 0;
   const context = { polling:null, document:{hidden:false}, state:{chatRow:7}, busy:()=>false,
     Date:{now:()=>now}, clearTimeout:()=>{timer=null;}, setTimeout:(fn,ms)=>{timer={fn,ms};return 1;},
-    refresh:()=>{refreshes++;}, call:(name,args,ok,bad)=>calls.push({name,ok,bad}) };
+    renderChat:()=>{}, refresh:()=>{refreshes++;}, call:(name,args,ok,bad)=>calls.push({name,ok,bad}) };
   vm.runInNewContext(html.slice(start,end),context);
   context.schedule();
   assert.strictEqual(timer.ms,2000);
-  timer.fn(); calls.pop().ok(7); assert.strictEqual(refreshes,0);
-  timer.fn(); calls.pop().ok(8); assert.strictEqual(refreshes,1);
+  timer.fn(); calls.pop().ok({row:7}); assert.strictEqual(refreshes,0);
+  timer.fn(); calls.pop().ok({row:8,chat:[]}); assert.strictEqual(context.state.chatRow,8); assert.strictEqual(refreshes,0);
   context.schedule(); timer.fn(); calls.pop().bad(); assert.strictEqual(timer.ms,20000);
   context.document.hidden=true; context.schedule(); assert.strictEqual(timer,null);
-  context.document.hidden=false; now=20001; context.schedule(); timer.fn(); assert.strictEqual(refreshes,2);
+  context.document.hidden=false; now=20001; context.schedule(); timer.fn(); assert.strictEqual(refreshes,1);
 });

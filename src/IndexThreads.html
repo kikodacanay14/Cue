@@ -716,9 +716,14 @@
   function checkChat() {
     if (document.hidden) return;
     if (busy() || Date.now() - lastFullRefresh >= 20000) { refresh(); return; }
-    call('cueChatLastRow', [], function (row) {
-      if (!document.hidden && row !== state.chatRow) refresh();
-      else schedule();
+    var previous = state.chatRow, snapshot = state;
+    call('cueChatUpdates', [previous], function (update) {
+      if (!document.hidden && state === snapshot && state.chatRow === previous && Array.isArray(update.chat)) {
+        state.chat = update.chat;
+        state.chatRow = update.row;
+        renderChat();
+      }
+      schedule();
     }, function () { schedule(true); });
   }
   function schedule(failed) {
