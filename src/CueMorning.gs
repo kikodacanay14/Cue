@@ -213,7 +213,10 @@ function cueK0WorkLines_(W, day, yd, moved) {
     (p.tasks || []).forEach(x => {
       const d = x.deadline || '', when = d && d < day ? lateBy(d) : d === day ? 'due today' : d === tomorrow ? 'due tomorrow' : '';
       if (!when) return;
-      if (cueK0Me_(x.assigned)) (d < day ? L.over : L.crit).push(pn + ': ' + x.item + ' (' + when + ')');
+      if (cueK0Me_(x.assigned)) {
+        const section = d === tomorrow ? L.mine : d < day ? L.over : L.crit;
+        section.push(pn + ': ' + x.item + ' (' + when + ')');
+      }
       else L.nudge.push(pn + ': ' + x.item + ' (' + (x.assigned || 'no one assigned') + ', ' + when + ')');
     });
   });
