@@ -4,11 +4,16 @@
 
 const PA_URL = 'https://cue-alerts.example.workers.dev';
 function paBox(o = {}) {
-  const sent = [];
+  const sent = [], pings = [];
   const t = sandbox(Object.assign({}, o, { props: Object.assign({ CUE_ALERTS_URL: PA_URL, CUE_ALERTS_KEY: 'ca-key-not-real' }, o.props || {}),
     web: req => {
       if (String(req.url).indexOf(PA_URL) !== 0) return null;
       const p = String(req.url).slice(PA_URL.length);
+      if (p === '/live/ping') {   // CUE-LIVE-2026-12-08: every saved chat line pings Kiko's open screens (test/features/99-live-cue.js)
+        pings.push({ auth: (req.headers || {}).Authorization, body: JSON.parse(req.payload) });
+        if (o.liveDown) throw new Error('DNS error: cue-alerts');
+        return resp(o.liveStatus || 200, { screens: 1 });
+      }
       sent.push({ path: p, auth: (req.headers || {}).Authorization, body: req.payload ? JSON.parse(req.payload) : null });
       if (o.down) return resp(503, { error: 'down' });
       if (p === '/send') return resp(200, { phones: 1, sent: 1, results: ['sent'] });
@@ -17,7 +22,7 @@ function paBox(o = {}) {
       if (p === '/code') return resp(200, { code: 'ab'.repeat(16), url: PA_URL + '/setup?code=' + 'ab'.repeat(16), minutes: 10 });
       return resp(404, {});
     } }));
-  t.sent = sent;
+  t.sent = sent; t.pings = pings;
   return t;
 }
 

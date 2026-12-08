@@ -714,6 +714,28 @@
   // Cue and Canvas (Kiko 11 Nov 2026: "too many scripts running"; "A" to pausing hidden tabs). Showing the tab refreshes at once.
   function schedule() { clearTimeout(polling); polling = null; if (document.hidden) return; polling = setTimeout(refresh, busy() ? 2000 : 20000); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !polling) refresh(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) liveOn(); });
+  /* CUE-LIVE-2026-12-08 (Kiko 8 Dec 2026: option A "Live layer, keep Cue screen", scope and design "Approve" 15:09Z; src/CueLive.gs):
+     one live connection to the cue-alerts Worker. It only says "a thread changed"; the page then reads it through cueState as
+     always. Several signals in a row make one refresh. A closed or refused connection retries after 1, 2, 4 ... up to 60 seconds,
+     and the 20-second check above keeps running meanwhile, so nothing is missed. No ticket (alerts not connected): no connection. */
+  var live = { ws: null, wait: 1000, timer: null, kick: null, ka: null };
+  function liveRetry() { clearTimeout(live.timer); live.timer = setTimeout(liveOn, live.wait); live.wait = Math.min(live.wait * 2, 60000); }
+  function liveOn() {
+    if (!window.WebSocket || live.ws || live.asking || document.hidden) return;
+    live.asking = true;
+    call('cueLiveTicket', [], function (t) {
+      live.asking = false;
+      if (!t || !t.url || live.ws) return;
+      var ws; try { ws = new WebSocket(t.url); } catch (e) { return liveRetry(); }
+      live.ws = ws;
+      ws.onopen = function () { live.wait = 1000; clearInterval(live.ka); live.ka = setInterval(function () { try { ws.send('ping'); } catch (e) { /* closing */ } }, 50000); };
+      ws.onmessage = function (e) { if (e.data === 'pong' || document.hidden) return; clearTimeout(live.kick); live.kick = setTimeout(refresh, 300); };
+      ws.onclose = function () { clearInterval(live.ka); if (live.ws === ws) live.ws = null; liveRetry(); };
+      ws.onerror = function () { try { ws.close(); } catch (e) { /* already closed */ } };
+    }, function () { live.asking = false; liveRetry(); });
+  }
+  liveOn();
 
   function render() { renderChat(); renderWidgets(); renderBatch(); $('ver').textContent = state.version ? '· ' + state.version : ''; }
   function setHtml(el, h) {
