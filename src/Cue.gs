@@ -226,7 +226,7 @@ function cueChatRepeat_(sh, who, text, id) {
 function cueChat_(who, text, id, src) {
   try { const sh = cueSheet_('Chat'), t = String(text).slice(0, 9000); if (cueChatRepeat_(sh, who, t, String(id || ''))) return; } catch (e) { console.warn('Chat repeat check: ' + e); }
   const tag = globalThis.CUE_CHECK_ON_ ? [cueCheckTag_()] : [];
-  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag)); } catch (e) { console.error('Chat log: ' + e); }
+  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag)); cueLivePing_(id); } catch (e) { console.error('Chat log: ' + e); }   // CUE-LIVE-2026-12-08: Kiko's open Cue screens show the line at once (CueLive.gs)
   if (/^>cue-/.test(String(id || ''))) try { cuePlogTask_(String(id).slice(1), text); } catch (e) { console.error('Project log (task): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
 }
 

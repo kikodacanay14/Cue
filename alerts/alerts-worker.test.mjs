@@ -134,19 +134,19 @@ await t('CA10 a phone set up before its keys were kept hands them over at /next,
   deepEq(JSON.parse((await phoneDecrypt(pushes[0].init.body, ua.privateKey, uaPub, auth)).text).title, 'Now in the push');
   await call('/unsubscribe', { endpoint: EP });
 });
-await t('CA11 the Cue logo: alerts carry icon and badge, the Worker serves them and the home-screen manifest; the page offers Add to home screen', async () => {
+await t('CA11 the Cue logo: alerts carry icon and badge, the Worker serves them and the home-screen manifest; the page offers Install Cue (mockup screen 1, 8 Dec 2026) in DM Sans', async () => {
   for (const [p, size] of [['/icon-192.png', 192], ['/icon-512.png', 512], ['/badge.png', 96]]) {
     const r = await worker.fetch(new Request('https://alerts.example' + p), env); assert.strictEqual(r.headers.get('Content-Type'), 'image/png');
     const b = Buffer.from(await r.arrayBuffer()); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG'); assert.strictEqual(b.readUInt32BE(16), size, p + ' width');
   }
   const m = await (await worker.fetch(new Request('https://alerts.example/manifest.webmanifest'), env)).json();
-  deepEq([m.name, m.short_name, m.display, m.start_url, m.icons.map(i => i.sizes)], ['Cue', 'Cue', 'standalone', '/setup', ['192x192', '512x512']]);
+  deepEq([m.name, m.short_name, m.display, m.start_url, m.icons.map(i => i.sizes)], ['Cue', 'Cue', 'standalone', '/app', ['192x192', '512x512']]);
   const sw = await (await worker.fetch(new Request('https://alerts.example/sw.js'), env)).text();
   assert.ok(/icon: '\/icon-192\.png', badge: '\/badge\.png'/.test(sw) && (sw.match(/badge: LOOK\.badge/g) || []).length === 2, 'every alert, even the generic line, has the Cue icon and badge');
   assert.ok(/e\.data && e\.data\.json\(\)/.test(sw) && /waits = \[0, 2000, 5000, 10000, 20000\]/.test(sw) && /keys: j\.keys/.test(sw), 'push data first, then /next with retries');
   const r = await worker.fetch(new Request('https://alerts.example/setup?code=ab'), env), html = await r.text(), csp = r.headers.get('Content-Security-Policy');
   assert.ok(/img-src 'self'/.test(csp) && /manifest-src 'self'/.test(csp));
-  for (const s of ['<link rel="manifest" href="/manifest.webmanifest">', '<img class="logo" src="/icon-192.png"', 'Show alerts as Cue', 'Add to home screen', 'beforeinstallprompt', 'Add to Home screen.']) assert.ok(html.includes(s), s);
+  for (const s of ['<link rel="manifest" href="/manifest.webmanifest">', '<img class="logo" src="/icon-192.png"', 'Put Cue on your home screen', 'Install Cue', 'Not now', 'Tap Add to Home Screen.', 'beforeinstallprompt', 'Add to Home screen.', 'DM+Sans', "'DM Sans'"]) assert.ok(html.includes(s), s);
 });
 await t('CA12 the service worker runs: push text shows at once with the Cue look; an empty push asks /next again until the alert arrives', async () => {
   const src = await (await worker.fetch(new Request('https://alerts.example/sw.js'), env)).text();
@@ -199,6 +199,60 @@ await t('CA21 Concord alert: phones and the info@ mail queue, one per outage id,
   deepEq(mails.map(m => m.title).sort(), ['Canvas is back online', 'Canvas is offline']);
   deepEq(await (await cue('/concord/mail', { done: [down.id] })).json(), { removed: 1 });
   deepEq((await (await cue('/concord/mail', {})).json()).mails.map(m => m.kind), ['up']);
+});
+
+// Live Cue (CUE-LIVE-2026-12-08): tickets, the Cue-only ping, the room's broadcast, the installed icon's start page.
+import { LiveRoom } from './alerts-worker.js';
+async function ticket(key, exp) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return exp + '.' + Buffer.from(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('cue-live:' + exp))).toString('base64url');
+}
+const roomCalls = [];
+env.CUE_LIVE = { idFromName: n => 'id:' + n, get: id => ({ fetch: async (u, init) => { roomCalls.push({ id, u: String(u), body: init && init.body }); return new Response(JSON.stringify({ screens: 2 }), { status: 200 }); } }) };
+const ws = (t, h) => worker.fetch(new Request('https://alerts.example/live/ws' + (t == null ? '' : '?t=' + encodeURIComponent(t)), { headers: Object.assign({ Upgrade: 'websocket' }, h || {}) }), env);
+
+await t('LV1 (T2) /live/ws refuses no ticket, an expired, a far-ahead, a tampered or a wrongly signed ticket, and a plain GET', async () => {
+  const soon = Date.now() + 10 * 60 * 1000, good = await ticket(env.CUE_ALERTS_KEY, soon);
+  assert.strictEqual((await worker.fetch(new Request('https://alerts.example/live/ws?t=' + good), env)).status, 426, 'not a WebSocket');
+  for (const bad of [null, '', 'nonsense', await ticket(env.CUE_ALERTS_KEY, Date.now() - 1000), await ticket(env.CUE_ALERTS_KEY, Date.now() + 16 * 60 * 1000),
+    await ticket('wrong-key', soon), good.slice(0, -2) + (good.slice(-2) === 'AA' ? 'AB' : 'AA'), (soon + 1) + good.slice(13)])
+    assert.strictEqual((await ws(bad)).status, 403, String(bad));
+  assert.strictEqual(roomCalls.length, 0, 'nothing reached the room');
+});
+await t('LV2 (T2) a good ticket, signed with the secret or with the key Cue handed over, opens the room "kiko"', async () => {
+  const soon = Date.now() + 10 * 60 * 1000;
+  assert.strictEqual((await ws(await ticket(env.CUE_ALERTS_KEY, soon))).status, 200);
+  kv.set('cue_key', 'handed-over-key-not-real-0123456789abcdef');
+  assert.strictEqual((await ws(await ticket('handed-over-key-not-real-0123456789abcdef', soon))).status, 200);
+  deepEq(roomCalls.map(c => [c.id, c.u]), [['id:kiko', 'https://live/ws'], ['id:kiko', 'https://live/ws']]);
+  roomCalls.length = 0;
+});
+await t('LV3 (T3) /live/ping is Cue only; it passes only the thread id to the room', async () => {
+  assert.strictEqual((await call('/live/ping', { thread: 'cue-1' })).status, 403);
+  assert.strictEqual((await call('/live/ping', { thread: 'cue-1' }, { Authorization: 'Bearer nope' })).status, 403);
+  deepEq(await (await cue('/live/ping', { thread: 'cue-1', text: 'not passed on' })).json(), { screens: 2 });
+  deepEq(roomCalls.map(c => JSON.parse(c.body)), [{ thread: 'cue-1' }]);
+  roomCalls.length = 0;
+  const live = env.CUE_LIVE; delete env.CUE_LIVE;
+  deepEq(await (await cue('/live/ping', { thread: 'cue-1' })).json(), { screens: 0 }, 'no room bound: nothing fails');
+  env.CUE_LIVE = live;
+});
+await t('LV4 (T4) the room tells every open screen once, and a ping with no screen does nothing', async () => {
+  const sent = [], sock = n => ({ send: m => sent.push([n, m]) }), socks = [sock('pc'), sock('phone'), { send: () => { throw new Error('closing'); } }];
+  const room = new LiveRoom({ getWebSockets: () => socks, setWebSocketAutoResponse: () => {} });
+  const r = await room.fetch(new Request('https://live/ping', { method: 'POST', body: JSON.stringify({ thread: 'cue-9' }) }));
+  deepEq(await r.json(), { screens: 2 });
+  deepEq(sent, [['pc', '{"changed":"cue-9"}'], ['phone', '{"changed":"cue-9"}']]);
+  socks.length = 0;
+  deepEq(await (await room.fetch(new Request('https://live/ping', { method: 'POST', body: '{}' }))).json(), { screens: 0 });
+});
+await t('LV5 (T10) the installed icon starts at /app, which opens Cue, else the setup page', async () => {
+  const m = await (await worker.fetch(new Request('https://alerts.example/manifest.webmanifest'), env)).json();
+  deepEq([m.start_url, m.scope, m.display], ['/app', '/', 'standalone']);
+  kv.delete('cue_home');
+  assert.strictEqual((await worker.fetch(new Request('https://alerts.example/app'), env)).headers.get('Location'), '/setup');
+  kv.set('cue_home', 'https://script.google.com/macros/s/X/exec');
+  assert.strictEqual((await worker.fetch(new Request('https://alerts.example/app'), env)).headers.get('Location'), 'https://script.google.com/macros/s/X/exec');
 });
 function deepEq(a, b, m) { assert.deepStrictEqual(a, b, m); }
 console.log(n + ' alerts worker tests passed');
