@@ -1,6 +1,16 @@
 # Changelog
 
-## Cue: instant messages for Kiko and Install Cue (not deployed)
+## Cue: Team message phone alert from Canvas Team Cue (not deployed)
+
+Kiko, 8 December 2026: approved rule R-LIVE-1 "Team message alerts" with the mockups at 15:07 UTC, and chose "A. Add it from Canvas Team Cue" at 16:02 UTC (thread "Make Cue messages instant via a messaging platform").
+
+- A sixth phone alert type, "Team message", with its own switch, starting On. Every 2 minutes (from the 1-minute trigger) Cue asks Canvas, through the new bridge read `team_lines`, for new lines other people wrote in Kiko's Team Cue threads: a notice to Kiko written by a person, or an announcement to the Business Lead group posted by someone else. Each line buzzes once, titled with the thread ("Event Team - King's Day") and "Jerome: ..." as the text, grouped per thread within 5 minutes and cleaned like every alert. A tap opens Canvas.
+- The first run, and any run while the switch is Off or alerts are not connected, only starts the clock, so old lines never buzz.
+- The cue-alerts Worker keeps Cue's own address as the installed icon's start page when an alert links outside Cue (`home: false`).
+- Needs the Canvas release with `team_lines` (bridge fixture updated with that action only). Ship order: Canvas, then the Worker, then Cue.
+- Tests: 1115/1115 (new PT1 to PT6, PA3 updated), alerts Worker 20 tests (new TB1).
+
+## Cue: instant messages for Kiko and Install Cue (live as Cue Version 326, 8 Dec 2026, rollback 325; Worker Cloudflare 82890575)
 
 Kiko, 8 December 2026: chose "A. Live layer, keep Cue screen" at 14:00 UTC; answered "1. A" (only Kiko), "2. A and PC", "3. yes", "4. B" at 15:00 UTC; approved the mockups at 15:07 UTC and the scope and design at 15:09 UTC (thread "Make Cue messages instant via a messaging platform"; spec in the project files, cue-instant-messaging/spec.md).
 

@@ -5163,3 +5163,37 @@ ZB_ACTIONS_.intake_project_save = {
     return off.length ? { ok: false, error: 'read back differs: ' + off.join(', ') } : { ok: true, evidence: { project_id: res.project_id, moved_from: res.moved_from } };
   })
 };
+/* CUE-TEAM-BUZZ-2026-12-08 (rule R-LIVE-1 "Team message alerts", approved by Kiko 8 Dec 2026 15:07Z; Kiko 16:02:14Z "A. Add it
+ * from Canvas Team Cue"). Kiko's phone buzzes for a new line from someone else in a Team Cue thread Kiko is in. Cue asks here every
+ * 2 minutes and sends the buzz itself (Cue CueAlerts.gs), so the alerts key stays in Cue. A line is:
+ *   - a notice to Kiko that a person wrote (its By is a person's name, not Canvas, Cue or blank, and not Kiko), shown in that
+ *     project's Team Cue thread, or
+ *   - an announcement to the Business Lead group posted by someone other than Kiko.
+ * Only lines after `since` (ms), the newest ZB_TEAM_MAX_, with the thread's name, the person and a short text. Read only: nothing
+ * is marked read and nothing goes in the command ledger. Cue only, not open to ChatGPT. */
+const ZB_TEAM_MAX_ = 20;
+const ZB_TEAM_AUTO_ = /^(canvas|cue|chatgpt|zapier|n8n|system)?$/i;
+function zbTeamLines_(since) {
+  since = Number(since) || 0;
+  const kiko = String(OWNER_EMAILS[0] || '').toLowerCase(), lines = [];
+  let myName = ''; try { myName = String(nameFromEmail_(kiko) || '').trim().toLowerCase(); } catch (e) { /* by email only */ }
+  const notMe = by => { const b = String(by || '').trim().toLowerCase(); return !ZB_TEAM_AUTO_.test(b) && b !== kiko && b !== myName && !isKiko_(b); };
+  ntfRows_(kiko).forEach(x => {
+    if (!(x.when > since) || !notMe(x.by)) return;
+    lines.push({ id: x.id, at: new Date(x.when).toISOString(), thread: x.pid ? 'p:' + x.pid : 'notices', place: x.project || x.pid || 'Notifications',
+      who: String(x.by).trim().slice(0, 60), text: String(x.title || x.details || '').slice(0, 300) });
+  });
+  annAll_().forEach(a => {
+    if (!(a.posted > since) || a.status === 'Archived' || a.groups.indexOf('Business Lead') < 0 || isKiko_(a.by)) return;
+    lines.push({ id: a.id, at: new Date(a.posted).toISOString(), thread: 'ann', place: 'Announcements',
+      who: String(a.byName || a.by.split('@')[0]).slice(0, 60), text: String(a.title || a.message || '').slice(0, 300) });
+  });
+  lines.sort((a, b) => a.at.localeCompare(b.at));
+  let url = ''; try { url = zbCanvasUrl_(); } catch (e) { /* the tap opens Cue */ }
+  return { lines: lines.slice(-ZB_TEAM_MAX_), total: lines.length, url };
+}
+ZB_ACTIONS_.team_lines = {
+  kind: 'read', needsProject: false,
+  schema: { since: { type: 'number', required: true, min: 0 } },
+  run: (r) => zbTeamLines_(r.args.since)
+};

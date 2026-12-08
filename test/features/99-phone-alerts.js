@@ -50,7 +50,7 @@ test('PA2 grouping (ADR-0198): the first line alerts with sound, more lines with
 test('PA3 each type has an On switch, all start On; Off sends nothing; the table shows the last sent time and the phones', () => {
   const t = paBox();
   const L = t.ctx.cueAlerts();
-  deq(L.types.map(x => [x.name, x.on, x.last]), [['8 AM update', true, ''], ['New item for your OK', true, ''], ['Agent update', true, ''], ['Messenger message for you', true, ''], ['Failed job', true, '']]);
+  deq(L.types.map(x => [x.name, x.on, x.last]), [['8 AM update', true, ''], ['New item for your OK', true, ''], ['Agent update', true, ''], ['Messenger message for you', true, ''], ['Failed job', true, ''], ['Team message', true, '']]);
   deq([L.ready, L.phones], [true, 1]);
   t.ctx.cueAlertsSet('msgr', false);
   assert.strictEqual(t.ctx.cueAlertMsgr_('cue-m1', 'Jayson Campo', 'hello'), 'off');
@@ -140,4 +140,71 @@ test('PA10 Connect alerts: Cue makes its own key and keeps it only when the aler
   assert.ok(/^[0-9a-f]{64}$/.test(key)); deq([o.sent[0].path, o.sent[0].body], ['/pair', { key }]);
   const page = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexPages.html'), 'utf8');
   assert.ok(page.includes('data-al-act="connect">Connect alerts</button>') && page.includes("call('cueAlertsConnect'"));
+});
+
+// CUE-TEAM-BUZZ-2026-12-08 (rule R-LIVE-1 "Team message alerts", Kiko 8 Dec 2026 15:07Z; "A. Add it from Canvas Team Cue" 16:02:14Z).
+const PT_CANVAS = 'https://script.google.com/a/macros/blankspaceevent.com/s/CANVAS/exec';
+function ptBox(o = {}) {
+  const st = { lines: o.lines || [], asks: [] };
+  const t = paBox(Object.assign({}, o, { bridgeFn: b => { if (b.action === 'team_lines') { st.asks.push(b.args); if (o.bridgeDown) throw new Error('down');
+    return { lines: st.lines.filter(l => Date.parse(l.at) > b.args.since), total: 0, url: PT_CANVAS }; } } }));
+  t.st = st; return t;
+}
+const ptLine = (id, min, o = {}) => Object.assign({ id, at: new Date(Date.parse('2026-10-21T00:00:00Z') + min * 60e3).toISOString(), thread: 'p:S-100000001AA',
+  place: "Event Team - King's Day", who: 'Jerome', text: 'Truck is at the venue, unloading now.' }, o);
+
+test('PT1 the first run only starts the clock: no old lines buzz', () => {
+  const t = ptBox({ lines: [ptLine('N0', -30)] });
+  assert.strictEqual(t.ctx.cueAlertTeamKick_(), 'started');
+  assert.strictEqual(t.st.asks.length, 0); assert.ok(!t.sent.some(x => x.path === '/send'));
+  assert.ok(Number(t.props.CUE_TEAM_SINCE) > 0);
+});
+test('PT2 a new line from someone else buzzes with the thread name, the person and a Canvas link, then the clock moves', () => {
+  const t = ptBox(); t.ctx.cueAlertTeamKick_();
+  const since = Number(t.props.CUE_TEAM_SINCE);
+  t.ctx.__wait(2 * 60e3 + 1000);
+  t.st.lines.push(ptLine('N1', 0, { at: new Date(since + 60e3).toISOString() }));
+  assert.strictEqual(t.ctx.cueAlertTeamKick_(), 1);
+  deq(t.st.asks.map(a => a.since), [since]);
+  const b = t.sent.filter(x => x.path === '/send').map(x => x.body);
+  deq(b.map(x => [x.title, x.body, x.url, x.tag, x.renotify, x.home]), [["Event Team - King's Day", 'Jerome: Truck is at the venue, unloading now.', PT_CANVAS, 'team:p:S-100000001AA', true, false]]);
+  assert.strictEqual(Number(t.props.CUE_TEAM_SINCE), since + 60e3);
+  assert.strictEqual(bridgeCheck('team_lines', { since }), '');
+});
+test('PT3 Canvas is asked at most every 2 minutes; lines in one thread within 5 minutes group into one alert', () => {
+  const t = ptBox(); t.ctx.cueAlertTeamKick_();
+  const since = Number(t.props.CUE_TEAM_SINCE);
+  t.ctx.__wait(60e3); assert.strictEqual(t.ctx.cueAlertTeamKick_(), ''); assert.strictEqual(t.st.asks.length, 0, 'not yet 2 minutes');
+  t.ctx.__wait(61e3);
+  t.st.lines.push(ptLine('N1', 0, { at: new Date(since + 10e3).toISOString() }), ptLine('N2', 0, { at: new Date(since + 20e3).toISOString(), text: 'Stage is up.' }));
+  assert.strictEqual(t.ctx.cueAlertTeamKick_(), 2);
+  const b = t.sent.filter(x => x.path === '/send').map(x => x.body);
+  deq(b.map(x => [x.title, x.renotify]), [["Event Team - King's Day", true], ["Event Team - King's Day · 2 updates", false]]);
+  t.ctx.__wait(2 * 60e3 + 1000); assert.strictEqual(t.ctx.cueAlertTeamKick_(), 0, 'the same lines never buzz twice');
+});
+test('PT4 Team message Off: nothing is asked or sent, and turning it back On sends no old lines', () => {
+  const t = ptBox(); t.ctx.cueAlertTeamKick_();
+  t.ctx.cueAlertsSet('team', false);
+  t.ctx.__wait(5 * 60e3); t.st.lines.push(ptLine('N1', 0, { at: new Date(t.ctx.cueNow_() - 60e3).toISOString() }));
+  assert.strictEqual(t.ctx.cueAlertTeamKick_(), 'off'); assert.strictEqual(t.st.asks.length, 0);
+  assert.strictEqual(t.props.CUE_TEAM_SINCE, undefined);
+  t.ctx.cueAlertsSet('team', true);
+  assert.strictEqual(t.ctx.cueAlertTeamKick_(), 'started');
+  t.ctx.__wait(2 * 60e3 + 1000); assert.strictEqual(t.ctx.cueAlertTeamKick_(), 0);
+  assert.ok(!t.sent.some(x => x.path === '/send'));
+});
+test('PT5 alerts not connected: nothing is asked; Canvas down: the run logs and never throws; text is cleaned', () => {
+  const n = sandbox({ bridgeFn: () => { throw new Error('should not ask'); } });
+  assert.strictEqual(n.ctx.cueAlertTeamKick_(), 'off');
+  const d = ptBox({ bridgeDown: true }); d.ctx.cueAlertTeamKick_(); d.ctx.__wait(2 * 60e3 + 1000);
+  assert.strictEqual(d.ctx.cueAlertTeamKick_(), 'failed');
+  const t = ptBox(); t.ctx.cueAlertTeamKick_(); const since = Number(t.props.CUE_TEAM_SINCE); t.ctx.__wait(2 * 60e3 + 1000);
+  t.st.lines.push(ptLine('N1', 0, { at: new Date(since + 1000).toISOString(), text: 'Paid ₱6,000, see Quote.pdf https://x.example/a' }));
+  t.ctx.cueAlertTeamKick_();
+  assert.strictEqual(t.sent.filter(x => x.path === '/send')[0].body.body, 'Jerome: Paid an amount see a file');
+});
+test('PT6 other alerts still open Cue and carry no home flag; the 1-minute trigger runs the Team check', () => {
+  const t = paBox(); t.ctx.cueAlertMsgr_('cue-m1', 'Ana', 'hi');
+  const b = t.sent[0].body; assert.ok(/CUE\/exec\?thread=cue-m1$/.test(b.url)); assert.ok(!('home' in b));
+  assert.ok(/function cueRfpKick\(\)[\s\S]{0,400}cueAlertTeamKick_\(\)/.test(CODE));
 });
