@@ -11,7 +11,7 @@ Kiko, 8 December 2026: chose "A. Live layer, keep Cue screen" at 14:00 UTC; answ
 - Not in this change: the Team message alert, waiting on Kiko's answer about Canvas Team Cue.
 - Tests: 1109/1109 (`node test/cue.test.js`), alerts Worker 19 tests, plus a local end-to-end run of the Worker under `wrangler dev`: a bad ticket was refused, a ping reached 2 open screens, a ping without Cue's key got 403.
 
-## Cue: billing invoice cards shipped alone; the ChatGPT switch taken back off main (Kiko 8 Dec 2026)
+## Cue: billing invoice cards shipped alone; the ChatGPT switch taken back off main (Kiko 8 Dec 2026; live as Version 325, 8 Dec 2026 11:39 UTC; rollback Version 318; Deploy Cue run 48051685903)
 
 Kiko chose on 8 December 2026 at 11:35 UTC, on the card "How should the Cue invoice card go live?": "Invoice card only, on live Cue" ("I ship live Cue plus only the invoice card from a release branch, then run the KLM test. The ChatGPT switch stays off live.").
 
@@ -19,7 +19,7 @@ Kiko chose on 8 December 2026 at 11:35 UTC, on the card "How should the Cue invo
 - To bring the ChatGPT switch back: revert this revert in a new PR (thread "Let ChatGPT read Canvas emails").
 - Tests: 1105/1105.
 
-## Cue: billing invoice cards for agent-prepared invoices (not deployed)
+## Cue: billing invoice cards for agent-prepared invoices (live as Version 325, 8 Dec 2026 11:39 UTC; rollback Version 318; Deploy Cue run 48051685903)
 
 Asked by Kiko on 8 December 2026 at 06:17 UTC: "Expose the existing Canvas invoice generation functions to n8n through an authorized MCP action or API." Answers "A A A A B" at 06:21 UTC; scope and design approved at 06:28 UTC ("Approve, build it"); CanvasWorkspace ADR-0282.
 
