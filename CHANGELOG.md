@@ -1,5 +1,13 @@
 # Changelog
 
+## Cue: billing invoice cards shipped alone; the ChatGPT switch taken back off main (Kiko 8 Dec 2026)
+
+Kiko chose on 8 December 2026 at 11:35 UTC, on the card "How should the Cue invoice card go live?": "Invoice card only, on live Cue" ("I ship live Cue plus only the invoice card from a release branch, then run the KLM test. The ChatGPT switch stays off live.").
+
+- Live deploys run only from main, so main now equals live Version 318 plus the billing invoice cards. The two code files of "every AI step runs on ChatGPT" (src/Cue.gs, src/CueAi.gs) and its test (GP3, GP4) are reverted on main. Its changelog entry stays below for when it is merged again.
+- To bring the ChatGPT switch back: revert this revert in a new PR (thread "Let ChatGPT read Canvas emails").
+- Tests: 1105/1105.
+
 ## Cue: billing invoice cards for agent-prepared invoices (not deployed)
 
 Asked by Kiko on 8 December 2026 at 06:17 UTC: "Expose the existing Canvas invoice generation functions to n8n through an authorized MCP action or API." Answers "A A A A B" at 06:21 UTC; scope and design approved at 06:28 UTC ("Approve, build it"); CanvasWorkspace ADR-0282.
