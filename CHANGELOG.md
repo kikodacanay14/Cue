@@ -1,5 +1,16 @@
 # Changelog
 
+## Cue: instant messages for Kiko and Install Cue (not deployed)
+
+Kiko, 8 December 2026: chose "A. Live layer, keep Cue screen" at 14:00 UTC; answered "1. A" (only Kiko), "2. A and PC", "3. yes", "4. B" at 15:00 UTC; approved the mockups at 15:07 UTC and the scope and design at 15:09 UTC (thread "Make Cue messages instant via a messaging platform"; spec in the project files, cue-instant-messaging/spec.md).
+
+- New `src/CueLive.gs`: `cueLiveTicket()` (owner only) gives the page a 10-minute ticket for its live connection, signed with Cue's alerts key; `cueLivePing_()` tells Kiko's open screens which thread changed. Without the alerts key there is no live connection and nothing fails.
+- `cueChat_` pings after every saved chat line (only the thread id leaves Google, never the text). Check Cue's test lines do not ping.
+- The Cue page opens one live connection and refreshes when it hears a thread changed. It reconnects with backoff, and the 20-second check stays as the safety net.
+- The cue-alerts Worker gains a Durable Object (`LiveRoom`, WebSocket Hibernation API, SQLite-backed so the Free plan allows it) with `/live/ws` and `/live/ping`, and `/app` as the installed icon's start page (it opens Cue). The setup page shows the Install Cue card from mockup screen 1, with iPhone steps, and uses DM Sans.
+- Not in this change: the Team message alert, waiting on Kiko's answer about Canvas Team Cue.
+- Tests: 1109/1109 (`node test/cue.test.js`), alerts Worker 19 tests, plus a local end-to-end run of the Worker under `wrangler dev`: a bad ticket was refused, a ping reached 2 open screens, a ping without Cue's key got 403.
+
 ## Cue: billing invoice cards shipped alone; the ChatGPT switch taken back off main (Kiko 8 Dec 2026)
 
 Kiko chose on 8 December 2026 at 11:35 UTC, on the card "How should the Cue invoice card go live?": "Invoice card only, on live Cue" ("I ship live Cue plus only the invoice card from a release branch, then run the KLM test. The ChatGPT switch stays off live.").

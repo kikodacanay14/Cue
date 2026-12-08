@@ -26,12 +26,21 @@
  *   GET  /concord/beat     Concord only: { at } of Cue's last heartbeat.
  *   POST /concord/alert    Concord only: { id, kind down|up, name, detail } to every phone, and queued for Cue's info@ email.
  *   POST /concord/mail     Cue only: the queued Concord alerts for the info@ email; { done: [ids] } removes the sent ones.
+ * Live Cue (CUE-LIVE-2026-12-08, Kiko 8 Dec 2026: option A "Live layer, keep Cue screen" 14:00Z, answers 15:00Z, mockups 15:07Z,
+ * scope and design "Approve" 15:09Z; spec in the project files, cue-instant-messaging/spec.md). Kiko's open Cue screens hold one
+ * WebSocket each to a Durable Object (LiveRoom, hibernating, so an idle screen costs nothing). Cue calls /live/ping after it saves
+ * a chat line; the room tells every screen "thread X changed" and the screen reads it through Cue's own owner check. No message
+ * text passes through this Worker.
+ *   GET  /live/ws?t=…      A screen's live connection. t is a ticket Cue's cueLiveTicket made for its owner: expiry.HMAC-SHA256
+ *                          of "cue-live:"+expiry with Cue's key; refused when missing, expired, too far ahead or not signed by Cue.
+ *   POST /live/ping        Cue only: { thread } to every open screen. { screens } says how many heard it.
+ *   GET  /app              The installed Cue icon's start page: opens Cue (the address Cue last sent), else the setup page.
  * The push is signed with the Worker's VAPID key (ES256, WebCrypto). CUE-ALERTS-2026-11-18 (Kiko 18 Nov 2026 02:22:47Z: "its a
  * generic message"): KV is only eventually consistent between Cloudflare locations, so a phone in Manila could ask /next before
  * an alert Cue stored from Google's US servers had reached it, and showed the generic line. The alert now travels inside the
  * push, encrypted end to end for that phone (RFC 8291 aes128gcm, WebCrypto only), so Google's push service never reads it. A phone
  * whose keys are not known yet still gets an empty push and /next, and its service worker hands its keys over then. `tag` is the Cue thread, so Android replaces that thread's alert.
- * Bindings: KV namespace CUE_ALERTS. Secrets: VAPID_JWK (ES256 private key as JWK JSON), CUE_ALERTS_KEY. */
+ * Bindings: KV namespace CUE_ALERTS, Durable Object CUE_LIVE (class LiveRoom). Secrets: VAPID_JWK (ES256 private key as JWK JSON), CUE_ALERTS_KEY. */
 import { ICON_192, ICON_512, BADGE } from './icons.js';
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -119,13 +128,55 @@ function alertOf(o) {   // only text, a Cue https link and the thread tag go on;
   return { title: clip(o.title, 80) || 'Cue', body: clip(o.body, 160), url, tag: clip(o.tag, 80).replace(/[^\w:.-]/g, '') || 'cue', renotify: o.renotify !== false };
 }
 
+// Live Cue (CUE-LIVE-2026-12-08). A ticket is "<expiry ms>.<base64url HMAC-SHA256 of 'cue-live:'+expiry>", signed with Cue's key
+// (the CUE_ALERTS_KEY secret or the key Cue handed over at /pair), made by Cue's cueLiveTicket for its owner only. It opens one
+// connection; it lasts 10 minutes, and one dated more than 15 minutes ahead is refused.
+const LIVE_AHEAD = 15 * 60 * 1000;
+async function liveSign(key, exp) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(await crypto.subtle.sign('HMAC', k, enc.encode('cue-live:' + exp)));
+}
+async function liveTicketOk(env, t) {
+  const m = /^(\d{13})\.([\w-]{43})$/.exec(String(t || '')), now = Date.now();
+  if (!m || +m[1] <= now || +m[1] > now + LIVE_AHEAD) return false;
+  for (const key of [env.CUE_ALERTS_KEY, await env.CUE_ALERTS.get('cue_key')]) if (key && same(m[2], await liveSign(key, m[1]))) return true;
+  return false;
+}
+const liveRoom = env => env.CUE_LIVE.get(env.CUE_LIVE.idFromName('kiko'));
+// One room for Kiko's screens. Hibernation API: the room sleeps between pings and the screens' keep-alive gets its "pong"
+// without waking it.
+export class LiveRoom {
+  constructor(state) {
+    this.state = state;
+    if (typeof WebSocketRequestResponsePair === 'function') state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+  async fetch(req) {
+    const p = new URL(req.url).pathname;
+    if (p === '/ws') {
+      const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+      this.state.acceptWebSocket(server);
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (p === '/ping') {
+      const msg = JSON.stringify({ changed: (await req.json()).thread || '' });
+      let screens = 0;
+      for (const ws of this.state.getWebSockets()) { try { ws.send(msg); screens++; } catch (e) { /* a closing screen */ } }
+      return json({ screens });
+    }
+    return new Response('Not found', { status: 404 });
+  }
+  webSocketMessage() {}
+  webSocketClose(ws, code) { try { ws.close(code, 'closed'); } catch (e) { /* already closed */ } }
+  webSocketError(ws) { try { ws.close(1011, 'error'); } catch (e) { /* already closed */ } }
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), p = u.pathname, host = u.host;
     if (req.method === 'GET' && p === '/sw.js') return new Response(SW_JS, { headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' } });
     if (req.method === 'GET' && ICONS[p]) return new Response(Uint8Array.from(atob(ICONS[p]), c => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' } });
     if (req.method === 'GET' && p === '/manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'public, max-age=3600' } });
-    if (req.method === 'GET' && p === '/open') {   // a tap on an alert with no link of its own: open Cue (the address Cue last sent), else this setup page
+    if (req.method === 'GET' && (p === '/open' || p === '/app')) {   // a tap on an alert with no link of its own: open Cue (the address Cue last sent), else this setup page
       const home = await env.CUE_ALERTS.get('cue_home');
       return new Response(null, { status: 302, headers: { Location: /^https:\/\//.test(home || '') ? home : '/setup', 'Cache-Control': 'no-store' } });
     }
@@ -134,6 +185,12 @@ export default {
       return new Response(setupPage(key, String(u.searchParams.get('code') || '').replace(/[^a-f0-9]/g, '').slice(0, 64)),
         { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
           'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; worker-src 'self'; img-src 'self'; manifest-src 'self'; frame-ancestors 'none'" } });
+    }
+    if (req.method === 'GET' && p === '/live/ws') {
+      if (String(req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+      if (!(await liveTicketOk(env, u.searchParams.get('t')))) return json({ error: 'forbidden' }, 403);
+      if (!env.CUE_LIVE) return json({ error: 'Live Cue is not set up.' }, 503);
+      return liveRoom(env).fetch('https://live/ws', { headers: req.headers });
     }
     if (req.method === 'GET' && p === '/status') {
       if (!(await isCue(req, env))) return json({ error: 'forbidden' }, 403);
@@ -144,6 +201,12 @@ export default {
       return json({ at: await env.CUE_ALERTS.get('cue_beat') });
     }
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
+    if (p === '/live/ping') {
+      if (!(await isCue(req, env))) return json({ error: 'forbidden' }, 403);
+      if (!env.CUE_LIVE) return json({ screens: 0 });
+      const thread = clip((await body(req)).thread, 120);
+      return liveRoom(env).fetch('https://live/ping', { method: 'POST', body: JSON.stringify({ thread }) });
+    }
     if (p === '/beat') {
       if (!(await isCue(req, env))) return json({ error: 'forbidden' }, 403);
       const at = new Date().toISOString(); await env.CUE_ALERTS.put('cue_beat', at); return json({ at });
@@ -251,16 +314,17 @@ self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim(
 
 const ICONS = { '/icon-192.png': ICON_192, '/icon-512.png': ICON_512, '/badge.png': BADGE };
 // Add to Home screen makes Cue its own app on the phone, so Android names alerts "Cue" instead of "Chrome".
-const MANIFEST = { name: 'Cue', short_name: 'Cue', start_url: '/setup', scope: '/', display: 'standalone', background_color: '#F7F3EA', theme_color: '#23006F',
+const MANIFEST = { name: 'Cue', short_name: 'Cue', start_url: '/app', scope: '/', display: 'standalone', background_color: '#F7F3EA', theme_color: '#23006F',
   icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] };
 
-// ALERT-1, as approved (mockup-375.png): Cue tokens from src/IndexStyle.html, Quicksand, three states.
+// ALERT-1, as approved (mockup-375.png): Cue tokens from src/IndexStyle.html, three states. CUE-LIVE-2026-12-08: DM Sans (Kiko
+// 17 Nov 2026 "should be DM Sans") and the Install Cue card of mockup screen 1 (approved 8 Dec 2026 15:07Z), above every state.
 function setupPage(key, code) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cue alerts</title>
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#23006F"><link rel="icon" href="/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--font:'Quicksand',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--bg:#F7F3EA;--head:#FFFFFF;--panel:#FFFFFF;--line:#E2DCCF;--line2:#CFC7B5;--muted:#5B5766;--text:#16151B;--act:#23006F;--bad:#C2410C}
+:root{--font:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--bg:#F7F3EA;--head:#FFFFFF;--panel:#FFFFFF;--line:#E2DCCF;--line2:#CFC7B5;--muted:#5B5766;--text:#16151B;--act:#23006F;--bad:#C2410C}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:500 15px/1.5 var(--font)}
 header{background:var(--head);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 16px}
 .logo{width:32px;height:32px;border-radius:50%;flex:none;display:block}
@@ -277,15 +341,16 @@ ol{margin:0;padding-left:20px;font-size:14px}.err{color:var(--bad);font-size:13p
 </style></head><body>
 <header><img class="logo" src="/icon-192.png" alt="" width="32" height="32"><h1>Cue</h1></header>
 <main>
+ <div class="card" id="app" hidden><p><b>Put Cue on your home screen</b></p>
+  <p class="muted">Cue opens like an app, and new messages arrive the moment they are sent.</p>
+  <p class="muted" id="app-how" hidden>In Chrome, tap ⋮ › Add to Home screen.</p>
+  <div id="app-ios" hidden><p style="margin-top:8px"><b>On iPhone</b></p><ol><li>Tap Share in Safari.</li><li>Tap Add to Home Screen.</li><li>Open Cue from the new icon, then turn on alerts.</li></ol></div>
+  <div class="btns" id="install-row" style="margin-top:10px" hidden><button type="button" class="btn" id="not-now">Not now</button><button type="button" class="btn pri" id="install">Install Cue</button></div></div>
  <section id="off" hidden><h2>Get Cue alerts on this phone</h2>
   <p style="margin-top:12px">Cue will tell you here when something needs you: the 8 AM update, items for your OK, agent updates, Messenger messages for you and failed jobs.</p>
   <p class="muted" style="margin-top:12px">Alerts never show bank details, amounts or files. Tap an alert to open that thread in Cue.</p></section>
  <section id="on" hidden><h2>Alerts are on <span class="tag good">On</span></h2>
   <div class="card" style="margin-top:12px"><p><b>This phone</b></p><p class="muted" id="since"></p></div>
-  <div class="card" id="app" style="margin-top:12px" hidden><p><b>Show alerts as Cue</b></p>
-   <p class="muted">Add Cue to your home screen once. Your alerts then say Cue instead of Chrome.</p>
-   <p class="muted" id="app-how" hidden>In Chrome, tap ⋮ › Add to Home screen.</p>
-   <div class="btns" id="install-row" style="margin-top:10px" hidden><button type="button" class="btn" id="install">Add to home screen</button></div></div>
   <p class="muted" style="margin-top:12px">Change which alerts you get in Cue Settings › Jobs › Phone alerts.</p></section>
  <section id="blocked" hidden><h2>Alerts are blocked <span class="tag crit">Blocked</span></h2>
   <p style="margin-top:12px">Chrome is set to block alerts from this page. To turn them on:</p>
@@ -333,7 +398,9 @@ ol{margin:0;padding-left:20px;font-size:14px}.err{color:var(--bad);font-size:13p
   };
   $('again').onclick = function () { start(); };
   var ask = null, app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;   // already on the home screen: no card
-  $('app').hidden = !!app; $('app-how').hidden = !!app;
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  $('app').hidden = !!app; $('app-how').hidden = !!app || ios; $('app-ios').hidden = !!app || !ios;
+  $('not-now').onclick = function () { $('app').hidden = true; };
   addEventListener('beforeinstallprompt', function (ev) { ev.preventDefault(); ask = ev; $('install-row').hidden = false; $('app-how').hidden = true; });
   addEventListener('appinstalled', function () { $('app').hidden = true; });
   $('install').onclick = function () { if (!ask) return; ask.prompt(); ask.userChoice.then(function (c) { if (c.outcome === 'accepted') $('app').hidden = true; ask = null; $('install-row').hidden = true; }); };
