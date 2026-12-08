@@ -1,5 +1,15 @@
 # Changelog
 
+## Cue: billing invoice cards for agent-prepared invoices (not deployed)
+
+Asked by Kiko on 8 December 2026 at 06:17 UTC: "Expose the existing Canvas invoice generation functions to n8n through an authorized MCP action or API." Answers "A A A A B" at 06:21 UTC; scope and design approved at 06:28 UTC ("Approve, build it"); CanvasWorkspace ADR-0282.
+
+- An agent (n8n or ChatGPT) prepares a billing invoice draft in Canvas: a new invoice, a change, a new PDF, or mark sent. Cue shows it as a card in the agent's thread with Canvas's preview (BI number, bill to, description, PO, amount, ASF, total).
+- Approve tells Canvas to number the invoice, save the BI row, build the PDF and file it in the BI folder. Edit (new invoice and change only) lets Kiko change the date, contact, description, PO, event, event date, term, amount and ASF % first; only the fields he changed go to Canvas. Send back and Reject save nothing. Nothing is emailed.
+- After approval the card shows the BI number and an Open PDF button.
+- Needs the Canvas release that adds BillingInvoice.gs (the bridge fixture is updated with its schema).
+- Tests: 1107/1107 (new BI1 to BI4).
+
 ## Cue: every AI step runs on ChatGPT (not deployed)
 
 Asked by Kiko on 3 December 2026 at 05:47 UTC: "but switch already the Cue to GPT". Scope from the Email Intake project doc, section 84 (every Claude call moves to ChatGPT; one setting switches all back; Teach facts and role instructions unchanged; n8n agents and Canvas out of scope).

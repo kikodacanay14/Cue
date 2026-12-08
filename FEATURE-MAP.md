@@ -3,8 +3,8 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 87 server files, 1751 top-level names, 45 task kinds, 36 word checks before the
-chat call, 19 background jobs in the 5-minute trigger, 120 page-to-server functions, 95 bridge actions in the Canvas bridge copy.
+Counts: 87 server files, 1755 top-level names, 45 task kinds, 36 word checks before the
+chat call, 19 background jobs in the 5-minute trigger, 120 page-to-server functions, 98 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
 
@@ -148,17 +148,17 @@ not calls per run. "Used by" and "Uses" count other files.
 
 | File | Canvas bridge actions | Sheet tabs | GPT sites | Claude sites | Used by | Uses |
 |---|---|---|---|---|---|---|
-| `Cue.gs` | `from`, `project`, `requirement`, `search_projects`, `status`, `suppliers` | Chat, Requests | 0 | 0 | 80 | 54 |
+| `Cue.gs` | `event_date`, `from`, `project`, `requirement`, `search_projects`, `status`, `suppliers` | Chat, Requests | 0 | 0 | 80 | 54 |
 | `CueAccred.gs` | `from`, `subject` | Requests | 0 | 0 | 4 | 7 |
 | `CueAdmin.gs` | `number` | Job Runs, Triage rules | 0 | 0 | 5 | 11 |
 | `CueAdminCanvas.gs` | `mobile`, `run_now_list`, `run_now_send`, `sn_board`, `sn_items`, `sn_prepare`, `sn_send`, `subject` |  | 0 | 0 | 3 | 5 |
 | `CueAgent.gs` | `contains`, `from` |  | 1 | 0 | 1 | 7 |
-| `CueAgentDrafts.gs` | `msg_id`, `number`, `occurrence`, `requirement`, `status`, `subject` | Requests | 1 | 0 | 3 | 8 |
+| `CueAgentDrafts.gs` | `asf_pct`, `description`, `event_date`, `msg_id`, `number`, `occurrence`, `requirement`, `status`, `subject` | Requests | 1 | 0 | 3 | 8 |
 | `CueAi.gs` |  | AI Runs | 2 | 1 | 38 | 3 |
 | `CueAlerts.gs` |  |  | 0 | 0 | 6 | 4 |
 | `CueAr.gs` | `crew_docs`, `crew_docs_job`, `crew_docs_make`, `crew_docs_send`, `number` | Requests | 0 | 0 | 5 | 4 |
 | `CueBatch.gs` |  |  | 0 | 0 | 2 | 3 |
-| `CueBids.gs` | `number`, `phone`, `project`, `source`, `status`, `subject` | Bid documents, Cowork PhilGEPS findings, Requests | 3 | 0 | 9 | 11 |
+| `CueBids.gs` | `event_date`, `number`, `phone`, `project`, `source`, `status`, `subject` | Bid documents, Cowork PhilGEPS findings, Requests | 3 | 0 | 9 | 11 |
 | `CueBidsPg.gs` |  |  | 0 | 0 | 2 | 5 |
 | `CueBidsPhilgeps.gs` |  |  | 0 | 0 | 2 | 3 |
 | `CueBridge.gs` | `claim_plan` |  | 0 | 0 | 47 | 3 |
@@ -179,7 +179,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueDates.gs` | `number` |  | 0 | 0 | 27 | 1 |
 | `CueEdit.gs` | `contains`, `question` |  | 0 | 1 | 5 | 6 |
 | `CueEditLog.gs` | `suppliers` | Canvas edits | 0 | 0 | 3 | 5 |
-| `CueExpense.gs` | `expense_evidence`, `number`, `occurrence`, `record_expense` | Requests | 1 | 1 | 3 | 5 |
+| `CueExpense.gs` | `description`, `expense_evidence`, `number`, `occurrence`, `record_expense` | Requests | 1 | 1 | 3 | 5 |
 | `CueFiles.gs` | `save_project_file` |  | 0 | 0 | 16 | 3 |
 | `CueFinance.gs` | `finance_snapshot`, `number`, `source`, `status`, `suppliers` | Requests | 1 | 1 | 3 | 3 |
 | `CueFlags.gs` |  | Dismissed, Flagged | 0 | 0 | 2 | 2 |
@@ -192,11 +192,11 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueInboxProjects.gs` | `get_project_board` | Inbox Chats | 0 | 0 | 2 | 4 |
 | `CueInboxRoles.gs` |  | Inbox Chats | 1 | 2 | 4 | 4 |
 | `CueInboxTeam.gs` | `get_project_board` | Job Runs, Team Daily, Team Requests | 1 | 1 | 1 | 8 |
-| `CueIntake.gs` | `apply_intake`, `find_similar_projects`, `intake_evidence`, `make_project_folders`, `number`, `occurrence`, `phone`, `project`, `status`, `subject`, `submit_intake`, `suppliers`, `unit_cost` |  | 3 | 1 | 3 | 9 |
+| `CueIntake.gs` | `apply_intake`, `description`, `find_similar_projects`, `intake_evidence`, `make_project_folders`, `number`, `occurrence`, `phone`, `project`, `status`, `subject`, `submit_intake`, `suppliers`, `unit_cost` |  | 3 | 1 | 3 | 9 |
 | `CueIntakeCheck.gs` |  | Requests, Triage log | 0 | 0 | 1 | 6 |
 | `CueIntakePhases.gs` | `client_check`, `find_similar_projects`, `intake_add_lines`, `intake_add_project`, `intake_evidence`, `intake_log_rfqs`, `intake_remove`, `intake_save_costs`, `number`, `phone`, `search_projects`, `status`, `unit_cost` |  | 1 | 3 | 4 | 9 |
 | `CueJobs.gs` | `number` | Job Runs | 0 | 0 | 6 | 19 |
-| `CueLookup.gs` | `from`, `number` |  | 0 | 0 | 2 | 5 |
+| `CueLookup.gs` | `description`, `from`, `number` |  | 0 | 0 | 2 | 5 |
 | `CueMail.gs` | `subject` | Requests | 1 | 0 | 2 | 6 |
 | `CueMailAlerts.gs` | `from`, `subject` |  | 0 | 0 | 2 | 6 |
 | `CueMailChat.gs` | `phone` | Requests | 0 | 1 | 3 | 9 |
@@ -205,7 +205,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueMorning.gs` | `client_status`, `pay_day_due`, `status` | Requests | 0 | 0 | 10 | 13 |
 | `CueMsgTemplates.gs` |  |  | 0 | 0 | 1 | 6 |
 | `CueNewMail.gs` | `get_project_board`, `inbox_new`, `mail_waiting`, `project` | Requests, Triage log, Triage rules | 0 | 0 | 7 | 8 |
-| `CuePersonal.gs` | `number`, `project` | Requests | 1 | 3 | 5 | 5 |
+| `CuePersonal.gs` | `description`, `number`, `project` | Requests | 1 | 3 | 5 | 5 |
 | `CueProjectLog.gs` | `from`, `subject` |  | 0 | 0 | 5 | 5 |
 | `CueReady.gs` | `find_similar_projects`, `get_readiness`, `list_project_files`, `project`, `search_projects` | Requests | 1 | 1 | 5 | 7 |
 | `CueRelnotes.gs` |  | Release Notes, Requests | 0 | 1 | 6 | 6 |

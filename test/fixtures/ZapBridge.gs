@@ -3239,12 +3239,19 @@ const ZB_GPT_ONLY_ = ['project_status_set'];   // GPT-PROJECT-STATUS-FIX-2026-11
 const ZB_AGD_LINE_ = { item: { type: 'string', required: true, nonBlank: true, max: 200 }, description: { type: 'string', max: 2000 },
   unit_cost: { type: 'number', min: 0 }, discounted: { type: 'number', min: 0 }, qty: { type: 'number', required: true, positive: true },
   occurrence: { type: 'number', positive: true }, price: { type: 'number', min: 0 }, section: { type: 'string', max: 100 } };
+// BI-AGENT-2026-12-08 (BillingInvoice.gs): the values an agent or Kiko may set on a billing invoice draft. Canvas works out the rest.
+const ZB_BIL_INVOICE_ = { type: 'object', fields: { date: { type: 'string', re: /^\d{4}-\d{2}-\d{2}$/ }, contact: { type: 'string', max: 300 },
+  description: { type: 'string', max: 2000 }, po: { type: 'string', max: 80 }, amount: { type: 'number', positive: true },
+  asf_pct: { type: 'number', min: 0 }, term: { type: 'string', max: 100 }, event: { type: 'string', max: 200 },
+  event_date: { type: 'string', re: /^\d{4}-\d{2}-\d{2}$/ } } };
 ZB_ACTIONS_.draft_add = {
   kind: 'write', needsProject: false, retrySafe: true,
   schema: { agent: { type: 'string', required: true, nonBlank: true, max: 40 }, door: { type: 'string', oneOf: ['ChatGPT', 'Zapier'] },
     type: { type: 'string', required: true, oneOf: ['fsa_send', 'ar_send', 'payment_sent', 'invoice_request', 'signature_chaser', 'ar_chaser',
       'invoice_chaser', 'accreditation_chaser', 'rfp', 'requirements', 'client_question',   // CLIENT-QUESTION-2026-11-18 (AgentDrafts.gs)
-      'evidence_file'] },   // EI07-CUE-EVIDENCE-2026-11-18: Finance asks Cue to file and link emailed evidence (AgentDrafts.gs)
+      'evidence_file',   // EI07-CUE-EVIDENCE-2026-11-18: Finance asks Cue to file and link emailed evidence (AgentDrafts.gs)
+      'billing_invoice', 'billing_invoice_change', 'billing_invoice_reissue', 'billing_invoice_sent'] },   // BI-AGENT-2026-12-08
+    invoice: ZB_BIL_INVOICE_,   // BI-AGENT-2026-12-08: a billing invoice draft's values
     project_id: { type: 'string', re: ZB_PID_RE_ }, item: { type: 'string', max: 300 }, supplier: { type: 'string', max: 150 },
     thread_id: { type: 'string', re: /^[0-9a-f]{6,32}$/i },   // CLIENT-QUESTION-2026-11-18: the client's Gmail thread in Kiko's mailbox, when known
     subject: { type: 'string', max: 250 }, body: { type: 'string', max: 6000 },
@@ -3496,7 +3503,8 @@ ZB_ACTIONS_.agent_draft_decide = {
       to_role: { type: 'string', required: true, oneOf: ['AS','ECII','FINANCE','ADMIN','ECI','MULTIMEDIA'] },
       note: { type: 'string', max: 450 } } },
     subject: { type: 'string', max: 250 }, body: { type: 'string', max: 6000 }, note: { type: 'string', max: 6000 },   // AGENT-CARD-EDIT-2026-11-18: 6,000 for a decision with approved values
-    lines: { type: 'array', minItems: 1, maxItems: 100, items: ZB_AGD_LINE_ } },   // a requirements list as Kiko edited it on the card
+    lines: { type: 'array', minItems: 1, maxItems: 100, items: ZB_AGD_LINE_ },   // a requirements list as Kiko edited it on the card
+    invoice: ZB_BIL_INVOICE_ },   // BI-AGENT-2026-12-08: Kiko's edits on a billing invoice card, applied when he approves
   run: (r) => agdDecide_(r.args)
 };
 // EMAIL-ROUTE-HELD-2026-11-25 (EmailLessons.gs, rules R-ER3 to R-ER8): Email Intake lessons. email_lessons is read by Cue and by
