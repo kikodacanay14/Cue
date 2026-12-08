@@ -532,7 +532,7 @@ function cueTalkCands_(d, t, force) {
 }
 /** GPT answers Ask Cue, including tutor conversations. An explicit rollback restores the legacy route. */
 function cueTalkCall_(s, tutorOn, o) {
-  const legacy = cueProp_('CUE_CHAT_PROVIDER', 'GPT') === 'Claude';
+  const chat = cueProp_('CUE_CHAT_PROVIDER', ''), legacy = chat ? chat === 'Claude' : cueAiClaude_();   // CUE-ON-GPT-2026-12-03: with no CUE_CHAT_PROVIDER, CUE_AI = claude also switches the chat back
   const answer = legacy ? cueClaudeAgent_(s, o) : cueGptAgent_(s, o);
   if (answer.ok) return answer;
   console.warn('Chat agent: ' + answer.error);

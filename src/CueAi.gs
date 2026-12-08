@@ -23,9 +23,9 @@ function cueTeachAdd_(o) { return o.memory === false ? '' : cueTeachFor_(String(
 
 /** o = { step, system, user, schema, name, web?, maxTokens?, parts?, memory? } -> a call for cueAiAll_. parts = extra content (attachments). */
 function cueGpt_(o) {
-  const model = cueProp_('OPENAI_MODEL', 'gpt-5-mini'), effort = cueProp_('CUE_GPT_REASONING', 'low');
-  const body = { model, instructions: String(o.system) + cueTeachAdd_(o), input: o.parts && o.parts.length ? [{ role: 'user', content: [{ type: 'input_text', text: String(o.user) }].concat(o.parts) }] : String(o.user), store: false, max_output_tokens: o.maxTokens || 6000,
-    text: { format: { type: 'json_schema', name: o.name || 'answer', strict: true, schema: o.schema } } };
+  const model = cueProp_('OPENAI_MODEL', 'gpt-5-mini'), effort = o.effort || cueProp_('CUE_GPT_REASONING', 'low'), text = [{ type: 'input_text', text: String(o.user) }];
+  const body = { model, instructions: String(o.system) + cueTeachAdd_(o), input: o.parts && o.parts.length ? [{ role: 'user', content: o.partsFirst ? o.parts.concat(text) : text.concat(o.parts) }] : String(o.user), store: false, max_output_tokens: o.maxTokens || 6000,
+    text: { format: { type: 'json_schema', name: o.name || 'answer', strict: o.strict !== false, schema: o.schema } } };
   if (effort !== 'off') body.reasoning = { effort };
   if (o.web) body.tools = [{ type: cueProp_('CUE_GPT_WEB_TOOL', 'web_search') }];
   return { step: o.step, provider: 'GPT', model, parse: cueGptParse_,
@@ -46,7 +46,19 @@ function cueGptParse_(code, msg) {
 
 /** o = { step, system, user, schema, model?, effort?, maxTokens?, parts?, partsFirst? } -> a call for cueAiAll_. parts = Messages API content blocks
  * (documents, images): after the text by default (supplier registration), before it when partsFirst (personal expense second look). */
+/** CUE-ON-GPT-2026-12-03 (Kiko 3 Dec 2026 05:47Z "but switch already the Cue to GPT"): every AI step runs on ChatGPT. Script Property
+ * CUE_AI = claude sends them all back to Claude at once, with no new release. */
+function cueAiClaude_() { return cueProp_('CUE_AI', 'gpt').toLowerCase() === 'claude'; }
+/** Claude content blocks (documents, images, text) as OpenAI input parts. */
+function cueGptParts_(parts) {
+  return (parts || []).map(p => !p || !p.source ? { type: 'input_text', text: String((p && p.text) || '') }
+    : p.type === 'image' ? { type: 'input_image', image_url: 'data:' + p.source.media_type + ';base64,' + p.source.data, detail: 'high' }
+    : { type: 'input_file', filename: 'file.pdf', file_data: 'data:' + p.source.media_type + ';base64,' + p.source.data });
+}
+
 function cueClaude_(o) {
+  // Schemas written for Claude are not all strict-ready (every field required, no extra fields), so they go loose. A Claude model name is dropped.
+  if (!cueAiClaude_()) return cueGpt_(Object.assign({}, o, { parts: cueGptParts_(o.parts), strict: false, name: o.name || 'answer' }));
   const model = o.model || cueProp_('CUE_CLAUDE_MODEL', 'claude-sonnet-5-5');   // model: a cheap step names its own (Help rephrase, New mail sort: Haiku)
   const body = { model, max_tokens: o.maxTokens || 8000, system: String(o.system) + cueTeachAdd_(o), messages: [{ role: 'user', content: o.parts && o.parts.length
     ? (o.partsFirst ? o.parts.concat([{ type: 'text', text: String(o.user) }]) : [{ type: 'text', text: String(o.user) }].concat(o.parts)) : String(o.user) }],

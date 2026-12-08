@@ -1,5 +1,18 @@
 # Changelog
 
+## Cue: every AI step runs on ChatGPT (not deployed)
+
+Asked by Kiko on 3 December 2026 at 05:47 UTC: "but switch already the Cue to GPT". Scope from the Email Intake project doc, section 84 (every Claude call moves to ChatGPT; one setting switches all back; Teach facts and role instructions unchanged; n8n agents and Canvas out of scope).
+
+- Every step that called Claude (expenses, suppliers, finance, inbox roles, team inbox, intake, triage, help, contacts, style, release notes and the rest) now calls ChatGPT through the OpenAI Responses API. Documents and images are sent as ChatGPT file and image parts.
+- The main Ask Cue chat already moved to ChatGPT in PR #524 (Codex). This change adds every other step.
+- Script Property `CUE_AI = claude` sends every step back to Claude at once, with no new release, and the chat too while `CUE_CHAT_PROVIDER` is blank. Blank or `gpt` means ChatGPT.
+- Model: `OPENAI_MODEL` (default gpt-5-mini). A step that named a Claude model or effort keeps its effort; the Claude model name is dropped.
+- Not changed: Teach facts, role instructions, n8n agent workflows (Admin, Finance, MM), Canvas.
+- Known gap: the per-chat "ChatGPT API / Claude" choice in Settings no longer changes anything while `CUE_AI` is not `claude`.
+- Before live: compare ChatGPT and Claude answers on real examples (judging and matching steps first) and record it in the Cue QA file.
+- Tests: 1100/1100 (new GP3 and GP4).
+
 ## Cue 1.28.116: failed-job alerts show the real error code, and a failing Messenger relay alerts once (not deployed)
 
 Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Job failed: Messenger sign links / Canvas did not answer msgr_due (HTTan amount)"), sent by the Dev Ops coordinator. A bug fix: the alert text is wrong, no business rule changes.
