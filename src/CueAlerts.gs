@@ -19,7 +19,8 @@ const CUE_ALERT_TYPES_ = [
   { id: 'ok', name: 'New item for your OK' },
   { id: 'agent', name: 'Agent update' },
   { id: 'msgr', name: 'Messenger message for you' },
-  { id: 'job', name: 'Failed job' }
+  { id: 'job', name: 'Failed job' },
+  { id: 'team', name: 'Team message' }   // CUE-TEAM-BUZZ-2026-12-08, rule R-LIVE-1 (Kiko 8 Dec 2026 15:07Z); starts On like the others
 ];
 const CUE_ALERT_GROUP_MS_ = 5 * 60 * 1000;   // ADR-0198, Kiko 16 Nov 2026 15:20:47Z "Yes, group within 5 min"
 const CUE_ALERT_PROP_ = 'CUE_ALERTS_STATE';
@@ -68,9 +69,11 @@ function cueAlert_(type, tag, title, text, who, open) {
     G[tag] = { at: now, n };
     const head = grouped ? cueAlertClean_(who || title, 60) + ' · ' + n + ' updates' : cueAlertClean_(title, 80);
     open = open || {};
+    // open.url: a page outside Cue (Canvas for a Team message). home: false tells the Worker it is not Cue's address (CUE-TEAM-BUZZ-2026-12-08).
+    const away = /^https:\/\/\S+$/.test(String(open.url || ''));
     const r = UrlFetchApp.fetch(cueAlertUrl_() + '/send', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { Authorization: 'Bearer ' + cueProp_('CUE_ALERTS_KEY', '') },
-      payload: JSON.stringify({ title: head, body: cueAlertClean_(text, 160), url: cueAlertLink_(open.thread, open.sec), tag: String(tag || 'cue').slice(0, 80), renotify: !grouped }) });
+      payload: JSON.stringify(Object.assign({ title: head, body: cueAlertClean_(text, 160), url: away ? String(open.url) : cueAlertLink_(open.thread, open.sec), tag: String(tag || 'cue').slice(0, 80), renotify: !grouped }, away ? { home: false } : {})) });
     const ok = r.getResponseCode() === 200;
     if (ok) (S.last = S.last || {})[type] = new Date(now).toISOString();
     cueAlertSave_(S);
@@ -96,6 +99,33 @@ function cueAlertAgent_(rootId, cardId, agent, line) { return cueAlert_('agent',
 function cueAlertMsgr_(chatId, name, text) { return cueAlert_('msgr', chatId, 'Messenger · ' + name, text, 'Messenger · ' + name, { thread: chatId }); }
 /** A background job that failed (CueJobs.gs). Opens Cue Admin › Scheduled tasks. */
 function cueAlertJob_(job, err) { return cueAlert_('job', 'job:' + job, 'Job failed: ' + job, err || 'It stopped with an error.', 'Job failed: ' + job, { sec: 'sched' }); }
+/* CUE-TEAM-BUZZ-2026-12-08 (rule R-LIVE-1 "Team message alerts", Kiko 8 Dec 2026 15:07Z; "A. Add it from Canvas Team Cue"
+ * 16:02:14Z). Team messages live in Canvas Team Cue, so Cue asks Canvas (bridge read team_lines) every 2 minutes, from the
+ * 1-minute cueRfpKick trigger, for new lines other people wrote in Kiko's Team Cue threads, and buzzes once per line, grouped per
+ * thread within 5 minutes like every other alert. A tap opens Canvas. The first run, and any run while Team message is Off or
+ * alerts are not connected, only starts the clock: no old lines are sent. Never throws. */
+const CUE_TEAM_POLL_MS_ = 2 * 60 * 1000;
+function cueAlertTeamKick_() {
+  try {
+    const P = PropertiesService.getScriptProperties(), now = cueNow_();
+    if (!cueAlertReady_() || !cueAlertOn_(cueAlertState_(), 'team')) { if (P.getProperty('CUE_TEAM_SINCE')) P.deleteProperty('CUE_TEAM_SINCE'); return 'off'; }
+    const since = Number(P.getProperty('CUE_TEAM_SINCE') || 0);
+    if (!since) { P.setProperty('CUE_TEAM_SINCE', String(now)); P.setProperty('CUE_TEAM_ASKED', String(now)); return 'started'; }
+    if (now - Number(P.getProperty('CUE_TEAM_ASKED') || 0) < CUE_TEAM_POLL_MS_) return '';
+    P.setProperty('CUE_TEAM_ASKED', String(now));
+    const r = cueBridge_({ id: 'team-' + now.toString(36) }, 'team_lines', { since }) || {};
+    let top = since, n = 0;
+    (r.lines || []).forEach(l => {
+      const at = Date.parse(l.at) || 0; if (at <= since) return;
+      top = Math.max(top, at); n++;
+      const place = String(l.place || 'Team Cue');
+      cueAlert_('team', 'team:' + String(l.thread || place), place, String(l.who || 'Someone') + ': ' + String(l.text || ''), place, { url: r.url });
+    });
+    if (top > since) P.setProperty('CUE_TEAM_SINCE', String(top));
+    return n;
+  } catch (e) { console.warn('Cue alert (team): ' + e); return 'failed'; }
+}
+
 /** Called by cueJobRun_ after every job run. A job that keeps failing runs every 5 minutes, which is right at the edge of the
  * 5-minute grouping, so it could sound every run. Kiko 16 Nov 2026 17:36:51Z, decision card: "Once, until it works again": the
  * alert goes when a job turns from OK to Failed, and again only after it has run OK once. Only a change is written. */

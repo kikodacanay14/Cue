@@ -3,7 +3,7 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 88 server files, 1756 top-level names, 45 task kinds, 36 word checks before the
+Counts: 88 server files, 1758 top-level names, 45 task kinds, 36 word checks before the
 chat call, 19 background jobs in the 5-minute trigger, 121 page-to-server functions, 98 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
@@ -155,13 +155,13 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueAgent.gs` | `contains`, `from` |  | 1 | 0 | 1 | 7 |
 | `CueAgentDrafts.gs` | `asf_pct`, `description`, `event_date`, `msg_id`, `number`, `occurrence`, `requirement`, `status`, `subject` | Requests | 1 | 0 | 3 | 8 |
 | `CueAi.gs` |  | AI Runs | 1 | 1 | 38 | 3 |
-| `CueAlerts.gs` |  |  | 0 | 0 | 7 | 4 |
+| `CueAlerts.gs` |  |  | 0 | 0 | 8 | 6 |
 | `CueAr.gs` | `crew_docs`, `crew_docs_job`, `crew_docs_make`, `crew_docs_send`, `number` | Requests | 0 | 0 | 5 | 4 |
 | `CueBatch.gs` |  |  | 0 | 0 | 2 | 3 |
 | `CueBids.gs` | `event_date`, `number`, `phone`, `project`, `source`, `status`, `subject` | Bid documents, Cowork PhilGEPS findings, Requests | 3 | 0 | 9 | 11 |
 | `CueBidsPg.gs` |  |  | 0 | 0 | 2 | 5 |
 | `CueBidsPhilgeps.gs` |  |  | 0 | 0 | 2 | 3 |
-| `CueBridge.gs` | `claim_plan` |  | 0 | 0 | 47 | 3 |
+| `CueBridge.gs` | `claim_plan` |  | 0 | 0 | 48 | 3 |
 | `CueCanvas.gs` | `find_similar_projects`, `phone`, `project`, `search_projects`, `suppliers` |  | 0 | 0 | 18 | 5 |
 | `CueCeCost.gs` | `ce_lines`, `ce_update_costs`, `number`, `search_projects`, `unit_cost` | Requests | 1 | 0 | 3 | 8 |
 | `CueChange.gs` | `list_project_files`, `project` | Requests | 1 | 0 | 4 | 7 |
@@ -210,7 +210,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueProjectLog.gs` | `from`, `subject` |  | 0 | 0 | 5 | 5 |
 | `CueReady.gs` | `find_similar_projects`, `get_readiness`, `list_project_files`, `project`, `search_projects` | Requests | 1 | 1 | 5 | 7 |
 | `CueRelnotes.gs` |  | Release Notes, Requests | 0 | 1 | 6 | 6 |
-| `CueRfpSend.gs` | `rfp_outbox`, `rfp_sent` |  | 0 | 0 | 7 | 9 |
+| `CueRfpSend.gs` | `rfp_outbox`, `rfp_sent` |  | 0 | 0 | 8 | 10 |
 | `CueRoute.gs` |  | Routing examples | 0 | 0 | 13 | 17 |
 | `CueSchedule.gs` | `number`, `status` | Requests, Schedule | 0 | 0 | 9 | 20 |
 | `CueServiceDesk.gs` | `service_desk_new` |  | 0 | 0 | 1 | 3 |
@@ -248,7 +248,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueSheet_` | `Cue.gs` | 47 |
 | `cueChat_` | `Cue.gs` | 46 |
 | `cueLocked_` | `Cue.gs` | 44 |
-| `cueBridge_` | `CueBridge.gs` | 42 |
+| `cueBridge_` | `CueBridge.gs` | 43 |
 | `cueOwner_` | `Cue.gs` | 39 |
 | `cueProp_` | `Cue.gs` | 38 |
 | `cueLoad_` | `Cue.gs` | 36 |
