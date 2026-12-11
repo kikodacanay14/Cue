@@ -36,7 +36,9 @@ bridge (`src/CueBridge.gs`, schema copy in `test/fixtures/ZapBridge.gs`).
 - Never change `deploy.json`, `.deploy/` or `.github/workflows/` without Kiko's approval. `.claude/hooks/guard.mjs` asks first.
 - No production change and no outgoing email without Kiko's explicit approval. Approve = send, per message.
 - RFQs and CEs go from Kiko's own Gmail, never from info@. GPT and Claude never write to Canvas; Canvas writes only after
-  Kiko approves, through the bridge, once.
+  Kiko approves, through the bridge, once. Exception (Kiko, 9 and 10 Dec 2026, Decisions Log BSE-M-1514 to BSE-M-1516; CanvasWorkspace
+  ADR-0284): the n8n role agents save to Canvas at once and report what they changed; awarding a supplier, creating a CE or
+  invoice, marking Paid, deleting and merging stay with Kiko, and only template emails go out without his Send.
 - Never put bank details in a link, and never store Kiko's e-signature in Canvas or info@ Drive.
 - Don't hold a Cue release for a Canvas release. Ship a Canvas release only when a Cue feature needs it.
 
