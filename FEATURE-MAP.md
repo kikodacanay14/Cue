@@ -4,7 +4,7 @@ Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1).
 the script again. `test/cue.test.js` fails when this file is out of date.
 
 Counts: 88 server files, 1758 top-level names, 45 task kinds, 36 word checks before the
-chat call, 19 background jobs in the 5-minute trigger, 121 page-to-server functions, 98 bridge actions in the Canvas bridge copy.
+chat call, 19 background jobs in the 5-minute trigger, 121 page-to-server functions, 99 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
 
