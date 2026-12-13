@@ -203,3 +203,9 @@ Kiko's words (18 Nov 2026 10:07Z), asking for this rule: "should be part of defa
   a record ID he can find.
 - Say what was checked and when. No proof = mark it Reported, not Done.
 - When relaying a thread's "done", pass its proof along; if the thread gave none, ask for it before telling Kiko.
+
+
+<!-- skill-plan-30 -->
+## Select skills for this job
+
+Before each step, read the “Choose skills by job” section of the repository root `SKILLS.md` and load the matching entry for engineering, research, planning, design, writing or video. Keep the mandatory project workflow and approvals. Prefer existing custom skills. Check dependencies and report a missing tool before relying on it.

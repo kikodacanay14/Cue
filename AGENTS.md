@@ -237,3 +237,9 @@ Project Name / Chat Name"):
 
 A question that is not an approval uses the same call, starting `QUESTION - [Project Name] / [Chat Name]:`. Keep the ALL
 CAPS flag in the chat too. To message another chat, use `send_to_chat` (request_id, from_chat, to_chat, message, project).
+
+
+<!-- skill-plan-30 -->
+## Select skills for this job
+
+Before each step, read the “Choose skills by job” section of the repository root `SKILLS.md` and load the matching entry for engineering, research, planning, design, writing or video. Keep the mandatory project workflow and approvals. Prefer existing custom skills. Check dependencies and report a missing tool before relying on it.
