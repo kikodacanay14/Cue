@@ -128,11 +128,13 @@ if (mode === 'open') {
     if (check) {
       execFileSync('clasp', ['delete-deployment', check.deploymentId], {cwd: work, stdio: ['ignore','pipe','inherit']});
       // Apps Script may list the deleted deployment briefly. Retry only the read.
-      for (const wait of [2000, 5000, 10000, 20000, 30000]) {
-        if (!named(CHECK_DESC)) break;
+      let absent = 0;
+      for (const wait of [2000, 5000, 10000, 15000, 20000, 30000, 30000]) {
         await delay(wait);
+        absent = named(CHECK_DESC) ? 0 : absent + 1;
+        if (absent === 2) break;
       }
-      if (named(CHECK_DESC)) fail('The temporary check deployment is still listed.');
+      if (absent < 2) fail('Could not confirm removal of the temporary check deployment.');
     }
     summary('Temporary check deployment closed.');
     process.exit(0);
