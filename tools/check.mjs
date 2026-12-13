@@ -79,6 +79,19 @@ function lockedCopy(lock) {
   const cue = path.join(dir, 'src', 'Cue.gs'), c = fs.readFileSync(cue, 'utf8'), d = c.replace(/^const CUE_DEV_ = false;/m, 'const CUE_DEV_ = true;');
   if (d === c) fail('Cue.gs has no "const CUE_DEV_ = false;" line');
   fs.writeFileSync(cue, d);
+  if (SCRIPT === 'chat-live-timing') {
+    // Only a tagged timing sample can emit an opaque refresh signal, never a real thread or text.
+    const file = path.join(dir, 'src', 'CueLive.gs');
+    const live = fs.readFileSync(file, 'utf8');
+    const instrumented = live.replace("if (globalThis.CUE_CHECK_ON_) return 'skipped';", `if (globalThis.CUE_CHECK_ON_) {
+    const sample = globalThis.cueTimingSample_;
+    if (!sample || !sample.saved || sample.signal || !cueCheckOn_()) return 'skipped';
+    sample.signal = 'timing-' + Utilities.getUuid();
+    thread = sample.signal;
+  }`);
+    if (instrumented === live) fail('Timing signal could not be installed');
+    fs.writeFileSync(file, instrumented);
+  }
   const man = path.join(dir, 'src', 'appsscript.json'), m = JSON.parse(fs.readFileSync(man, 'utf8'));
   if (!m.webapp || m.webapp.access !== 'MYSELF' || m.webapp.executeAs !== 'USER_DEPLOYING') fail('appsscript.json webapp must be MYSELF / USER_DEPLOYING');
   m.webapp.access = 'ANYONE_ANONYMOUS';

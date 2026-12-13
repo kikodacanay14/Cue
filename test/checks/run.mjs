@@ -65,6 +65,23 @@ async function openCuePage(role) {
     if (response.timings) samples.set(response.timings.text,response.timings);
     return response;
   });
+  if (role === 'reader' && scriptArg.endsWith('chat-live-timing.check.mjs')) {
+    await page.addInitScript(() => {
+      window.timingSignals = {};
+      window.WebSocket = class extends WebSocket {
+        constructor(...args) {
+          super(...args);
+          this.addEventListener('open', () => { window.timingConnected = true; });
+          this.addEventListener('close', () => { window.timingConnected = false; });
+          this.addEventListener('message', event => {
+            if (event.data === 'pong') return;
+            const id = JSON.parse(event.data).changed;
+            if (id && id.startsWith('timing-')) window.timingSignals[id] = Date.now();
+          });
+        }
+      };
+    });
+  }
   await page.addInitScript(SHIM);
   const html = require(path.join(ROOT, 'test', 'page.js')).cuePage();   // src/Index.html joined from its parts, as doGet serves it
   await page.route('https://cue.check/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
