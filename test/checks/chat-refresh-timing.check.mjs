@@ -1,5 +1,6 @@
 export default {
-  name: 'Current Cue private two-window message timing',
+  offlineChat: true,
+  name: 'Current Cue private two-window fallback timing',
   steps: [{ title: 'Timing a General message across two browser windows', run: async h => {
     const sender = h.page();
     const reader = await h.openCuePage('reader');

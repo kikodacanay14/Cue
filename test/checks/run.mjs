@@ -54,6 +54,8 @@ async function openCuePage(role) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   await page.exposeFunction('__cueCall', async (fn, args) => {
     calls.push(fn);
+    // Private samples cannot ping the owner's room. Measure the disconnected path explicitly.
+    if (script.offlineChat && fn === 'cueLiveTicket') return { ok: true, result: null };
     const start = Date.now();
     const response = await door('check_call', { fn, args });
     if (role === 'reader' && (fn === 'cueChatUpdates' || fn === 'cueState')) {
