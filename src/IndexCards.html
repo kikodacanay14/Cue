@@ -1831,6 +1831,7 @@
   }
   function agdCardHtml(r) {
     if ((r.agd || {}).type === 'update') return agdUpdHtml(r);
+    if (/^billing_invoice/.test((r.agd || {}).type || '')) return agdInvHtml(r);   // BI-AGENT-2026-12-08
     var A = r.agd || {}, id = esc(r.id), wait = A.waiting && r.status !== 'Sending', req = A.type === 'requirements', ed = !!editing[r.id];
     var pill = AGD_PILL[A.status] || ['', A.status || ''];
     var when = A.created ? ' · ' + esc(A.created) : '';
@@ -1884,6 +1885,44 @@
         + '<button class="btn ghost sm" data-act="agd-rewrite" data-id="' + id + '">Rewrite with Cue</button></div>'
         + '<div class="actions">' + (req ? '<button class="btn" data-act="agd-save" data-id="' + id + '">Approve selected</button>'
           : '<button class="btn" data-act="agd-send" data-id="' + id + '">Send</button>' + (ed ? '<button class="btn ghost" data-act="cancel-edit" data-id="' + id + '">Cancel edit</button>' : '<button class="btn ghost" data-act="edit" data-id="' + id + '">Edit</button>'))
+        + '<button class="btn ghost" data-act="agd-back" data-id="' + id + '">Send back to agent</button><button class="btn bad" data-act="agd-reject" data-id="' + id + '">Reject</button></div>';
+    } else if (r.status === 'Sending') h += '<div class="small muted" style="margin-top:6px">Passing it to Canvas…</div>';
+    return h + '</div>';
+  }
+  // BI-AGENT-2026-12-08 (Kiko 8 Dec 2026 "A A A A B", "Approve, build it"; CanvasWorkspace ADR-0282): a billing invoice an agent prepared.
+  // Approve makes Canvas number it, save the BI row, build and file the PDF. Edit changes the fields an agent may set. Nothing is emailed.
+  function agdInvHtml(r) {
+    var A = r.agd || {}, id = esc(r.id), wait = A.waiting && r.status !== 'Sending', ed = !!editing[r.id] && wait;
+    var I = A.invoice || {}, P = I.preview || {}, R = I.result, pill = AGD_PILL[A.status] || ['', A.status || ''];
+    var fresh = A.type === 'billing_invoice', canEdit = fresh || A.type === 'billing_invoice_change';
+    var peso = function (n) { return n == null ? '' : '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var box = function (k, v, t) { return '<input type="' + (t || 'text') + '" data-agd-inv="' + id + '" data-k="' + k + '" value="' + esc(v == null ? '' : v) + '" style="width:100%"' + (t === 'number' ? ' step="0.01" min="0"' : '') + '>'; };
+    var row = function (label, k, v, shown, t) { return '<tr><td>' + label + '</td><td>' + (ed && canEdit && k ? box(k, v, t) : shown != null ? shown : esc(v || '')) + '</td></tr>'; };
+    var what = { billing_invoice: 'New invoice', billing_invoice_change: 'Change to BI ' + (P.bi_no || ''), billing_invoice_reissue: 'New PDF of BI ' + (P.bi_no || ''), billing_invoice_sent: 'Mark BI ' + (P.bi_no || '') + ' sent' }[A.type];
+    var h = '<div class="card' + (wait ? ' need' : '') + '" data-card="' + id + '"><div class="label" style="margin-top:0">Agent draft · ' + esc(A.type_label || 'Billing invoice') + '</div>'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px;color:var(--white)">' + esc(what) + '</b><span class="tag' + (pill[0] ? ' ' + pill[0] : '') + '">' + esc(pill[1]) + '</span></div>'
+      + '<div class="small muted" style="margin-top:4px">From ' + esc(agdLabel(A.agent)) + (A.door ? ' (' + esc(A.door) + ')' : '') + (A.created ? ' · ' + esc(A.created) : '') + ' · ' + esc(A.draft_id) + '</div>';
+    var no = R && R.bi_no ? esc(R.bi_no) : esc(P.bi_no || '') + (fresh && wait ? ' <span class="small muted">the next free number when you approve</span>' : '');
+    h += '<table class="facts" style="margin-top:8px">'
+      + '<tr><td>Project</td><td>' + esc(A.project || '') + (P.project_id || A.project_id ? ' · ' + esc(P.project_id || A.project_id) : '') + '</td></tr>'
+      + '<tr><td>BI number</td><td>' + no + '</td></tr>'
+      + row('Invoice date', 'date', P.date, null, 'date') + '<tr><td>Bill to</td><td>' + esc(P.company || '') + (P.address ? '<div class="small muted">' + esc(P.address) + '</div>' : '') + '</td></tr>'
+      + row('Attention', 'contact', P.contact) + row('Description', 'description', P.description) + row('PO', 'po', P.po) + row('Event', 'event', P.event) + row('Event date', 'event_date', P.event_date, null, 'date')
+      + row('Term', 'term', P.term) + row('Amount', 'amount', P.amount, peso(P.amount), 'number')
+      + row('ASF %', 'asf_pct', P.asf_pct, P.asf_pct == null ? '' : esc(P.asf_pct) + '%' + (P.asf != null ? ' · ' + peso(P.asf) : ''), 'number')
+      + '<tr><td><b>Total</b></td><td><b>' + peso(P.total) + '</b>' + (ed ? ' <span class="small muted">Canvas works out the ASF and total again when you approve</span>' : '') + '</td></tr></table>';
+    if (R && R.pdf) h += '<div class="actions"><a class="btn ghost" style="text-decoration:none" href="' + esc(R.pdf) + '" target="_blank" rel="noopener">Open PDF</a></div>';
+    if (!wait) {
+      if (A.reason) h += '<div class="small" style="margin-top:6px">' + esc(A.reason) + '</div>';
+      if (A.note) h += '<div class="small muted" style="margin-top:4px">Your note: ' + esc(A.note) + '</div>';
+    }
+    if (r.error) h += '<div class="err">' + esc(r.error) + '</div>';
+    if (wait) {
+      h += '<div class="small muted" style="margin-top:6px">' + (A.type === 'billing_invoice_sent' ? 'Approve marks it sent to the client in Canvas. Nothing is emailed.'
+          : 'Approve saves it in the BI tab, builds the PDF and files it in the BI folder. Nothing is emailed to the client.') + '</div>'
+        + '<input type="text" data-agd-note="' + id + '" style="width:100%;margin-top:8px" placeholder="What should change? Needed for Send back">'
+        + '<div class="actions"><button class="btn" data-act="agd-save" data-id="' + id + '">Approve</button>'
+        + (canEdit ? (ed ? '<button class="btn ghost" data-act="cancel-edit" data-id="' + id + '">Cancel edit</button>' : '<button class="btn ghost" data-act="edit" data-id="' + id + '">Edit</button>') : '')
         + '<button class="btn ghost" data-act="agd-back" data-id="' + id + '">Send back to agent</button><button class="btn bad" data-act="agd-reject" data-id="' + id + '">Reject</button></div>';
     } else if (r.status === 'Sending') h += '<div class="small muted" style="margin-top:6px">Passing it to Canvas…</div>';
     return h + '</div>';
@@ -2833,6 +2872,12 @@
           var ago = { decision: { 'agd-send': 'send', 'agd-save': 'save', 'agd-back': 'send_back', 'agd-reject': 'reject', 'agd-read': 'read', 'agd-reply': 'reply' }[act], note: act === 'agd-read' ? '' : agNote };
           if (act === 'agd-send') { var asj = scope.querySelector('[data-agd-subject="' + id + '"]'), abd = scope.querySelector('[data-agd-body="' + id + '"]');
             if (asj) ago.subject = asj.value; if (abd) ago.body = abd.value; }
+          if (act === 'agd-save' && /^billing_invoice/.test(agdOf(id).type || '')) {   // BI-AGENT-2026-12-08: the invoice card's Approve, with Kiko's edits
+            var inv = null;
+            scope.querySelectorAll('[data-agd-inv="' + id + '"]').forEach(function (x) { (inv = inv || {})[x.getAttribute('data-k')] = x.value; });
+            if (inv) ago.invoice = inv;
+            b.disabled = true; running[id] = 1; schedule(); return call('cueAgdDecide', [id, ago], function () { delete editing[id]; done(); }, fail);
+          }
           if (act === 'agd-save') {
             var chosen = {};
             scope.querySelectorAll('[data-agreq-select="' + id + '"]:checked').forEach(function (x) { chosen[Number(x.value)] = true; });

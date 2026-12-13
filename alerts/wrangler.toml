@@ -16,3 +16,13 @@ compatibility_date = "2026-10-01"
 [[kv_namespaces]]
 binding = "CUE_ALERTS"
 id = "3d84e6878b684a528230487e1fc3f5ed"   # made 17 Nov 2026 (cue-alerts CUE_ALERTS)
+
+# Live Cue (CUE-LIVE-2026-12-08, Kiko 8 Dec 2026 "Approve" on scope and design 15:09Z): one Durable Object holds Kiko's open Cue
+# screens (WebSocket Hibernation API). SQLite-backed, which the Workers Free plan allows.
+[[durable_objects.bindings]]
+name = "CUE_LIVE"
+class_name = "LiveRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveRoom"]

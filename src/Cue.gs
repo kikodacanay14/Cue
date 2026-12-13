@@ -9,7 +9,7 @@
  *   its AI calls and seconds in the Requests tab, and a run over 5 calls or 180 seconds is flagged.
  * - Store: the "Cue" spreadsheet in Kiko's Drive (CUE_SHEET_ID), tabs Requests, Chat and AI Runs. cueSetup() makes it. */
 
-const CUE_VERSION_ = 'Cue 1.28.111';
+const CUE_VERSION_ = 'Cue 1.28.112';
 // true only in the copy a preview pushes to the test link (/dev): tutor taps there never count toward graduation (PC test 01:41Z).
 const CUE_DEV_ = false;
 const CUE_TABS_ = {
@@ -231,6 +231,7 @@ function cueChat_(who, text, id, src, commitNow) {
     const timingThisLine = trace && !trace.saved && who === 'Kiko' && text === trace.text;
     if (commitNow || timingThisLine) SpreadsheetApp.flush();
     if (timingThisLine) trace.saved = Date.now();
+    cueLivePing_(id);
   } catch (e) { if (commitNow) throw e; console.error('Chat log: ' + e); }
   if (/^>cue-/.test(String(id || ''))) try { cuePlogTask_(String(id).slice(1), text); } catch (e) { console.error('Project log (task): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
 }

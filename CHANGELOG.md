@@ -1,5 +1,62 @@
 # Changelog
 
+## Cue 1.28.112: Open approved templates in Canvas (not deployed)
+
+Kiko, 13 December 2026. Auto-Send opens the matching template in the Canvas editor when Canvas offers it. Standalone Cue retains its existing editor. Unverified senders are marked Review required.
+
+
+## Cue: Team message phone alert from Canvas Team Cue (live as Cue Version 327, 8 Dec 2026 17:14Z, rollback 326, Deploy Cue run 48115707858; Canvas V630; alerts Worker Cloudflare f3f60895, rollback 82890575)
+
+Kiko, 8 December 2026: approved rule R-LIVE-1 "Team message alerts" with the mockups at 15:07 UTC, and chose "A. Add it from Canvas Team Cue" at 16:02 UTC (thread "Make Cue messages instant via a messaging platform").
+
+- A sixth phone alert type, "Team message", with its own switch, starting On. Every 2 minutes (from the 1-minute trigger) Cue asks Canvas, through the new bridge read `team_lines`, for new lines other people wrote in Kiko's Team Cue threads: a notice to Kiko written by a person, or an announcement to the Business Lead group posted by someone else. Each line buzzes once, titled with the thread ("Event Team - King's Day") and "Jerome: ..." as the text, grouped per thread within 5 minutes and cleaned like every alert. A tap opens Canvas.
+- The first run, and any run while the switch is Off or alerts are not connected, only starts the clock, so old lines never buzz.
+- The cue-alerts Worker keeps Cue's own address as the installed icon's start page when an alert links outside Cue (`home: false`).
+- Needs the Canvas release with `team_lines` (bridge fixture updated with that action only). Ship order: Canvas, then the Worker, then Cue.
+- Tests: 1115/1115 (new PT1 to PT6, PA3 updated), alerts Worker 20 tests (new TB1).
+
+## Cue: instant messages for Kiko and Install Cue (live as Cue Version 326, 8 Dec 2026, rollback 325; Worker Cloudflare 82890575)
+
+Kiko, 8 December 2026: chose "A. Live layer, keep Cue screen" at 14:00 UTC; answered "1. A" (only Kiko), "2. A and PC", "3. yes", "4. B" at 15:00 UTC; approved the mockups at 15:07 UTC and the scope and design at 15:09 UTC (thread "Make Cue messages instant via a messaging platform"; spec in the project files, cue-instant-messaging/spec.md).
+
+- New `src/CueLive.gs`: `cueLiveTicket()` (owner only) gives the page a 10-minute ticket for its live connection, signed with Cue's alerts key; `cueLivePing_()` tells Kiko's open screens which thread changed. Without the alerts key there is no live connection and nothing fails.
+- `cueChat_` pings after every saved chat line (only the thread id leaves Google, never the text). Check Cue's test lines do not ping.
+- The Cue page opens one live connection and refreshes when it hears a thread changed. It reconnects with backoff, and the 20-second check stays as the safety net.
+- The cue-alerts Worker gains a Durable Object (`LiveRoom`, WebSocket Hibernation API, SQLite-backed so the Free plan allows it) with `/live/ws` and `/live/ping`, and `/app` as the installed icon's start page (it opens Cue). The setup page shows the Install Cue card from mockup screen 1, with iPhone steps, and uses DM Sans.
+- Not in this change: the Team message alert, waiting on Kiko's answer about Canvas Team Cue.
+- Tests: 1109/1109 (`node test/cue.test.js`), alerts Worker 19 tests, plus a local end-to-end run of the Worker under `wrangler dev`: a bad ticket was refused, a ping reached 2 open screens, a ping without Cue's key got 403.
+
+## Cue: billing invoice cards shipped alone; the ChatGPT switch taken back off main (Kiko 8 Dec 2026)
+
+Kiko chose on 8 December 2026 at 11:35 UTC, on the card "How should the Cue invoice card go live?": "Invoice card only, on live Cue" ("I ship live Cue plus only the invoice card from a release branch, then run the KLM test. The ChatGPT switch stays off live.").
+
+- Live deploys run only from main, so main now equals live Version 318 plus the billing invoice cards. The two code files of "every AI step runs on ChatGPT" (src/Cue.gs, src/CueAi.gs) and its test (GP3, GP4) are reverted on main. Its changelog entry stays below for when it is merged again.
+- To bring the ChatGPT switch back: revert this revert in a new PR (thread "Let ChatGPT read Canvas emails").
+- Tests: 1105/1105.
+
+## Cue: billing invoice cards for agent-prepared invoices (not deployed)
+
+Asked by Kiko on 8 December 2026 at 06:17 UTC: "Expose the existing Canvas invoice generation functions to n8n through an authorized MCP action or API." Answers "A A A A B" at 06:21 UTC; scope and design approved at 06:28 UTC ("Approve, build it"); CanvasWorkspace ADR-0282.
+
+- An agent (n8n or ChatGPT) prepares a billing invoice draft in Canvas: a new invoice, a change, a new PDF, or mark sent. Cue shows it as a card in the agent's thread with Canvas's preview (BI number, bill to, description, PO, amount, ASF, total).
+- Approve tells Canvas to number the invoice, save the BI row, build the PDF and file it in the BI folder. Edit (new invoice and change only) lets Kiko change the date, contact, description, PO, event, event date, term, amount and ASF % first; only the fields he changed go to Canvas. Send back and Reject save nothing. Nothing is emailed.
+- After approval the card shows the BI number and an Open PDF button.
+- Needs the Canvas release that adds BillingInvoice.gs (the bridge fixture is updated with its schema).
+- Tests: 1107/1107 (new BI1 to BI4).
+
+## Cue: every AI step runs on ChatGPT (not deployed)
+
+Asked by Kiko on 3 December 2026 at 05:47 UTC: "but switch already the Cue to GPT". Scope from the Email Intake project doc, section 84 (every Claude call moves to ChatGPT; one setting switches all back; Teach facts and role instructions unchanged; n8n agents and Canvas out of scope).
+
+- Every step that called Claude (expenses, suppliers, finance, inbox roles, team inbox, intake, triage, help, contacts, style, release notes and the rest) now calls ChatGPT through the OpenAI Responses API. Documents and images are sent as ChatGPT file and image parts.
+- The main Ask Cue chat already moved to ChatGPT in PR #524 (Codex). This change adds every other step.
+- Script Property `CUE_AI = claude` sends every step back to Claude at once, with no new release, and the chat too while `CUE_CHAT_PROVIDER` is blank. Blank or `gpt` means ChatGPT.
+- Model: `OPENAI_MODEL` (default gpt-5-mini). A step that named a Claude model or effort keeps its effort; the Claude model name is dropped.
+- Not changed: Teach facts, role instructions, n8n agent workflows (Admin, Finance, MM), Canvas.
+- Known gap: the per-chat "ChatGPT API / Claude" choice in Settings no longer changes anything while `CUE_AI` is not `claude`.
+- Before live: compare ChatGPT and Claude answers on real examples (judging and matching steps first) and record it in the Cue QA file.
+- Tests: 1100/1100 (new GP3 and GP4).
+
 ## Cue 1.28.116: failed-job alerts show the real error code, and a failing Messenger relay alerts once (not deployed)
 
 Asked by Kiko on 25 November 2026 ("I keep getting this error", phone alerts "Job failed: Messenger sign links / Canvas did not answer msgr_due (HTTan amount)"), sent by the Dev Ops coordinator. A bug fix: the alert text is wrong, no business rule changes.
