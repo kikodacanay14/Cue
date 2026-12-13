@@ -58,6 +58,9 @@ async function openCuePage(role) {
     if (script.offlineChat && fn === 'cueLiveTicket') return { ok: true, result: null };
     const start = Date.now();
     const response = await door('check_call', { fn, args });
+    if (role === 'reader' && fn === 'cueLiveTicket') {
+      console.log('TICKET', response.ok, !!response.result?.url, String(response.error || '').replace(/https?:\/\/\S+|[\w-]{25,}/g,'[redacted]').slice(0,150));
+    }
     if (role === 'reader' && (fn === 'cueChatUpdates' || fn === 'cueState')) {
       const markers = (response.result?.chat || []).filter(m => m.who === 'Kiko' && /^Hello Cue, private timing sample \d+$/.test(m.text)).map(m => m.text);
       readerEvents.push({fn, start, end:Date.now(), markers});
@@ -66,6 +69,11 @@ async function openCuePage(role) {
     return response;
   });
   if (role === 'reader' && scriptArg.endsWith('chat-live-timing.check.mjs')) {
+    const session = await page.context().newCDPSession(page);
+    await session.send('Network.enable');
+    session.on('Network.webSocketHandshakeResponseReceived', event => console.log('HANDSHAKE', event.response.status));
+    session.on('Network.webSocketFrameError', event => console.log('SOCKET ERROR', event.errorMessage.replace(/wss?:\/\/\S+/g,'[redacted]')));
+    page.on('pageerror', error => console.log('PAGE ERROR', error.name));
     await page.addInitScript(() => {
       window.timingSignals = {};
       window.WebSocket = class extends WebSocket {
