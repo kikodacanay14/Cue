@@ -1,5 +1,10 @@
 # Changelog
 
+## Cue 1.28.112: Open approved templates in Canvas (not deployed)
+
+Kiko, 13 December 2026. Auto-Send opens the matching template in the Canvas editor when Canvas offers it. Standalone Cue retains its existing editor. Unverified senders are marked Review required.
+
+
 ## Cue: Team message phone alert from Canvas Team Cue (live as Cue Version 327, 8 Dec 2026 17:14Z, rollback 326, Deploy Cue run 48115707858; Canvas V630; alerts Worker Cloudflare f3f60895, rollback 82890575)
 
 Kiko, 8 December 2026: approved rule R-LIVE-1 "Team message alerts" with the mockups at 15:07 UTC, and chose "A. Add it from Canvas Team Cue" at 16:02 UTC (thread "Make Cue messages instant via a messaging platform").

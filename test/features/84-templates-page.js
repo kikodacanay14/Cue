@@ -21,13 +21,13 @@ test('MT1 every template in the doc is listed with its journey step, sender and 
   assert.ok(R.list.filter(x => x.indoc).every(x => x.stage && x.sentBy && x.from), 'every doc template is in the map, by its exact key');
   deq(R.list.filter(x => !x.indoc).map(x => [x.key, x.status, x.stage]), ['Approval needed', 'Approved or rejected', 'Status changed', 'Supplier awarded', 'Your day', 'Announcement'].map((n, i) => ['T' + (i + 1) + ' ' + n, 'New draft', 'Team']));
   const c6 = R.list.find(x => x.key === 'C6 Cost estimate ready');
-  deq([c6.whoName, c6.stage, c6.sentBy, c6.status, c6.from, c6.attachments.map(a => a.name)], ['Clients', '3 Propose', 'Cue', 'Old wording', "Kiko's Gmail (kikodacanay@)", ['Cost estimate PDF']]);
+  deq([c6.whoName, c6.stage, c6.sentBy, c6.status, c6.from, c6.attachments.map(a => a.name)], ['Clients', '3 Propose', 'Cue', 'Review required', "Kiko's Gmail (kikodacanay@)", ['Cost estimate PDF']]);
   deq([R.list.find(x => x.key === 'C2 First follow-up').status, R.list.find(x => x.key === 'C2 Introduction').status], ['In use', 'Sent by hand']);
   deq(R.list.filter(x => x.channel === 'SMS').map(x => x.key), ['R1 SMS', 'R2 SMS', 'R5 SMS', 'R6 SMS', 'R7 SMS', 'R8 SMS']);
   const s1 = R.list.find(x => x.key === 'S1 Supplier accreditation request');
   assert.strictEqual(s1.button, '{{accreditation_form_url}}');
   assert.ok(s1.vars.indexOf('first_name') >= 0 && s1.vars.indexOf('accreditation_form_url') >= 0, 'the fill-ins it uses');
-  deq(R.statuses, ['In use', 'Old wording', 'Not built', 'New draft', 'Sent by hand']);
+  deq(R.statuses, ['In use', 'Review required', 'Not built', 'New draft', 'Sent by hand']);
   deq(t.log.bridge.map(b => b.action), ['message_templates'], 'one read, nothing written');
 });
 
