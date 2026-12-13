@@ -9,6 +9,7 @@
 // Each check run uses one Apps Script version (as a PC check's test deployment did); projects hold 200, so delete old ones in
 // the Apps Script project history now and then.
 import fs from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
@@ -126,6 +127,11 @@ if (mode === 'open') {
     const check = named(CHECK_DESC);
     if (check) {
       execFileSync('clasp', ['delete-deployment', check.deploymentId], {cwd: work, stdio: ['ignore','pipe','inherit']});
+      // Apps Script may list the deleted deployment briefly. Retry only the read.
+      for (const wait of [2000, 5000, 10000, 20000, 30000]) {
+        if (!named(CHECK_DESC)) break;
+        await delay(wait);
+      }
       if (named(CHECK_DESC)) fail('The temporary check deployment is still listed.');
     }
     summary('Temporary check deployment closed.');
