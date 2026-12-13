@@ -8,6 +8,7 @@ const CODE = fs.readdirSync(path.join(__dirname, '..', 'src')).filter(f => /\.gs
 const BRIDGE = vm.createContext({ console, JSON, Math, Date, Number, String, Object, Array, Error, RegExp });
 // Canvas V582: ZapBridge.gs names EML_ID_RE_ from EmailLessons.gs, which Apps Script loads before it (alphabetical order).
 vm.runInContext(String.raw`var EML_ID_RE_ = /^LSN-\d{4,6}$/;`, BRIDGE);
+vm.runInContext(String.raw`const GML_DATE_RE_ = /^\d{4}-\d{2}-\d{2}$/, GML_ID_RE_ = /^[0-9a-fA-F]{10,24}$/;`, BRIDGE);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'fixtures', 'ZapBridge.gs'), 'utf8'), BRIDGE);
 const bridgeCheck = (action, args) => { BRIDGE.__a = args; BRIDGE.__n = action; return vm.runInContext('zbValidate_(__a, ZB_ACTIONS_[__n].schema, "")', BRIDGE); };
 const URL = 'https://script.google.com/macros/s/AKfycbTEST_bridge-1/exec', SECRET = 'test-secret-not-real';
