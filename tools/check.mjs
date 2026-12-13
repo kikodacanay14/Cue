@@ -91,6 +91,13 @@ function lockedCopy(lock) {
   }`);
     if (instrumented === live) fail('Timing signal could not be installed');
     fs.writeFileSync(file, instrumented);
+    const checkFile = path.join(dir, 'src', 'CueCheck.gs');
+    const check = fs.readFileSync(checkFile, 'utf8');
+    fs.writeFileSync(checkFile, check.replace("  if (CUE_CHECK_FNS_.indexOf(fn)", `  if (fn === 'cueLiveTicket' && CUE_CHECK_FNS_.includes(fn)) {
+    try { return { ok: true, result: cueLiveTicket() }; }
+    catch (e) { return { ok: false, error: String(e.message) }; }
+  }
+  if (CUE_CHECK_FNS_.indexOf(fn)`));
   }
   const man = path.join(dir, 'src', 'appsscript.json'), m = JSON.parse(fs.readFileSync(man, 'utf8'));
   if (!m.webapp || m.webapp.access !== 'MYSELF' || m.webapp.executeAs !== 'USER_DEPLOYING') fail('appsscript.json webapp must be MYSELF / USER_DEPLOYING');
