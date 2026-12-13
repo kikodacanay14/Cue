@@ -9,6 +9,7 @@
 // Each check run uses one Apps Script version (as a PC check's test deployment did); projects hold 200, so delete old ones in
 // the Apps Script project history now and then.
 import fs from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
@@ -25,7 +26,9 @@ const confFile = SCRIPT && fs.existsSync(path.join('test', 'checks', SCRIPT + '.
 const conf = JSON.parse(fs.readFileSync(confFile, 'utf8'));
 const fail = m => { console.error('STOPPED: ' + m); process.exit(1); };
 const RUN_MINUTES = 45;                      // the door shuts by itself after this (check_finish works 30 minutes more)
-const CHECK_DESC = 'Cue check', OFF_DESC = 'Cue check off';
+const runId = process.env.GITHUB_RUN_ID, attempt = process.env.GITHUB_RUN_ATTEMPT;
+const isolated = /^\d+$/.test(runId || '') && /^\d+$/.test(attempt || '');
+const CHECK_DESC = isolated ? 'Cue check ' + runId + '-' + attempt : 'Cue check', OFF_DESC = 'Cue check off';
 
 function project(name) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), name + '-'));
@@ -120,6 +123,22 @@ if (mode === 'open') {
   out('url', 'https://script.google.com/macros/s/' + id + '/exec'); out('key', key);
   summary(`Cue check link open on Version ${v} until ${new Date(until).toISOString()} (writes only to ${conf.project_id}; ${conf.send === true ? 'may email the test addresses' : 'emails no one'}). Live /exec untouched.`);
 } else {
+  if (isolated) {
+    const check = named(CHECK_DESC);
+    if (check) {
+      execFileSync('clasp', ['delete-deployment', check.deploymentId], {cwd: work, stdio: ['ignore','pipe','inherit']});
+      // Apps Script may list the deleted deployment briefly. Retry only the read.
+      let absent = 0;
+      for (const wait of [2000, 5000, 10000, 15000, 20000, 30000, 30000]) {
+        await delay(wait);
+        absent = named(CHECK_DESC) ? 0 : absent + 1;
+        if (absent === 2) break;
+      }
+      if (absent < 2) fail('Could not confirm removal of the temporary check deployment.');
+    }
+    summary('Temporary check deployment closed.');
+    process.exit(0);
+  }
   const had = named(OFF_DESC);
   let offV = had && had.versionNumber;
   if (!offV) { offV = versionOf(lockedCopy({ fp: 'off', until: 1, pid: 'off', mail: 'off', send: 'no' }), OFF_DESC); point(OFF_DESC, offV); }
