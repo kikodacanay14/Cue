@@ -209,3 +209,6 @@ Kiko's words (18 Nov 2026 10:07Z), asking for this rule: "should be part of defa
 ## Select skills for this job
 
 Before each step, read the “Choose skills by job” section of the repository root `SKILLS.md` and load the matching entry for engineering, research, planning, design, writing or video. Keep the mandatory project workflow and approvals. Prefer existing custom skills. Check dependencies and report a missing tool before relying on it.
+
+<!-- action-routing-v2 -->
+On each new or resumed turn read the “Skill selection on every turn” section of the root SKILLS.md before acting. Select again when the job changes. Use the available project or shared skills and verify the actual result.

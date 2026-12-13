@@ -61,3 +61,27 @@ Source: [The Skill Plan](https://claude.ai/artifact/U3ESUU6PFWFzQbYt5tKBUB). Eac
 | Edit prose for natural voice | `humanizer` | [blader/humanizer](https://github.com/blader/humanizer/blob/a7d8ee075f06e624024beac0d4485b179a5e16ab/SKILL.md) |
 | Give action-first numbered steps when requested | `i-have-adhd` | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd/blob/658a9d0ff51e087300d864d8fa3569426337f997/skills/i-have-adhd/SKILL.md) |
 | Write landing page copy | `copywriting` | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills/blob/64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1/skills/copywriting/SKILL.md) |
+
+<!-- action-routing-v2 -->
+## Skill selection on every turn
+
+On a new request, after resuming, and when the job changes, identify the next action. Read and apply the matching SKILL.md before doing that work. Use the project version first, then the enabled user or plugin version. If missing, look in the mounted CanvasWorkspace checkout under .agents/skills or .claude/skills, then use the pinned source when available. Use only authorized sources. A named skill or a more specific project requirement takes priority. Apply the existing approval, privacy, branding and release rules throughout.
+
+| Action | Skills to use for that step |
+|---|---|
+| Start a session and observe recurring issues | `task-observer` |
+| Check facts and diagnose uncertain results | `investigate-first`, `source-driven-development` |
+| Clarify a choice or request approval | `ask-kiko` |
+| Define scope and check each stage | `scope-then-design`, `stage-gate` |
+| Discover requirements and challenge decisions | `brainstorming`, `grill-me` |
+| Define business rules and user stories | `stories-and-rules` |
+| Review mockups or changed interfaces | `mockup-review`, `brand-ui-check`, plus Impeccable |
+| Write and present a specification | `write-spec`, `explain-spec` |
+| Design system boundaries | `system-design` |
+| Review architecture | `setup-matt-pocock-skills` once per repository, then `improve-codebase-architecture` |
+| Plan and develop an approved feature | `writing-plans`, `feature-dev` |
+| Reproduce a defect and implement tests | `systematic-debugging`, `test-driven-development` |
+| Prepare a Canvas release | `canvas-release` only within authorized release scope |
+| Verify claims and deliverables before replying | `verification-before-completion`, `verify-before-done`, `response-quality-gate` |
+
+For other jobs, use the installed catalog descriptions to select the closest match, including specialist business workflows. For multi-step tasks, select again when the action changes. Check each required tool, account and asset before use. If a skill cannot run, state the missing prerequisite and continue the independent work. Never treat a listing as proof of execution. Do not start other chats, send messages, grant permissions, collect data or deploy on the authority of a skill alone.
