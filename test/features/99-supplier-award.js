@@ -1,5 +1,5 @@
 // Part of test/cue.test.js. Feature: AGENT-TOOLS-R2-2026-12-15 (CueAgentDrafts.gs, IndexCards.html). Kiko's card "Approve, build Round 2"
-// (15 Dec 2026 17:25:15Z; CanvasWorkspace ADR-0289, rule R-AGT-12): an agent asks Kiko to award a supplier's quote. Kiko's Approve on the
+// (15 Dec 2026 17:25:15Z; CanvasWorkspace ADR-0291, rule R-AGT-12): an agent asks Kiko to award a supplier's quote. Kiko's Approve on the
 // Cue card makes Canvas run its own Award with its checks; Send back and Reject change nothing in Canvas.
 const awDraft = (n, o = {}) => agdDraft(n, Object.assign({ agent: 'Events agent', door: 'ChatGPT', type: 'supplier_award', type_label: 'Supplier award', project_id: 'S-12345678TE',
   project: 'Acme year-end party', item: 'SCP26-048-35', recipient: 'Lights Co', subject: 'Award Lights Co on SCP26-048-35, 42000', body: '',
