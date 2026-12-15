@@ -1,5 +1,13 @@
 # Changelog
 
+## Cue 1.28.113: Supplier award card (not deployed)
+
+Kiko, 15 December 2026: approved the Round 2 agent tools on the card "Approve, build Round 2" (17:25:15Z; CanvasWorkspace ADR-0289,
+rule R-AGT-12). An agent can ask Kiko to award a supplier's quote; it arrives as a "Supplier award" agent draft card showing the
+project, scope, supplier, quote and amount. Approve makes Canvas run its own Award with its checks; Send back and Reject change
+nothing in Canvas. No Send, Edit or Rewrite on this card. Needs the Canvas release with CanvasWorkspace PR #911 before any card can
+appear. Tests: 1118/1118 (3 new, test/features/99-supplier-award.js).
+
 ## Cue 1.28.112: Open approved templates in Canvas (not deployed)
 
 Kiko, 13 December 2026. Auto-Send opens the matching template in the Canvas editor when Canvas offers it. Standalone Cue retains its existing editor. Unverified senders are marked Review required.
