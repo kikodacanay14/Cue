@@ -1101,15 +1101,21 @@ ZB_ACTIONS_.expense_edit = {
     const ch = {}, a = r.args, cols = Object.keys(ZB_GPT_EDIT_).map(k => ZB_GPT_EDIT_[k]);
     // AGENT-TOOLS-R3-2026-12-15 (R-AGT-14): the bridge runs as a Manager, and Canvas lets a Manager fix a paid request's payee,
     // stage, date or cost type. An agent asks Kiko instead (paid_expense_fix_request, a Cue card).
-    if (paidOf_(paidByRequest_(), a.request_id).rows.length) return { refused: a.request_id + ' is Paid. Ask Kiko with paid_expense_fix_request. Nothing was saved.' };
     const row = () => { const P = table_(SRC.SCOPES, 'Payment Request');
       return objects_(P, ['request id', 'scope id'].concat(cols), x => norm_(x[col_(P, 'request id')]) === norm_(a.request_id) && String(x[col_(P, 'scope id')]).trim() === a.scope_id)[0] || {}; };
-    // A change sent without its was-value takes the value Canvas holds now (the page does the same from what it loaded).
-    const was = row();
-    Object.keys(a.changes).forEach(k => { const c = a.changes[k], h = ZB_GPT_EDIT_[k];
-      ch[h] = { from: c.from != null ? c.from : String(was[h] == null ? '' : was[h]), to: c.to }; });
-    if (!Object.keys(ch).length) return { refused: 'Nothing to change. Nothing was saved.' };
-    let out; try { out = editPaymentRequest(r.project_id, a.scope_id, a.request_id, ch); } catch (e) { return zbGptRefusal_(e); }
+    // One lock holds the paid check and the edit (editPaymentRequest's own locked_ joins it), so a transfer recorded in between
+    // can't let an agent change a request that is now Paid.
+    let res; try { res = locked_(() => {
+      if (paidOf_(paidByRequest_(), a.request_id).rows.length) return { refused: a.request_id + ' is Paid. Ask Kiko with paid_expense_fix_request. Nothing was saved.' };
+      // A change sent without its was-value takes the value Canvas holds now (the page does the same from what it loaded).
+      const was = row();
+      Object.keys(a.changes).forEach(k => { const c = a.changes[k], h = ZB_GPT_EDIT_[k];
+        ch[h] = { from: c.from != null ? c.from : String(was[h] == null ? '' : was[h]), to: c.to }; });
+      if (!Object.keys(ch).length) return { refused: 'Nothing to change. Nothing was saved.' };
+      return { out: editPaymentRequest(r.project_id, a.scope_id, a.request_id, ch) };
+    }); } catch (e) { return zbGptRefusal_(e); }
+    if (res.refused) return res;
+    const out = res.out;
     const now = row();
     return { saved: true, request_id: a.request_id, scope_id: a.scope_id, skipped: (out && out.skipped) || [],
       was: Object.keys(a.changes).reduce((o, k) => { o[k] = ch[ZB_GPT_EDIT_[k]].from; return o; }, {}),
