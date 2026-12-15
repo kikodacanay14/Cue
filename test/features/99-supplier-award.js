@@ -53,5 +53,5 @@ test('AW3 the page: an award card shows project, scope, supplier, quote and amou
   const saved = Object.assign({}, v, { status: 'Done', agd: Object.assign({}, v.agd, { status: 'Saved', waiting: false, reason: 'Awarded Lights Co (quote ENT-26-048-12) on SCP26-048-35' }) });
   const hs = ctx.agdCardHtml(saved);
   assert.ok(/Awarded Lights Co/.test(hs) && !/data-act="agd-save"/.test(hs));
-  assert.ok(/if \(act === 'agd-save' && agdOf\(id\)\.type === 'supplier_award'\)/.test(page));
+  assert.ok(page.indexOf("if (act === 'agd-save' && /^(supplier_award|paid_expense_fix|bank_change)$/.test(agdOf(id).type || ''))") >= 0);
 });
