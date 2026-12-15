@@ -1,5 +1,16 @@
 # Changelog
 
+## Cue 1.28.114: Paid request fix and bank change cards (not deployed)
+
+Kiko, 15 December 2026: approved the Round 3 agent tools on the card "Approve, build Round 3" (18:09:20Z; CanvasWorkspace ADR-0292,
+rules R-AGT-13 to R-AGT-16). Two new agent draft cards, each with Approve, Send back and Reject only:
+- "Paid request fix": project, request, scope, paid amount, the agent's reason, and each field Now and Change to (payee, cost item,
+  payment stage, payment date required, cost type only). Approve makes Canvas re-check and run its own Edit request.
+- "Bank change": the payee, the account now (bank and last 4), and the new bank, account name and full account number for Kiko to
+  check. Approve makes Canvas re-check and save. Once the card is approved, rejected or sent back, Cue keeps the last 4 only.
+Needs the Canvas release with CanvasWorkspace PR #914 before any card can appear. Tests: 1122/1122 (4 new,
+test/features/99-agent-tools-r3.js; the award card test now checks the shared Approve line).
+
 ## Cue 1.28.113: Supplier award card (not deployed)
 
 Kiko, 15 December 2026: approved the Round 2 agent tools on the card "Approve, build Round 2" (17:25:15Z; CanvasWorkspace ADR-0291,

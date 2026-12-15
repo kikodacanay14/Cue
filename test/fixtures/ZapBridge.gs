@@ -1099,6 +1099,9 @@ ZB_ACTIONS_.expense_edit = {
       payment_date_required: zbFromTo_('string'), supplier_quotation: zbFromTo_('string') } } },
   run: (r) => {
     const ch = {}, a = r.args, cols = Object.keys(ZB_GPT_EDIT_).map(k => ZB_GPT_EDIT_[k]);
+    // AGENT-TOOLS-R3-2026-12-15 (R-AGT-14): the bridge runs as a Manager, and Canvas lets a Manager fix a paid request's payee,
+    // stage, date or cost type. An agent asks Kiko instead (paid_expense_fix_request, a Cue card).
+    if (paidOf_(paidByRequest_(), a.request_id).rows.length) return { refused: a.request_id + ' is Paid. Ask Kiko with paid_expense_fix_request. Nothing was saved.' };
     const row = () => { const P = table_(SRC.SCOPES, 'Payment Request');
       return objects_(P, ['request id', 'scope id'].concat(cols), x => norm_(x[col_(P, 'request id')]) === norm_(a.request_id) && String(x[col_(P, 'scope id')]).trim() === a.scope_id)[0] || {}; };
     // A change sent without its was-value takes the value Canvas holds now (the page does the same from what it loaded).
@@ -5375,6 +5378,35 @@ ZB_GPT_ONLY_.push('sync_review', 'sync_review_approve', 'ce_columns_save', 'ce_r
 ZB_GPT_ROLE_SAVES_.accounts.push('sync_review_approve', 'ce_columns_save', 'ce_requirement_images');
 ZB_GPT_ROLE_SAVES_.finance.push('collection_edit');
 ZB_GPT_ROLE_SAVES_.events.push('supplier_award_request');
+
+/* ---- AGENT-TOOLS-R3-2026-12-15 (MCP-15, MCP-16; rules R-AGT-13..16, ADR-0292; Round 3 spec approved 15 Dec 2026 18:09:20Z). Both
+ * make a Cue card (AgentDrafts.gs pfx and bkc); Canvas saves only on Kiko's Approve. ---- */
+const zbR3Card_ = what => (r, res) => res && res.refused ? { ok: false, rejected: true, error: res.refused }
+  : res && res.draft_id ? { ok: true, evidence: { draft_id: res.draft_id, status: res.status } } : { ok: false, error: 'the ' + what + ' card gave no answer' };
+const zbR3Fix_ = () => ({ type: 'object', fields: { from: { type: 'string', max: 500 }, to: { type: 'string', required: true, max: 500 } } });
+ZB_ACTIONS_.paid_expense_fix_request = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { agent: { type: 'string', required: true, nonBlank: true, max: 40 },
+    request_id: { type: 'string', required: true, re: /^AP-[A-Za-z0-9-]{3,40}$/ }, scope_id: { type: 'string', required: true, re: /^SCP\d{2}-\d{3,}-\d{2,}$/ },
+    reason: { type: 'string', required: true, nonBlank: true, max: 300 },
+    changes: { type: 'object', required: true, minKeys: 1, fields: { payee: zbR3Fix_(), cost_item: zbR3Fix_(), payment_stage: zbR3Fix_(),
+      payment_date_required: zbR3Fix_(), cost_type: zbR3Fix_() } } },
+  run: (r) => { try { return pfxAdd_(r.project_id, r.args); } catch (e) { return zbR1Refuse_(e); } },
+  check: zbR3Card_('paid request fix')
+};
+ZB_ACTIONS_.bank_change_request = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { agent: { type: 'string', required: true, nonBlank: true, max: 40 }, raketeer_no: { type: 'string', max: 40 }, supplier_id: { type: 'string', max: 40 },
+    old_last4: { type: 'string', re: /^\d{4}$/ },
+    bank: { type: 'string', required: true, nonBlank: true, max: 100 }, account_name: { type: 'string', required: true, nonBlank: true, max: 150 },
+    account_number: { type: 'string', required: true, nonBlank: true, max: 60 }, reason: { type: 'string', required: true, nonBlank: true, max: 300 } },
+  run: (r) => { try { return bkcAdd_(r.args); } catch (e) { return zbR1Refuse_(e); } },
+  check: zbR3Card_('bank change')
+};
+ZB_GPT_ACTIONS_.push('paid_expense_fix_request', 'bank_change_request');
+ZB_GPT_ONLY_.push('paid_expense_fix_request', 'bank_change_request');   // never through a signed Cue call
+ZB_GPT_ROLE_SAVES_.finance.push('paid_expense_fix_request', 'bank_change_request');
+ZB_GPT_ROLE_SAVES_.admin.push('bank_change_request');
 
 /* HELP-QA-2026-10-27 (Kiko 01:48Z "Can you store How to questions? and What is questions?", 02:00Z "Yes, Canvas tab", 02:34Z
  * "Yes, build it"; spec specs/help-qa-bank.md). The "Help Q&A" tab in the activity book holds How to and What is answers for

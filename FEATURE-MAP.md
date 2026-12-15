@@ -3,7 +3,7 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 88 server files, 1759 top-level names, 45 task kinds, 36 word checks before the
+Counts: 88 server files, 1763 top-level names, 45 task kinds, 36 word checks before the
 chat call, 19 background jobs in the 5-minute trigger, 121 page-to-server functions, 99 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
@@ -153,7 +153,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueAdmin.gs` | `number` | Job Runs, Triage rules | 0 | 0 | 5 | 11 |
 | `CueAdminCanvas.gs` | `mobile`, `run_now_list`, `run_now_send`, `sn_board`, `sn_items`, `sn_prepare`, `sn_send`, `subject` |  | 0 | 0 | 3 | 5 |
 | `CueAgent.gs` | `contains`, `from` |  | 1 | 0 | 1 | 7 |
-| `CueAgentDrafts.gs` | `asf_pct`, `description`, `event_date`, `msg_id`, `number`, `occurrence`, `requirement`, `status`, `subject` | Requests | 1 | 0 | 3 | 8 |
+| `CueAgentDrafts.gs` | `asf_pct`, `description`, `event_date`, `msg_id`, `number`, `occurrence`, `requirement`, `status`, `subject`, `suppliers` | Requests | 1 | 0 | 3 | 8 |
 | `CueAi.gs` |  | AI Runs | 1 | 1 | 38 | 3 |
 | `CueAlerts.gs` |  |  | 0 | 0 | 8 | 6 |
 | `CueAr.gs` | `crew_docs`, `crew_docs_job`, `crew_docs_make`, `crew_docs_send`, `number` | Requests | 0 | 0 | 5 | 4 |

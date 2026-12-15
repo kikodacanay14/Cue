@@ -626,6 +626,29 @@ Evidence: `test/features/99-supplier-award.js` AW1 to AW3 (synthetic, bridge cal
 Canvas `tools/test/agent-tools-r2.test.js`. Built: PR #546, not yet live in Cue. Manual gaps: the live check of a real award card in
 Kiko's browser is pending, and Cue's live deploy needs the PC check and Kiko's go.
 
+### CUE-062: An agent's paid request fix or bank change is a card; only Kiko's Approve makes Canvas save it
+
+**Status: APPROVED by Kiko, 15 Dec 2026 18:09:20Z**, on the card "Approve, build Round 3" in the "Add missing agent tools to
+Canvas MCP" thread (Round 3 spec, tools MCP-15 "fix paid expense" and MCP-16 "change bank details", each change needs Kiko's
+Cue tap, Kiko 15 Dec 2026 08:37Z and 08:39Z; option A: the card shows the full new account number). Canvas side: rules R-AGT-13
+to R-AGT-16 in CanvasWorkspace `docs/business-rules.md`, ADR-0292.
+
+- An agent's `paid_expense_fix_request` saves nothing in Canvas. It arrives in Cue as a "Paid request fix" agent draft card that
+  shows only the fields asked for, from the five Canvas lets be fixed on a paid request: payee, cost item, payment stage, payment
+  date required and cost type. Any other field in the draft is not shown and not sent.
+- An agent's `bank_change_request` saves nothing in Canvas. It arrives as a "Bank change" card showing the payee, the old account
+  (bank and last 4 only), the new bank, account name and full new account number, and the reason.
+- Both cards have Approve, Send back and Reject only. No Send, Edit or Rewrite, so these cards can never send an email.
+- Approve sends decision `save` once, with no lines. Only then does Canvas write the change. For a bank change Canvas first checks
+  that the old account on file still matches the card and refuses, changing nothing, if not; a change that does not read back is
+  marked Failed. Send back and Reject reach Canvas as themselves and change nothing.
+- The full new account number is kept on the card only while it waits for Kiko. Once the card is decided (in Cue or already in
+  Canvas), Cue keeps only the last 4.
+
+Evidence: `test/features/99-agent-tools-r3.js` R3-1 to R3-4 (synthetic, bridge calls checked against `test/fixtures/ZapBridge.gs`);
+Canvas `tools/test/agent-tools-r3.test.js`. Built: PR #547, not yet live in Cue. Manual gaps: the live check of real fix and bank
+cards in Kiko's browser is pending, and Cue's live deploy needs the PC check and Kiko's go.
+
 ### Ask Cue chat provider (3 December 2026)
 
 Ask Cue uses GPT for the main and tutor conversations, including read-only lookups and the structured reply passed to Cue’s existing approval cards. Kiko may explicitly restore the earlier chat route with the CUE_CHAT_PROVIDER script property set to Claude. Other specialist calls retain their own configuration.
