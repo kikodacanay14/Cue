@@ -18,7 +18,11 @@ const CUE_AGD_STATUS_ = { 'Waiting for Kiko': 'Needs you', Sending: 'Sending', S
   'Sent back': 'Closed', Dropped: 'Closed', Unread: 'Needs you', Read: 'Done', Replied: 'Done' };   // Replied: Kiko's card "Updates plus replies"   // AGENT-UPDATE-2026-11-13: an agent's update
 const CUE_AGD_TYPES_ = ['fsa_send', 'ar_send', 'payment_sent', 'invoice_request', 'invoice_chaser', 'ar_chaser', 'signature_chaser', 'accreditation_chaser', 'rfp', 'requirements', 'update',
   'client_question',   // CLIENT-QUESTION-2026-11-18: goes from Kiko's Gmail on his Send (CueRfpSend.gs), a reply-all when the client's thread is known
-  'billing_invoice', 'billing_invoice_change', 'billing_invoice_reissue', 'billing_invoice_sent'];   // BI-AGENT-2026-12-08: Kiko's Approve makes Canvas number, save and file it
+  'billing_invoice', 'billing_invoice_change', 'billing_invoice_reissue', 'billing_invoice_sent',
+  'supplier_award'];   // AGENT-TOOLS-R2-2026-12-15 (CanvasWorkspace ADR-0291, Kiko card "Approve, build Round 2"): Kiko's Approve makes Canvas award the quote
+/** AGENT-TOOLS-R2-2026-12-15: the award an agent asks for, as Canvas sends it. Pure: the tests call it. */
+const cueAgdAwd_ = w => { if (!w || typeof w !== 'object') return null;
+  return { scope_id: cueStr_(w.scope_id, 40), entry_id: cueStr_(w.entry_id, 40), supplier: cueStr_(w.supplier, 200), amount: cueStr_(w.amount, 40), result: cueStr_(w.result, 600) }; };   // BI-AGENT-2026-12-08: Kiko's Approve makes Canvas number, save and file it
 /* BI-AGENT-2026-12-08 (Kiko 8 Dec 2026 06:21:26Z "A A A A B", 06:28:31Z "Approve, build it"; CanvasWorkspace ADR-0282). An agent prepares a
  * billing invoice draft; the card shows Canvas's preview. Approve (decision save) makes Canvas number the invoice, save the BI row, build
  * and file the PDF. Kiko may edit the fields an agent may set first; only the fields he changed go to Canvas. Nothing is emailed. */
@@ -93,6 +97,7 @@ function cueAgdFrom_(d) {
     recipient: cueStr_(d.recipient, 300), subject: cueStr_(d.subject, 250), body: cueStr_(d.body, 6000), lines, created: cueStr_(d.created, 30),
     reply_by: /^\d{4}-\d{2}-\d{2}$/.test(String(d.reply_by || '')) ? String(d.reply_by) : '',   // RFQ-REPLY-BY-2026-12-01: an RFP's reply-by date
     invoice: cueAgdBil_(d.type) ? cueAgdInv_(d.invoice) : null,   // BI-AGENT-2026-12-08
+    award: d.type === 'supplier_award' ? cueAgdAwd_(d.award) : null,   // AGENT-TOOLS-R2-2026-12-15
     status: cueStr_(d.status, 40), decided: cueStr_(d.decided, 30), sent: cueStr_(d.sent, 30), gmail_thread: cueStr_(d.gmail_thread, 40), note: cueStr_(d.note, 6000), reason: cueStr_(d.reason, 600),
     handover: d.type === 'update' ? cueAgdHand_(d.handover) : null,   // AGENT-UPDATE-2026-11-13
     approval_check: d.type === 'update' ? cueAgdApCheck_(d.approval_check) : null,   // REQ-APPROVAL-12A-2026-11-18
@@ -361,8 +366,8 @@ function cueAgdLine_(a) {
   const st = a.status;
   if (st === 'Sent') return 'Sent' + (a.recipient ? ' to ' + a.recipient : '') + '.';
   if (st === 'Saved') return 'Saved to Canvas. ' + (a.reason || '');
-  if (cueAgdBil_(a.type)) {   // BI-AGENT-2026-12-08: an invoice is saved, never sent
-    if (st === 'Sending') return 'Approved. Canvas is saving the invoice.';
+  if (cueAgdBil_(a.type) || a.type === 'supplier_award') {   // BI-AGENT-2026-12-08: an invoice is saved, never sent; AGENT-TOOLS-R2-2026-12-15: so is an award
+    if (st === 'Sending') return a.type === 'supplier_award' ? 'Approved. Canvas is awarding the quote.' : 'Approved. Canvas is saving the invoice.';
     if (st === 'Failed') return 'Failed: ' + (a.reason || 'Canvas gave no reason') + '.';
     if (st === 'Rejected') return 'Rejected. Nothing was saved.';
   }
@@ -453,6 +458,7 @@ function cueAgdView_(s) {
     recipient: a.recipient, subject: a.subject, body: a.body, lines: a.lines || [], created: a.created, status: a.status, decided: a.decided, sent: a.sent,
     reply_by: a.reply_by || '',   // RFQ-REPLY-BY-2026-12-01
     invoice: a.invoice || null,   // BI-AGENT-2026-12-08
+    award: a.award || null,   // AGENT-TOOLS-R2-2026-12-15
     gmail_url: /^[0-9a-f]{8,24}$/.test(String(a.gmail_thread || '')) ? 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(cueMe_()) + '#all/' + a.gmail_thread : '',
     note: a.note, reason: a.reason, edited: !!a.edited, rewritten: !!a.rewritten, waiting: a.status === 'Waiting for Kiko', unread: a.status === 'Unread', handover: a.handover || null,
     // The inquiry's own email in Gmail, so its attachments open from the Project Intake card. Built only from an exact Gmail message id.
@@ -567,8 +573,10 @@ function cueAgdDecide_(id, o) {
     if (!(dec === 'reply' && (a.status === 'Read' || a.status === 'Replied')) && a.status !== (a.type === 'update' ? 'Unread' : 'Waiting for Kiko')) throw new Error('This ' + (a.type === 'update' ? 'update' : 'draft') + ' is ' + a.status + ' in Canvas, not waiting for you.');
     if (L.s.status === 'Sending') throw new Error('Cue is already passing this draft to Canvas.');
     const bil = cueAgdBil_(a.type);   // BI-AGENT-2026-12-08: Approve on an invoice card is decision save
-    if (dec === 'save' && a.type !== 'requirements' && !bil) throw new Error('Only a requirements list is saved, or a billing invoice approved.');
-    if (dec === 'send' && (a.type === 'requirements' || bil)) throw new Error(bil ? 'A billing invoice is approved, not sent.' : 'A requirements list is saved, not sent.');
+    const awd = a.type === 'supplier_award';   // AGENT-TOOLS-R2-2026-12-15: Approve on an award card is decision save
+    if (dec === 'save' && a.type !== 'requirements' && !bil && !awd) throw new Error('Only a requirements list is saved, or a billing invoice or supplier award approved.');
+    if (dec === 'send' && (a.type === 'requirements' || bil || awd)) throw new Error(bil ? 'A billing invoice is approved, not sent.' : awd ? 'A supplier award is approved, not sent.' : 'A requirements list is saved, not sent.');
+    if (awd && dec === 'save' && o.lines != null) throw new Error('A supplier award has no lines to save.');
     if (bil && dec === 'save' && o.invoice != null) {
       if (a.type !== 'billing_invoice' && a.type !== 'billing_invoice_change') throw new Error('Only a new invoice or an invoice change can be edited.');
       a.inv_edits = cueAgdInvEdits_(o.invoice, (a.invoice || {}).preview);
@@ -605,7 +613,7 @@ function cueAgdDecide_(id, o) {
   if (note) args.note = note;
   if (dec === 'send') { if (a.type !== 'fsa_send' && a.type !== 'ar_send') args.subject = a.subject; args.body = a.body; }
   if (dec === 'save' && cueAgdBil_(a.type)) { if (a.inv_edits && Object.keys(a.inv_edits).length) args.invoice = a.inv_edits; }   // BI-AGENT-2026-12-08
-  else if (dec === 'save') args.lines = (selectedForSave || a.lines).map(l => ({ item: l.item, description: l.description, qty: l.qty, occurrence: l.occurrence, unit_cost: l.unit_cost, section: l.section }));
+  else if (dec === 'save' && a.type !== 'supplier_award') args.lines = (selectedForSave || a.lines).map(l => ({ item: l.item, description: l.description, qty: l.qty, occurrence: l.occurrence, unit_cost: l.unit_cost, section: l.section }));
   let res = null, err = '';
   try { res = cueBridge_(s, 'agent_draft_decide', args) || {}; } catch (e) { err = cueStr_((e && e.message) || e, 500); }
   let line = '';
@@ -621,6 +629,7 @@ function cueAgdDecide_(id, o) {
       const d = cueAgdFrom_(Object.assign({}, t.agd, res.draft || {}, { body: t.agd.body, lines: res.draft && res.draft.lines ? res.draft.lines : (selectedForSave || t.agd.lines), subject: t.agd.subject }));
       ['status', 'decided', 'sent', 'gmail_thread', 'note', 'reason', 'recipient'].forEach(f => { t.agd[f] = d[f]; });
       if (d.invoice) t.agd.invoice = d.invoice;   // BI-AGENT-2026-12-08
+      if (d.award) t.agd.award = d.award;   // AGENT-TOOLS-R2-2026-12-15
       if (selectedForSave) t.agd.lines = d.lines;
       if (note && !t.agd.note) t.agd.note = note;
       // Canvas's own reply list wins when it sends one; otherwise add this reply to what the card had, keeping a 1.28.68 reply that

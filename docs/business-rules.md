@@ -609,6 +609,23 @@ bridge calls checked against `test/fixtures/ZapBridge.gs`); Canvas `tools/test/e
 Manual gaps: the live screen check is pending, and nothing picks routes up yet (the n8n pickup was never built; Email
 Intake moves to GPT, Kiko 3 Dec 2026 03:16:21Z), so a saved route waits until that pickup exists.
 
+### CUE-061: An agent's supplier award request is a card; only Kiko's Approve makes Canvas award, and nothing is emailed
+
+**Status: APPROVED by Kiko, 15 Dec 2026 17:25:15Z**, on the card "Approve, build Round 2" in the "Add missing agent tools to
+Canvas MCP" thread (Round 2 spec, tool MCP-11 "supplier award allowed with Cue tap", Kiko 15 Dec 2026 08:37Z). Canvas side: rule
+R-AGT-12 in CanvasWorkspace `docs/business-rules.md`, ADR-0291 (live in Canvas V648, 15 Dec 2026 19:48Z).
+
+- An agent's `supplier_award_request` saves nothing in Canvas. It arrives in Cue as a "Supplier award" agent draft card showing the
+  project, scope, supplier, quote and amount.
+- The card has Approve, Send back and Reject only. No Send, Edit or Rewrite, so an award card can never send an email.
+- Approve sends decision `save` once, with no lines. Canvas then runs its own Award inside one lock and checks again that the scope
+  has no current award and that the quote still matches what the card showed; if not, Canvas refuses and nothing changes.
+- Send back and Reject reach Canvas as themselves and change no award.
+
+Evidence: `test/features/99-supplier-award.js` AW1 to AW3 (synthetic, bridge calls checked against `test/fixtures/ZapBridge.gs`);
+Canvas `tools/test/agent-tools-r2.test.js`. Built: PR #546, not yet live in Cue. Manual gaps: the live check of a real award card in
+Kiko's browser is pending, and Cue's live deploy needs the PC check and Kiko's go.
+
 ### Ask Cue chat provider (3 December 2026)
 
 Ask Cue uses GPT for the main and tutor conversations, including read-only lookups and the structured reply passed to Cue’s existing approval cards. Kiko may explicitly restore the earlier chat route with the CUE_CHAT_PROVIDER script property set to Claude. Other specialist calls retain their own configuration.
