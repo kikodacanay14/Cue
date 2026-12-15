@@ -1929,7 +1929,7 @@
     } else if (r.status === 'Sending') h += '<div class="small muted" style="margin-top:6px">Passing it to Canvas…</div>';
     return h + '</div>';
   }
-  // AGENT-TOOLS-R2-2026-12-15 (CanvasWorkspace ADR-0289, R-AGT-12): an agent asks Kiko to award a supplier's quote.
+  // AGENT-TOOLS-R2-2026-12-15 (CanvasWorkspace ADR-0291, R-AGT-12): an agent asks Kiko to award a supplier's quote.
   // Approve makes Canvas run its own Award (with its checks); Send back and Reject change nothing in Canvas.
   function agdAwdHtml(r) {
     var A = r.agd || {}, id = esc(r.id), wait = A.waiting && r.status !== 'Sending', W = A.award || {}, pill = AGD_PILL[A.status] || ['', A.status || ''];

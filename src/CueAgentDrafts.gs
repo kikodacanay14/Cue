@@ -19,7 +19,7 @@ const CUE_AGD_STATUS_ = { 'Waiting for Kiko': 'Needs you', Sending: 'Sending', S
 const CUE_AGD_TYPES_ = ['fsa_send', 'ar_send', 'payment_sent', 'invoice_request', 'invoice_chaser', 'ar_chaser', 'signature_chaser', 'accreditation_chaser', 'rfp', 'requirements', 'update',
   'client_question',   // CLIENT-QUESTION-2026-11-18: goes from Kiko's Gmail on his Send (CueRfpSend.gs), a reply-all when the client's thread is known
   'billing_invoice', 'billing_invoice_change', 'billing_invoice_reissue', 'billing_invoice_sent',
-  'supplier_award',   // AGENT-TOOLS-R2-2026-12-15 (CanvasWorkspace ADR-0289, Kiko card "Approve, build Round 2"): Kiko's Approve makes Canvas award the quote
+  'supplier_award',   // AGENT-TOOLS-R2-2026-12-15 (CanvasWorkspace ADR-0291, Kiko card "Approve, build Round 2"): Kiko's Approve makes Canvas award the quote
   'paid_expense_fix', 'bank_change'];   // AGENT-TOOLS-R3-2026-12-15 (CanvasWorkspace ADR-0292, Kiko card "Approve, build Round 3"): Kiko's Approve makes Canvas save the fix
 /** AGENT-TOOLS-R3-2026-12-15: the two Round 3 cards. Approve is decision save; nothing is emailed. */
 const cueAgdR3_ = t => t === 'paid_expense_fix' || t === 'bank_change';

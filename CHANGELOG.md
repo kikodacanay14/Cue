@@ -13,7 +13,7 @@ test/features/99-agent-tools-r3.js; the award card test now checks the shared Ap
 
 ## Cue 1.28.113: Supplier award card (not deployed)
 
-Kiko, 15 December 2026: approved the Round 2 agent tools on the card "Approve, build Round 2" (17:25:15Z; CanvasWorkspace ADR-0289,
+Kiko, 15 December 2026: approved the Round 2 agent tools on the card "Approve, build Round 2" (17:25:15Z; CanvasWorkspace ADR-0291,
 rule R-AGT-12). An agent can ask Kiko to award a supplier's quote; it arrives as a "Supplier award" agent draft card showing the
 project, scope, supplier, quote and amount. Approve makes Canvas run its own Award with its checks; Send back and Reject change
 nothing in Canvas. No Send, Edit or Rewrite on this card. Needs the Canvas release with CanvasWorkspace PR #911 before any card can
