@@ -848,6 +848,8 @@ function zbGptDoorRun_(raw, now, seen) {
   if (seen.role) {   // AGENT-ROLE-KEYS-2026-12-15 (R-AGT-1): a role key opens every read and its own role's saves
     if (!zbGptIsRead_(r.action) && (ZB_GPT_ROLE_SAVES_[seen.role] || []).indexOf(String(r.action)) < 0)
       return zbOut_('Rejected', r, { error: "This key's role (" + zbGptRoleName_(seen.role) + ") can't use " + String(r.action).slice(0, 60) + '. Nothing was saved.' });
+    const argBad = zbGptRoleArgsBad_(seen.role, String(r.action), r.args);   // AGENT-RESTRICTIONS-2026-12-16 (R-AGT-18)
+    if (argBad) return zbOut_('Rejected', r, { error: argBad });
   }
   seen.ro = which === 'read';
   const fbad = zbGptFiles_(r); if (fbad) return zbOut_('Rejected', r, { error: fbad });
@@ -4157,7 +4159,10 @@ ZB_ACTIONS_.request_bank_set = {
   check: (r, res) => zbRefusedOr_(res, () => res && res.saved && res.now && res.now.account_last4 === '•••• ' + zbBcLast4_(r.args.account_number)
     ? { ok: true, evidence: { payment_request_id: res.payment_request_id, rows: res.rows, proof: res.proof } } : { ok: false, error: 'the account did not read back' })
 };
-function zbBcRequestBank_(r, proj) {
+/** opt (AGENT-RESTRICTIONS-2026-12-16, R-AGT-19): dry = run every check and save nothing; proofUrl = the authorization file is
+ *  already in Drive (Kiko's Approve on a request bank card); by = who saved it, for ALT ACCOUNT SAVED. */
+function zbBcRequestBank_(r, proj, opt) {
+  opt = opt || {};
   const a = r.args, pid = proj.id, rid = String(a.payment_request_id).trim(), no = zbDigits_(a.account_number);
   const fail = m => ({ refused: m + ' Nothing was saved.' });
   if (no.length < 6) return fail('Send the full account number (6 digits or more).');
@@ -4181,9 +4186,10 @@ function zbBcRequestBank_(r, proj) {
     }
     const fx = {}; X.rows.forEach(n => { fx[n] = sh.getRange(n, 1, 1, Math.max(PR.head.length, 1)).getFormulas()[0]; });
     if (X.rows.some(n => bankCols.concat([cName, cNo]).some(c => fx[n][c]))) return fail(rid + '\'s bank cells hold a formula.');
-    const f = a.files[0], up = zbBcSaveFile_(pid, 'Payment Authorizations', f, rid + ' authorization');
+    if (opt.dry) return { ok: true, payment_request_id: rid, was, from_last4: X.shown ? zbBcLast4_(X.shown.no) : '', supplier: X.supplier };
+    const up = opt.proofUrl ? { url: opt.proofUrl } : zbBcSaveFile_(pid, 'Payment Authorizations', a.files[0], rid + ' authorization');
     const cProof = zbBcEnsureCol_(PR, ZB_BC_ALT_.proof), cSaved = zbBcEnsureCol_(PR, ZB_BC_ALT_.saved), cConf = zbBcEnsureCol_(PR, ZB_BC_ALT_.confirmed);
-    const cRid = PR.head.indexOf('request id'), saved = 'ChatGPT, ' + zbBcDay_();
+    const cRid = PR.head.indexOf('request id'), saved = (opt.by || 'ChatGPT') + ', ' + zbBcDay_();
     X.rows.forEach(n => auditEdit_(sh, n));
     const put = (n, c, v) => sh.getRange(n, c + 1).setValue(v);
     X.rows.forEach(n => {
@@ -4200,7 +4206,7 @@ function zbBcRequestBank_(r, proj) {
     }
     X = zbBcRequest_(pid, rid);
     const now = X.own ? zbBcView_(X.own.bank, X.own.name, X.own.no) : null;
-    try { logScope_('Alternate account saved', pid, '', rid + ': ' + [now && now.bank, now && now.account_last4].filter(Boolean).join(' ') + ' from ChatGPT; authorization ' + up.url); } catch (e) { /* logging never blocks */ }
+    try { logScope_('Alternate account saved', pid, '', rid + ': ' + [now && now.bank, now && now.account_last4].filter(Boolean).join(' ') + ' from ' + (opt.by || 'ChatGPT') + '; authorization ' + up.url); } catch (e) { /* logging never blocks */ }
     return { saved: true, payment_request_id: rid, rows: X.rows.length, was, now, proof: up.url, supplier: X.supplier,
       note: 'This request only. The supplier\'s own account is unchanged. Confirm the account by phone with ' + (X.supplier || 'the supplier') + ' before paying; Kiko marks it confirmed on the payment card.' };
   });
@@ -4824,16 +4830,30 @@ ZB_GPT_ACTIONS_.push('checklist_save');
  * saves. Kiko's ChatGPT key (GPT_DOOR_KEY) keeps every tool; the read-only key keeps reads only. A save in no role's list stays
  * with Kiko's key. */
 const ZB_GPT_ROLE_PROPS_ = { accounts: 'GPT_DOOR_ROLE_ACCOUNTS', events: 'GPT_DOOR_ROLE_EVENTS', admin: 'GPT_DOOR_ROLE_ADMIN', finance: 'GPT_DOOR_ROLE_FINANCE' };
+// AGENT-RESTRICTIONS-2026-12-16 (Kiko's restrictions table 16 Dec 2026 04:40Z; card "Approve all 6 fixes" 04:47:55Z; R-AGT-17..22,
+// ADR-0295): Events lost scope_edit (existing scopes change in Canvas only); Accounts lost crm_log, crm_followup, crm_lead and
+// client_add (CRM is out for agents); Finance's request_bank_set became request_bank_change_request (a Cue card); every role key
+// got draft_add (emails are drafts for Kiko). Kiko's own ChatGPT key keeps every tool.
 const ZB_GPT_ROLE_SAVES_ = {
   accounts: ['ce_update_costs', 'add_requirement_lines', 'save_ce_requirements', 'ce_save_version', 'intake_add_project', 'intake_add_lines',
-    'intake_save_costs', 'intake_remove', 'crm_log', 'crm_followup', 'crm_lead', 'client_add', 'ce_sub_item_edit', 'ce_active_set'],
-  events: ['gate_pass_save', 'gate_pass_make', 'scope_add', 'scope_edit', 'entry_add', 'entry_edit', 'timeline_time_save', 'timeline_row_delete',
-    'timeline_row_save', 'project_task_save', 'project_timeline_task_save', 'checklist_save', 'checklist_review'],
+    'intake_save_costs', 'intake_remove', 'ce_sub_item_edit', 'ce_active_set', 'draft_add'],
+  events: ['gate_pass_save', 'gate_pass_make', 'scope_add', 'entry_add', 'entry_edit', 'timeline_time_save', 'timeline_row_delete',
+    'timeline_row_save', 'project_task_save', 'project_timeline_task_save', 'checklist_save', 'checklist_review', 'draft_add'],
   admin: ['supplier_add', 'supplier_merge', 'supplier_merge_undo', 'supplier_findings_add', 'supplier_contact_edit', 'supplier_contact_add',
-    'freelancer_add', 'freelancer_edit', 'supplier_accreditation_set'],
+    'freelancer_add', 'freelancer_edit', 'supplier_accreditation_set', 'draft_add'],
   finance: ['expense_add', 'expense_edit', 'attach_request_evidence', 'unlink_request_evidence', 'collection_add', 'collection_receipt_make',
-    'bir_add', 'request_bank_set', 'payee_bank_fill']
+    'bir_add', 'request_bank_change_request', 'payee_bank_fill', 'draft_add']
 };
+// R-AGT-18: an Events role key's entry_edit only swaps the quotation file (supplier_quotation); the old file stays in Drive.
+const ZB_GPT_ROLE_ONLY_ARGS_ = { events: { entry_edit: { changes: ['supplier_quotation'] } } };
+function zbGptRoleArgsBad_(role, action, args) {
+  const rule = (ZB_GPT_ROLE_ONLY_ARGS_[role] || {})[action]; if (!rule) return '';
+  const bad = Object.keys(rule).map(k => {
+    const v = (args || {})[k], keys = v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v) : null;
+    return !keys || !keys.length || keys.some(x => rule[k].indexOf(x) < 0) ? k : '';
+  }).filter(Boolean)[0];
+  return bad ? "This key's role (" + zbGptRoleName_(role) + ') can only change ' + rule[bad].join(', ') + ' with ' + action + '. Nothing was saved.' : '';
+}
 const ZB_GPT_ROLE_NAMES_ = { accounts: 'Accounts', events: 'Events', admin: 'Admin', finance: 'Finance' };
 function zbGptRoleName_(k) { return ZB_GPT_ROLE_NAMES_[k] || String(k || ''); }
 // Only an error that says "Nothing was saved." is a refusal; any other error is thrown on, so the ledger marks the call Uncertain
@@ -5413,6 +5433,20 @@ ZB_GPT_ACTIONS_.push('paid_expense_fix_request', 'bank_change_request');
 ZB_GPT_ONLY_.push('paid_expense_fix_request', 'bank_change_request');   // never through a signed Cue call
 ZB_GPT_ROLE_SAVES_.finance.push('paid_expense_fix_request', 'bank_change_request');
 ZB_GPT_ROLE_SAVES_.admin.push('bank_change_request');
+
+/* ---- AGENT-RESTRICTIONS-2026-12-16 (R-AGT-19, ADR-0295): an agent's switch of one unpaid payment request to another account is a
+ * Cue card. request_bank_change_request runs request_bank_set's checks, files the authorization in the project's Admin folder ›
+ * Payment Authorizations now, and adds a bank_change card (target "request"); Canvas writes the account only on Kiko's Approve
+ * (bkcReqApprove_, AgentDrafts.gs). request_bank_set stays with Kiko's own ChatGPT key. ---- */
+ZB_ACTIONS_.request_bank_change_request = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: Object.assign({ agent: { type: 'string', required: true, nonBlank: true, max: 40 }, reason: { type: 'string', max: 300 } },
+    ZB_ACTIONS_.request_bank_set.schema),
+  run: (r, proj) => { try { return bkcReqAdd_(r, proj); } catch (e) { return zbR1Refuse_(e); } },
+  check: zbR3Card_('request bank change')
+};
+ZB_GPT_ACTIONS_.push('request_bank_change_request');
+ZB_GPT_ONLY_.push('request_bank_change_request');   // never through a signed Cue call
 
 /* HELP-QA-2026-10-27 (Kiko 01:48Z "Can you store How to questions? and What is questions?", 02:00Z "Yes, Canvas tab", 02:34Z
  * "Yes, build it"; spec specs/help-qa-bank.md). The "Help Q&A" tab in the activity book holds How to and What is answers for
