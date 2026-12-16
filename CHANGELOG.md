@@ -1,6 +1,6 @@
 # Changelog
 
-## Cue 1.28.114: Paid request fix and bank change cards (not deployed)
+## Cue 1.28.114: Paid request fix and bank change cards (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
 
 Kiko, 15 December 2026: approved the Round 3 agent tools on the card "Approve, build Round 3" (18:09:20Z; CanvasWorkspace ADR-0292,
 rules R-AGT-13 to R-AGT-16). Two new agent draft cards, each with Approve, Send back and Reject only:
@@ -11,7 +11,7 @@ rules R-AGT-13 to R-AGT-16). Two new agent draft cards, each with Approve, Send 
 Needs the Canvas release with CanvasWorkspace PR #914 before any card can appear. Tests: 1122/1122 (4 new,
 test/features/99-agent-tools-r3.js; the award card test now checks the shared Approve line).
 
-## Cue 1.28.113: Supplier award card (not deployed)
+## Cue 1.28.113: Supplier award card (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
 
 Kiko, 15 December 2026: approved the Round 2 agent tools on the card "Approve, build Round 2" (17:25:15Z; CanvasWorkspace ADR-0291,
 rule R-AGT-12). An agent can ask Kiko to award a supplier's quote; it arrives as a "Supplier award" agent draft card showing the
@@ -19,7 +19,7 @@ project, scope, supplier, quote and amount. Approve makes Canvas run its own Awa
 nothing in Canvas. No Send, Edit or Rewrite on this card. Needs the Canvas release with CanvasWorkspace PR #911 before any card can
 appear. Tests: 1118/1118 (3 new, test/features/99-supplier-award.js).
 
-## Cue 1.28.112: Open approved templates in Canvas (not deployed)
+## Cue 1.28.112: Open approved templates in Canvas (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
 
 Kiko, 13 December 2026. Auto-Send opens the matching template in the Canvas editor when Canvas offers it. Standalone Cue retains its existing editor. Unverified senders are marked Review required.
 
