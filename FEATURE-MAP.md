@@ -3,7 +3,7 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 88 server files, 1763 top-level names, 45 task kinds, 36 word checks before the
+Counts: 88 server files, 1764 top-level names, 45 task kinds, 36 word checks before the
 chat call, 19 background jobs in the 5-minute trigger, 121 page-to-server functions, 99 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
@@ -285,6 +285,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueCanvasFind_` | `CueCanvas.gs` | 7 |
 | `cueDrive_` | `CueFiles.gs` | 7 |
 | `cueKind_` | `CueSweep.gs` | 7 |
+| `cueLiteralCell_` | `CueText.gs` | 7 |
 | `cueRunLeased_` | `Cue.gs` | 7 |
 | `cueWords_` | `Cue.gs` | 7 |
 | `CUE_TABS_` | `Cue.gs` | 6 |

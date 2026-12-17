@@ -253,7 +253,7 @@ function cueMsgrPeople_() {
 }
 function cueMsgrPersonSave_(p) {
   const sh = cueMsgrPeopleTab_(), row = [p.psid, p.email, p.name, p.last, p.chat || ''];
-  if (p.row) sh.getRange(p.row, 1, 1, row.length).setValues([row]); else { sh.appendRow(row); p.row = sh.getLastRow(); }
+  if (p.row) sh.getRange(p.row, 1, 1, row.length).setValues([row.map(cueLiteralCell_)]); else { sh.appendRow(row.map(cueLiteralCell_)); p.row = sh.getLastRow(); }
   return p;
 }
 /** Name and gender from Meta (needs the profile permissions); {} when Meta does not answer. */

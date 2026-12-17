@@ -212,7 +212,7 @@ function cueTriageTeach(sender, rule, why) {
   const who = String(sender || '').trim().toLowerCase();
   if (!(cueEmail_(who) || /^@[^\s@]+\.[a-z]{2,}$/i.test(who))) throw new Error('That is not an email address.');
   if (CUE_TRIAGE_RULES_.indexOf(rule) < 0) throw new Error('Unknown rule.');
-  cueSheet_('Triage rules').appendRow([who, rule, new Date(cueNow_()), cueStr_(why, 200)]);
+  cueSheet_('Triage rules').appendRow([who, rule, new Date(cueNow_()), cueStr_(why, 200)].map(cueLiteralCell_));
   return { sender: who, rule };
 }
 
@@ -223,7 +223,7 @@ function cueTriageCommit_(ctx, items) {
   const sh = cueSheet_('Triage log'), t = new Date(cueNow_()), run = (ctx && ctx.s && ctx.s.id) || '';
   const lines = [].concat.apply([], (items || []).map(l => (l.skipped ? l.skipped.map(x => Object.assign({ group: 'skip', to: x.sender, summary: x.why }, x)) : [l])));
   const shown = {};
-  lines.forEach(l => { shown[l.key] = 1; sh.appendRow([t, String(l.key).replace(/^inbox:/, ''), l.thread_id, l.to, cueStr_(l.subject, 200), l.group, cueStr_(l.summary || l.why, 300), run]); });
+  lines.forEach(l => { shown[l.key] = 1; sh.appendRow([t, String(l.key).replace(/^inbox:/, ''), l.thread_id, l.to, cueStr_(l.subject, 200), l.group, cueStr_(l.summary || l.why, 300), run].map(cueLiteralCell_)); });
   // Lines the batch's caps left out ("wait for tomorrow") are not logged; the window stops just before the oldest of them.
   const left = ((ctx && ctx.inbox_found) || []).filter(l => !shown[l.key]).map(l => l.ms).filter(Number);
   const next = left.length ? Math.min.apply(null, left) - 1 : ((ctx && ctx.inbox_until) || cueNow_());

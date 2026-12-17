@@ -199,7 +199,7 @@ function cueSave_(sh, row, s) {
   const m = s.metrics || {};
   sh.getRange(row, 1, 1, CUE_TABS_.Requests.length).setValues([[s.id, new Date(s.created), s.status, s.stage, String(s.text || '').slice(0, 2000),
     m.ai_calls || 0, m.seconds_to_card == null ? '' : m.seconds_to_card, m.seconds_total == null ? '' : m.seconds_total, m.flag || '',
-    new Date(cueNow_())].concat(parts)]);
+    new Date(cueNow_())].concat(parts).map(cueLiteralCell_)]);
 }
 // CUE-NO-REPEAT-2026-11-03 (Kiko 3 Nov 2026: "The redundant messages. You see the message in the thread, you see the message in the main
 // chat, and then after a while, you see it again"; earlier "Remove the duplicates, Do not Flood details that are not necessary"): a Cue
@@ -226,7 +226,7 @@ function cueChatRepeat_(sh, who, text, id) {
 function cueChat_(who, text, id, src) {
   try { const sh = cueSheet_('Chat'), t = String(text).slice(0, 9000); if (cueChatRepeat_(sh, who, t, String(id || ''))) return; } catch (e) { console.warn('Chat repeat check: ' + e); }
   const tag = globalThis.CUE_CHECK_ON_ ? [cueCheckTag_()] : [];
-  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag)); cueLivePing_(id); } catch (e) { console.error('Chat log: ' + e); }   // CUE-LIVE-2026-12-08: Kiko's open Cue screens show the line at once (CueLive.gs)
+  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag).map(cueLiteralCell_)); cueLivePing_(id); } catch (e) { console.error('Chat log: ' + e); }   // CUE-LIVE-2026-12-08: Kiko's open Cue screens show the line at once (CueLive.gs)
   if (/^>cue-/.test(String(id || ''))) try { cuePlogTask_(String(id).slice(1), text); } catch (e) { console.error('Project log (task): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
 }
 
