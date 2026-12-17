@@ -9,3 +9,7 @@ test('FM2 the map names every task kind the server runs, and the shared helpers 
   ['intake', 'sweep', 'readiness', 'email', 'funnel'].forEach(k => assert.ok(map.includes('| `' + k + '` |'), k));
   assert.ok(/\| `cueStr_` \| `CueText\.gs` \|/.test(map) && /\| `cueGmail_` \| `CueGmail\.gs` \|/.test(map) && /\| `cueAddDays_` \| `CueDates\.gs` \|/.test(map));
 });
+
+test('FM2 preserve Markdown table boundaries after backslashes', () => {
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'map-cell.test.mjs')]);
+});
