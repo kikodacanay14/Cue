@@ -49,7 +49,7 @@ test('AUR2 an update with rows is one short card; the panel is shut until tapped
   assert.ok(/data-act="agd-read"/.test(open) && /data-act="agd-reply"/.test(open) && /data-agd-note=/.test(open), 'Mark read and Reply live in the panel footer');
   assert.ok(!/<input[^>]*data-f=|<select|contenteditable/.test(open), 'view only');
   const nv = JSON.parse(JSON.stringify(v)); nv.agd.handover.rows = []; const old = ctx.agdUpdHtml(nv);
-  assert.ok(/Agent update · Handover/.test(old) && /class="facts"/.test(old) && !/agd-rows/.test(old), 'without rows the card stays as it is');
+  assert.ok(/Agent update · Handover/.test(old) && /class="facts handover-facts"/.test(old) && /<tr class="handover-story"><td>Summary<\/td>/.test(old) && !/agd-rows/.test(old), 'without rows the card stays as it is');
 });
 test('AUR3 the page: Open requirements and ✕ toggle the panel before any Canvas decision; Esc closes it; it sits on the left over the chat', () => {
   const { page } = aurGrab(), css = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexStyle.html'), 'utf8');

@@ -194,6 +194,13 @@ const ZB_ACTIONS_ = {
     schema: { bank: { type: 'string', max: 200 }, acctName: { type: 'string', max: 200 }, acctNo: { type: 'string', max: 60 } },
     run: (r) => cueHandoffPut_(r.args)
   },
+  /* LISTENER-OPEN-PROJECTS-2026-12-02 (Kiko 2 Dec 2026 09:10:21Z, option "A: Everything not closed" for the Call Listener's project
+   * dropdown): every project the Project board puts in Initiation, Planning, Execution or Closure (not Complete, On Hold, Cancelled
+   * or Not Awarded), as id, name, account, event date and status, soonest event first. Read only. */
+  open_projects: {
+    kind: 'read', needsProject: false, schema: {},
+    run: () => zbOpenProjects_()
+  },
   search_projects: {
     kind: 'read', needsProject: false,
     schema: { query: { type: 'string', required: true, nonBlank: true, max: 200 }, limit: { type: 'number', min: 1, max: 10 } },
@@ -780,13 +787,16 @@ function zbGptGuide_(part) {
  * Admin > System Config > API keys. It opens only the door actions whose kind is 'read'; every save is refused here, in Canvas,
  * so it stays read only whatever the client sends. It starts with "ro-" so the connector can show read tools only. */
 const ZB_GPT_RO_PROP_ = 'GPT_DOOR_READ_KEY', ZB_GPT_RO_PREFIX_ = 'ro-';
-/** 'full' (the ChatGPT key), 'read' (the read-only key) or '' (neither). Keys under 24 characters never match. */
-function zbGptKeyKind_(key, full, ro, board) {
+/** 'full' (the ChatGPT key), 'read' (the read-only key), 'board', 'role:<role>' (AGENT-ROLE-KEYS-2026-12-15) or '' (none).
+ * Keys under 24 characters never match. roles = { accounts: key, events: key, admin: key, finance: key }. */
+function zbGptKeyKind_(key, full, ro, board, roles) {
   if (typeof key !== 'string' || !key) return '';
   const h = zbHash_(key);
   if (String(full || '').length >= 24 && zbSafeEq_(h, zbHash_(full))) return 'full';
   if (String(ro || '').length >= 24 && zbSafeEq_(h, zbHash_(ro))) return 'read';
   if (String(board || '').length >= 24 && zbSafeEq_(h, zbHash_(board))) return 'board';   // BOARD-KEY-2026-11-17
+  const R = roles || {};
+  for (const k of Object.keys(R)) if (String(R[k] || '').length >= 24 && zbSafeEq_(h, zbHash_(R[k]))) return 'role:' + k;   // AGENT-ROLE-KEYS-2026-12-15
   return '';
 }
 /* BOARD-KEY-2026-11-17 (Kiko 17 Nov 2026 13:55Z, test only: "a SEPARATE least-privilege read-only dashboard credential ... Scope
@@ -805,7 +815,8 @@ const ZB_GPT_LOG_TAB_ = '_ChatGPT Door Log';
 const ZB_GPT_LOG_HEAD_ = ['Time', 'Action', 'Project ID', 'Command ID', 'Status', 'OK', 'Record IDs', 'Drive links', 'Error'];
 function zbGptDoor_(raw, now) {   // every call is logged, refusals too (a bad key is logged without the key)
   const seen = {}, out = zbGptDoorRun_(raw, now, seen);
-  zbGptLog_(seen.q || { action: String(seen.action || '').slice(0, 60), command_id: '' }, out, seen.ro ? 'read-only key' + (seen.task ? ', ' + seen.task : '') : seen.task, seen.pid);
+  const who = seen.ro ? 'read-only key' : seen.role ? zbGptRoleName_(seen.role) + ' key' : '';   // AGENT-ROLE-KEYS-2026-12-15: the log names the role key
+  zbGptLog_(seen.q || { action: String(seen.action || '').slice(0, 60), command_id: '' }, out, who ? who + (seen.task ? ', ' + seen.task : '') : seen.task, seen.pid);
   return out;
 }
 function zbGptDoorRun_(raw, now, seen) {
@@ -816,9 +827,11 @@ function zbGptDoorRun_(raw, now, seen) {
   const props = PropertiesService.getScriptProperties();
   const secret = String(props.getProperty('GPT_DOOR_KEY') || ''), roKey = String(props.getProperty(ZB_GPT_RO_PROP_) || '');
   const boardKey = String(props.getProperty(ZB_GPT_BOARD_PROP_) || '');   // BOARD-KEY-2026-11-17
-  if (secret.length < 24 && roKey.length < 24 && boardKey.length < 24) return zbOut_('Rejected', {}, { error: 'The ChatGPT door is off. Kiko saves a ChatGPT key in Admin > System Config > API keys.' });
-  const which = zbGptKeyKind_(r.key, secret, roKey, boardKey);
+  const roles = {}; Object.keys(ZB_GPT_ROLE_PROPS_).forEach(k => { roles[k] = String(props.getProperty(ZB_GPT_ROLE_PROPS_[k]) || ''); });   // AGENT-ROLE-KEYS-2026-12-15
+  if (secret.length < 24 && roKey.length < 24 && boardKey.length < 24 && !Object.keys(roles).some(k => roles[k].length >= 24)) return zbOut_('Rejected', {}, { error: 'The ChatGPT door is off. Kiko saves a ChatGPT key in Admin > System Config > API keys.' });
+  const which = zbGptKeyKind_(r.key, secret, roKey, boardKey, roles);
   if (!which) return zbOut_('Rejected', {}, { error: 'bad key' });
+  if (which.indexOf('role:') === 0) seen.role = which.slice(5);   // AGENT-ROLE-KEYS-2026-12-15
   const extra = Object.keys(r).filter(k => ZB_GPT_KEYS_.indexOf(k) < 0);
   if (extra.length) return zbOut_('Rejected', r, { error: 'unexpected field: ' + extra[0].slice(0, 40) });
   if (which === 'board') {   // BOARD-KEY-2026-11-17: the board key opens board_intake only
@@ -830,7 +843,14 @@ function zbGptDoorRun_(raw, now, seen) {
     return zbGptMask_(zbHandle_(JSON.stringify(bq), '', now, true));
   }
   if (ZB_GPT_ACTIONS_.indexOf(String(r.action)) < 0) return zbOut_('Rejected', r, { error: 'this action is not open to ChatGPT' });
+  if (which !== 'full' && GML_FULL_KEY_ONLY_.indexOf(String(r.action)) >= 0) { seen.ro = which === 'read'; return zbOut_('Rejected', r, { error: String(r.action).slice(0, 60) + ' is open to the ChatGPT key only' }); }   // GPT-MAIL GM1
   if (which === 'read' && !zbGptIsRead_(r.action)) { seen.ro = true; return zbOut_('Rejected', r, { error: 'this key is read only: ' + String(r.action).slice(0, 60) + ' is a save' }); }
+  if (seen.role) {   // AGENT-ROLE-KEYS-2026-12-15 (R-AGT-1): a role key opens every read and its own role's saves
+    if (!zbGptIsRead_(r.action) && (ZB_GPT_ROLE_SAVES_[seen.role] || []).indexOf(String(r.action)) < 0)
+      return zbOut_('Rejected', r, { error: "This key's role (" + zbGptRoleName_(seen.role) + ") can't use " + String(r.action).slice(0, 60) + '. Nothing was saved.' });
+    const argBad = zbGptRoleArgsBad_(seen.role, String(r.action), r.args);   // AGENT-RESTRICTIONS-2026-12-16 (R-AGT-18)
+    if (argBad) return zbOut_('Rejected', r, { error: argBad });
+  }
   seen.ro = which === 'read';
   const fbad = zbGptFiles_(r); if (fbad) return zbOut_('Rejected', r, { error: fbad });
   const cid = r.command_id == null || r.command_id === '' ? 'gpt-' + Utilities.getUuid() : String(r.command_id);
@@ -905,6 +925,7 @@ function zbDeskDoorRun_(raw, now, seen) {
   const bad = zbDeskTicketCheck_(f, r.req, now);
   if (bad) return zbOut_('Rejected', o, { error: bad });
   if (ZB_GPT_ACTIONS_.indexOf(String(o.action)) < 0 && ZB_DESK_ONLY_.indexOf(String(o.action)) < 0) return zbOut_('Rejected', o, { error: 'this action is not open to the service desk' });
+  if (GML_FULL_KEY_ONLY_.indexOf(String(o.action)) >= 0) return zbOut_('Rejected', o, { error: 'this action is open to the ChatGPT key only' });   // GPT-MAIL GM1
   const fr = { args: o.args }, fbad = zbGptFiles_(fr); if (fbad) return zbOut_('Rejected', o, { error: fbad });
   const cid = o.command_id == null || o.command_id === '' ? 'desk-' + Utilities.getUuid() : String(o.command_id);
   const q = { command_id: cid, task_id: 'desk:' + cid, action: o.action, args: fr.args == null ? {} : fr.args };
@@ -1080,14 +1101,23 @@ ZB_ACTIONS_.expense_edit = {
       payment_date_required: zbFromTo_('string'), supplier_quotation: zbFromTo_('string') } } },
   run: (r) => {
     const ch = {}, a = r.args, cols = Object.keys(ZB_GPT_EDIT_).map(k => ZB_GPT_EDIT_[k]);
+    // AGENT-TOOLS-R3-2026-12-15 (R-AGT-14): the bridge runs as a Manager, and Canvas lets a Manager fix a paid request's payee,
+    // stage, date or cost type. An agent asks Kiko instead (paid_expense_fix_request, a Cue card).
     const row = () => { const P = table_(SRC.SCOPES, 'Payment Request');
       return objects_(P, ['request id', 'scope id'].concat(cols), x => norm_(x[col_(P, 'request id')]) === norm_(a.request_id) && String(x[col_(P, 'scope id')]).trim() === a.scope_id)[0] || {}; };
-    // A change sent without its was-value takes the value Canvas holds now (the page does the same from what it loaded).
-    const was = row();
-    Object.keys(a.changes).forEach(k => { const c = a.changes[k], h = ZB_GPT_EDIT_[k];
-      ch[h] = { from: c.from != null ? c.from : String(was[h] == null ? '' : was[h]), to: c.to }; });
-    if (!Object.keys(ch).length) return { refused: 'Nothing to change. Nothing was saved.' };
-    let out; try { out = editPaymentRequest(r.project_id, a.scope_id, a.request_id, ch); } catch (e) { return zbGptRefusal_(e); }
+    // One lock holds the paid check and the edit (editPaymentRequest's own locked_ joins it), so a transfer recorded in between
+    // can't let an agent change a request that is now Paid.
+    let res; try { res = locked_(() => {
+      if (paidOf_(paidByRequest_(), a.request_id).rows.length) return { refused: a.request_id + ' is Paid. Ask Kiko with paid_expense_fix_request. Nothing was saved.' };
+      // A change sent without its was-value takes the value Canvas holds now (the page does the same from what it loaded).
+      const was = row();
+      Object.keys(a.changes).forEach(k => { const c = a.changes[k], h = ZB_GPT_EDIT_[k];
+        ch[h] = { from: c.from != null ? c.from : String(was[h] == null ? '' : was[h]), to: c.to }; });
+      if (!Object.keys(ch).length) return { refused: 'Nothing to change. Nothing was saved.' };
+      return { out: editPaymentRequest(r.project_id, a.scope_id, a.request_id, ch) };
+    }); } catch (e) { return zbGptRefusal_(e); }
+    if (res.refused) return res;
+    const out = res.out;
     const now = row();
     return { saved: true, request_id: a.request_id, scope_id: a.scope_id, skipped: (out && out.skipped) || [],
       was: Object.keys(a.changes).reduce((o, k) => { o[k] = ch[ZB_GPT_EDIT_[k]].from; return o; }, {}),
@@ -1163,7 +1193,7 @@ function zbSignedCorrection_(raw, sig, r, now, gpt, props) {
   const value = receiptAction ? r.args.receipt : r.args;
   if (!record(value) || !/^DRF-\d+$/.test(value.reply_id || '')) return reject('invalid correction binding');
   const allowed = receiptAction
-    ? 'card_id reply_id number msg_id handoff_key revision action to_role decline_id note status received_at'
+    ? 'card_id reply_id number msg_id handoff_key revision action to_role copy_roles decline_id note status received_at'
     : 'card_id reply_id number msg_id original_handoff_key original_revision replacement_handoff_key replacement_revision receiver dispatch wake pickup';
   if (Object.keys(value).some(k => !allowed.split(' ').includes(k))) return reject('invalid correction fields');
   try {
@@ -1211,7 +1241,8 @@ function zbCheck_(v, s, name) {
   // Review 08:08Z: an explicit null is never a value, so {lines: null} or set: {category: null} can't pass as "absent".
   // '' is a value only for a plain text field, or a number field marked clearable (CE Desk sends '' to clear a cost).
   if (v === undefined) return s.required ? 'missing argument: ' + name : '';
-  if (v === null) return s.required ? 'missing argument: ' + name : name + ' must not be null';
+  // nullable first (Codex review, PR 911): a from that echoes a read's null, or a to of null that clears a CE line value.
+  if (v === null) return s.nullable ? '' : s.required ? 'missing argument: ' + name : name + ' must not be null';
   if (v === '') {
     if (s.required) return 'missing argument: ' + name;
     if (s.nonBlank) return name + ' is blank';
@@ -1606,8 +1637,16 @@ function zbCsMail_(p, today) {
   const days = p.date ? Math.round((Date.parse(p.date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5) : null;
   const when = days == null ? '' : days > 1 ? days + ' days to go until ' + D(p.date) + '.' : days === 1 ? 'Your event is tomorrow, ' + D(p.date) + '.'
     : days === 0 ? 'Your event is today.' : 'Your event was on ' + D(p.date) + ', and we\'re wrapping up.';
-  const intro = 'Here\'s your Friday update on ' + p.name + '. ' + when;
-  const subject = p.name + ' · Friday update, ' + Utilities.formatDate(new Date(Date.parse(today + 'T04:00:00Z')), 'Asia/Manila', 'd MMM');
+  const nextWeek = new Date(Date.parse(today+'T00:00:00Z')+7*86400000).toISOString().slice(0,10);
+  const next = ((p.timeline && p.timeline.next) || []).filter(t=>(t.end || t.start)>today && (t.end || t.start)<=nextWeek);
+  const approved = mtNoticeCopy_('C8 Friday event update',{
+    first_name:first || 'there',event:p.name,update_date:D(today),
+    completed_items:'Completed to date: '+p.progress.done+' of '+p.progress.total+' requirements.',
+    next_week_items:next.map(t=>t.task+' ('+D(t.end || t.start)+')').join('\n') || 'No upcoming milestone listed.',
+    client_actions_with_deadlines_or_nothing_at_the_moment:'Please review the open items below.',
+    client_project_url:p.link
+  },p.link);
+  const subject=approved.subject, intro=when;
   const S = t => '<p style="margin:14px 0 6px;font-size:14px"><b>' + e(t) + '</b></p>';
   const H = t => '<p style="margin:22px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:bold;color:#B3107C">' + e(t) + '</p>';
   const P = (t, c) => '<p style="margin:0 0 10px;font-size:14px;line-height:1.5;color:' + (c || '#16151B') + '">' + t + '</p>';
@@ -1615,8 +1654,8 @@ function zbCsMail_(p, today) {
   const bar = pct => '<div style="background:#F1EFEA;border-radius:999px;height:8px;margin:4px 0 10px"><div style="background:#B3107C;border-radius:999px;height:8px;width:' + Math.max(0, Math.min(100, pct)) + '%"></div></div>';
   const rows = (list, cells) => '<table style="border-collapse:collapse;width:100%;font-size:14px">' + list.map(x => '<tr>' + cells(x).map((c, i) => '<td style="padding:7px 0;border-top:1px solid #EFEAE0;vertical-align:top;' + (i ? 'text-align:right;padding-left:12px;white-space:nowrap' : '') + '">' + c + '</td>').join('') + '</tr>').join('') + '</table>';
   const stat = (label, big, small) => '<td style="width:33%;padding:12px;border:1px solid #E3DDD0;border-radius:8px;vertical-align:top"><div style="font-size:12px;color:#5C5866">' + e(label) + '</div><div style="font-size:22px;font-weight:bold;margin:2px 0">' + e(big) + '</div><div style="font-size:12px;color:#5C5866">' + e(small) + '</div></td>';
-  const R = p.readiness, G = p.progress, T = p.timeline, text = [hello, '', intro, ''];
-  let h = bseMailTop_('Friday update', 600) + '<p style="margin:0 0 14px;font-size:15px">' + e(hello) + '</p>' + P(e(intro));
+  const R = p.readiness, G = p.progress, T = p.timeline, text = [approved.text, '', intro, ''];
+  let h = bseMailTop_('Friday update', 600) + approved.html + P(e(intro));
   h += '<table style="border-collapse:separate;border-spacing:8px 0;width:100%;margin:14px -8px 4px"><tr>'
     + stat('Readiness score', R ? R.pct + '%' : 'Not yet', R ? R.ready + ' of ' + R.total + ' checks ready' : 'Checklist not started')
     + stat('Requirements', G.total ? G.done + ' of ' + G.total : 'None yet', G.total ? 'done' : 'listed')
@@ -1655,11 +1694,7 @@ function zbCsMail_(p, today) {
   if (p.tasks.length) { h += rows(p.tasks, x => [e(x.item) + (x.assigned ? '<br><span style="color:#5C5866;font-size:13px">' + e(x.assigned) + '</span>' : ''), x.deadline ? (x.late ? '<span style="color:#B3107C">' : '<span>') + 'due ' + e(D(x.deadline)) + '</span>' : '']);
     p.tasks.forEach(x => text.push('- ' + x.item + (x.assigned ? ' (' + x.assigned + ')' : '') + (x.deadline ? ', due ' + D(x.deadline) : ''))); }
   text.push('');
-  // Go to Canvas
-  // EMAIL-BUTTON-LAST-2026-10-31 (Kiko 31 Oct: "the button is at the very bottom. aligned left"): the box with the button closes the card.
-  h += P('If you have any questions or clarifications, feel free to hit reply.', '#5C5866') + '<p style="margin:16px 0 0;font-size:15px">Thank you,<br>Blank Space Events</p>';
-  h += '<div style="margin:20px 0 0;padding:16px;background:#FAF8F3;border-radius:8px">' + P('Want to see more details about your event? Everything is on Canvas.') + bseMailBtn_('Go to Canvas', p.link) + '</div></div></div>';
-  text.push('Want to see more details about your event? Go to Canvas: ' + p.link, '', 'If you have any questions or clarifications, feel free to hit reply.', '', 'Thank you,', 'Blank Space Events');
+  h += '</div></div>';
   return { subject, text: text.join('\n'), html: h };
 }
 
@@ -1756,7 +1791,9 @@ function zbReadiness_(pid, want) {
   const open = live.filter(it => !it.clear).slice(0, 120).map(it => ({ id: t(it.id, 20), section: t(it.cat, 80), requirement: t(it.req, 300),
     criticality: t(it.crit, 10), applicability: t(it.eappl || it.appl, 12), status: t(it.status, 30), owner: t(it.owner, 80), due: t(it.due, 10),
     follow_up: t(it.fu, 10), next_action: t(it.next, 300), evidence: /^https:\/\//i.test(String(it.ev || '')) ? t(it.ev, 500) : '',
-    check: check(it.chk), why: t(it.chk && (it.chk.err || it.chk.why), 300) }));
+    check: check(it.chk), why: t(it.chk && (it.chk.err || it.chk.why), 300),
+    // AGENT-CK-REVIEW-2026-12-15 (Codex review, PR #901): what Canvas found, fingerprinted as the Review button sends it; checklist_review sends it back
+    ...(it.chk && it.chk.met === true && !it.chk.reviewed && it.chk.fp ? { review_fp: t(it.chk.fp, 40) } : {}) }));
   return { gate, gate_name: t(st.name, 60), target_status: t(st.target, 60), today,
     project: { id: pid, name: t(p.name, 200), event_date: iso, status: t(p.status, 60) },
     counts: { blockers_open: ev.blockers || 0, blockers_total: ev.blockersTotal || 0, warnings_open: ev.warnings || 0, warnings_total: ev.warningsTotal || 0,
@@ -2985,30 +3022,40 @@ ZB_ACTIONS_.timeline_time_save = {
 };
 ZB_GPT_ACTIONS_.push('timeline_times', 'timeline_time_save');
 
-function zbProjectTimelineRows_(pid) {
+function zbProjectTimelineRows_(pid, id) {
   const table = zbTtTable_(tlSheet_(pid, true), 'Project timeline');
   if (!table) throw new Error('Project Timeline table was not found.');
-  return { columns: table.columns, rows: table.rows };
+  const rows = table.rows.filter(row => !id || row['task id'] === id);
+  if (id && rows.length > 1) throw Error('Ambiguous timeline ID.');
+  return {columns: table.columns, rows: rows.map(row => row['task id'] ? Object.assign({}, row, {
+    revision: zbHash_(JSON.stringify([pid, table.columns, table.keys.map(k => row[k])]))
+  }) : row)};
 }
 ZB_ACTIONS_.project_timeline_rows = {
-  kind: 'read', needsProject: true, schema: {},
-  run: r => zbProjectTimelineRows_(r.project_id)
+  kind: 'read', needsProject: true, schema: {row_id: {type:'string', nonBlank:true, max:100}},
+  run: r => zbProjectTimelineRows_(r.project_id, (r.args || {}).row_id)
 };
 ZB_ACTIONS_.project_timeline_task_save = {
   kind: 'write', needsProject: true, retrySafe: false,
   schema: {
     name: { type: 'string', required: true, nonBlank: true, max: 200 },
-    previous_task: { type: 'string', nonBlank: true, max: 200 }
+    previous_task: { type: 'string', nonBlank: true, max: 200 },
+    row_id: {type:'string', nonBlank:true, max:100}, expected_revision: {type:'string', nonBlank:true, max:64}
   },
   run: r => {
-    const pid = r.project_id, name = r.args.name.trim(), previous = (r.args.previous_task || '').trim();
+    const pid = r.project_id, name = r.args.name.trim(); let previous = (r.args.previous_task || '').trim();
     if (/^[=+@-]/.test(name)) throw new Error('Use a plain text task name.');
     projectDoneLock_(pid);
     const savedRow = locked_(() => {
       tlPid_ = pid;
       const sh = tlSheet_(pid, true), table = tlFind_(sh, 'Project timeline');
       const match = s => table.rows.filter(row => norm_(row.task) === norm_(s));
-      const original = previous ? match(previous) : [];
+      const id = r.args.row_id;
+      if (!!id !== !!r.args.expected_revision) throw Error('Supply row ID and revision together.');
+      const original = id ? zbProjectTimelineRows_(pid, id).rows : previous ? match(previous) : [];
+      if (id && (original.length !== 1 || original[0].revision !== r.args.expected_revision ||
+          (previous && previous !== original[0].task))) throw Error('Timeline row changed.');
+      if (id) previous = original[0].task;
       if (previous && original.length !== 1) throw new Error('Expected exactly one matching original task.');
       if (match(name).some(row => !original.length || row._r !== original[0]._r)) throw new Error('Task name already exists.');
       const row = previous ? original[0]._r : tlNewRow_(sh, table, '');
@@ -3020,10 +3067,11 @@ ZB_ACTIONS_.project_timeline_task_save = {
     tsTouch_(pid, TS_TITLE_);
     const food = fcFollow_(pid, fcTlChanges_([{before: {task: previous}, values: {task: name}}]));
     const found = zbProjectTimelineRows_(pid).rows.filter(item => item.task === name);
-    return fcOrphansOut_({verified: found.length === 1 && found[0]._r === savedRow, row: savedRow, task: name}, food);
+    return fcOrphansOut_({verified: found.length === 1 && found[0]._r === savedRow, row: savedRow, task: name, row_id: found[0] && found[0]['task id'], revision: found[0] && found[0].revision}, food);
   },
   check: (r, result) => ({ ok: result.verified === true, evidence: result })
 };
+ZB_GPT_ACTIONS_.push('timeline_row_delete','project_task_get','project_task_save');
 ZB_GPT_ACTIONS_.push('project_timeline_rows', 'project_timeline_task_save');
 
 function zbTimelineTables_(pid, title) {
@@ -3239,12 +3287,19 @@ const ZB_GPT_ONLY_ = ['project_status_set'];   // GPT-PROJECT-STATUS-FIX-2026-11
 const ZB_AGD_LINE_ = { item: { type: 'string', required: true, nonBlank: true, max: 200 }, description: { type: 'string', max: 2000 },
   unit_cost: { type: 'number', min: 0 }, discounted: { type: 'number', min: 0 }, qty: { type: 'number', required: true, positive: true },
   occurrence: { type: 'number', positive: true }, price: { type: 'number', min: 0 }, section: { type: 'string', max: 100 } };
+// BI-AGENT-2026-12-08 (BillingInvoice.gs): the values an agent or Kiko may set on a billing invoice draft. Canvas works out the rest.
+const ZB_BIL_INVOICE_ = { type: 'object', fields: { date: { type: 'string', re: /^\d{4}-\d{2}-\d{2}$/ }, contact: { type: 'string', max: 300 },
+  description: { type: 'string', max: 2000 }, po: { type: 'string', max: 80 }, amount: { type: 'number', positive: true },
+  asf_pct: { type: 'number', min: 0 }, term: { type: 'string', max: 100 }, event: { type: 'string', max: 200 },
+  event_date: { type: 'string', re: /^\d{4}-\d{2}-\d{2}$/ } } };
 ZB_ACTIONS_.draft_add = {
   kind: 'write', needsProject: false, retrySafe: true,
   schema: { agent: { type: 'string', required: true, nonBlank: true, max: 40 }, door: { type: 'string', oneOf: ['ChatGPT', 'Zapier'] },
     type: { type: 'string', required: true, oneOf: ['fsa_send', 'ar_send', 'payment_sent', 'invoice_request', 'signature_chaser', 'ar_chaser',
       'invoice_chaser', 'accreditation_chaser', 'rfp', 'requirements', 'client_question',   // CLIENT-QUESTION-2026-11-18 (AgentDrafts.gs)
-      'evidence_file'] },   // EI07-CUE-EVIDENCE-2026-11-18: Finance asks Cue to file and link emailed evidence (AgentDrafts.gs)
+      'evidence_file',   // EI07-CUE-EVIDENCE-2026-11-18: Finance asks Cue to file and link emailed evidence (AgentDrafts.gs)
+      'billing_invoice', 'billing_invoice_change', 'billing_invoice_reissue', 'billing_invoice_sent'] },   // BI-AGENT-2026-12-08
+    invoice: ZB_BIL_INVOICE_,   // BI-AGENT-2026-12-08: a billing invoice draft's values
     project_id: { type: 'string', re: ZB_PID_RE_ }, item: { type: 'string', max: 300 }, supplier: { type: 'string', max: 150 },
     thread_id: { type: 'string', re: /^[0-9a-f]{6,32}$/i },   // CLIENT-QUESTION-2026-11-18: the client's Gmail thread in Kiko's mailbox, when known
     subject: { type: 'string', max: 250 }, body: { type: 'string', max: 6000 },
@@ -3299,10 +3354,16 @@ ZB_ACTIONS_.attach_request_evidence = {
     name: { type: 'string', required: true, nonBlank: true, max: 150 },
     mime: { type: 'string', required: true, oneOf: ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] },
     data: { type: 'string', required: true, nonBlank: true, max: 14000000, re: /^[A-Za-z0-9+/=]+$/ },
+    // DB-0019 C2/C6/C7: the MD5 the sender computed. Bytes that arrive with another MD5 are refused. A Canvas without this
+    // field rejects it as an unexpected argument, so a caller that always sends it never meets the old same-size reuse.
+    expect_md5: { type: 'string', re: /^[0-9a-f]{32}$/ },
+    // DB-0020: the transfer line as the caller read it; linked only if it is unchanged under the lock (RequestEvidence.gs).
+    expect_line: { type: 'object', fields: { row: { type: 'number', required: true, positive: true }, account_name: ZB_RQE_TEXT_, confirmation_number: ZB_RQE_TEXT_,
+      payment_date: ZB_RQE_TEXT_, paid_amount: ZB_RQE_TEXT_, invoice_number: ZB_RQE_TEXT_, invoice_amount: ZB_RQE_TEXT_ } },
     fields: { type: 'object', required: true, fields: { payee: ZB_RQE_TEXT_, bank: ZB_RQE_TEXT_, confirmation_number: ZB_RQE_TEXT_,
       invoice_number: ZB_RQE_TEXT_, legal_name: ZB_RQE_TEXT_, amount: ZB_RQE_TEXT_ } } },
   run: (r) => { try { return requestEvidenceAttach_(r.project_id, r.args); } catch (e) { return zbGptRefusal_(e); } },
-  check: (r, res) => res && res.url ? { ok: true, evidence: { url: res.url, linked: !!res.linked, missing: res.missing, conflicts: res.conflicts } }
+  check: (r, res) => res && res.url ? { ok: true, evidence: { url: res.url, linked: !!res.linked, line_changed: !!res.line_changed, existed: !!res.existed, md5: res.md5, missing: res.missing, conflicts: res.conflicts } }
     : { ok: false, rejected: true, error: String((res && (res.refused || res.error)) || 'refused') }
 };
 ZB_ACTIONS_.request_evidence = {
@@ -3320,6 +3381,7 @@ ZB_ACTIONS_.unlink_request_evidence = {
     : { ok: false, rejected: true, error: String((res && (res.refused || res.why || res.error)) || 'refused') }
 };
 ZB_GPT_ACTIONS_.push('attach_request_evidence', 'request_evidence', 'unlink_request_evidence');
+ZB_GPT_ONLY_.push('timeline_row_delete','project_task_get','project_task_save');
 ZB_GPT_ONLY_.push('agent_send');   // never through a signed Cue call: Cue has its own senders
 // AGENT-UPDATE-2026-11-13 (Kiko 13 Nov 2026 11:06:33Z "can Cue also support general updates not just drafts", 11:10:27Z the handover
 // fields): an agent's handover update for its Cue thread. Nothing is sent or changed; Kiko marks it read in Cue.
@@ -3373,6 +3435,7 @@ ZB_ACTIONS_.agent_update = {
     summary: { type: 'string', required: true, nonBlank: true, max: 4000 }, gaps: { type: 'string', max: 4000 },
     next_owner: { type: 'string', max: 100 }, next_action: { type: 'string', max: 1000 }, ack_link: { type: 'string', max: 500 },
     update_key: { type: 'string', required: true, re: /^[A-Za-z0-9:_.\-]{4,100}$/ }, status: { type: 'string', oneOf: ['Delivered', 'Blocked', 'Waiting for approval'] },   // AGENT-APPROVAL-WAITING-2026-11-17
+    report_type: { type: 'string', oneOf: ['run_report'] },   // RUN-REPORT-DELIVERED-2026-12-12 (ADR-0285): a whole-run report, never a hand-off
     run: { type: 'object', fields: {
       run_id: { type: 'string', required: true, nonBlank: true, max: 100 },
       read_at: { type: 'string', required: true, nonBlank: true, max: 40 },
@@ -3478,6 +3541,30 @@ ZB_ACTIONS_.save_intake_revision = {
   },
   run: (r) => agdSaveIntakeVersion_(r.args)
 };
+// INTAKE-REOPEN-2026-12-03 (AgentDrafts.gs): Cue's reopened Project Intake card reads and edits the Canvas project it led to.
+// Signed Cue bridge only (not in ZB_GPT_ACTIONS_): an agent can never edit a project through it.
+ZB_ACTIONS_.intake_project_read = {
+  kind: 'read', needsProject: false,
+  schema: { card_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ } },
+  run: (r) => agdIntakeProjectRead_(r.args)
+};
+const ZB_REOPEN_CH_ = { type: 'object', fields: { from: { type: 'string', max: 200 }, to: { type: 'string', max: 200 } } };   // empty clears venue, date or type
+ZB_ACTIONS_.intake_project_save = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { card_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ }, event_date_text: { type: 'string', max: 50 },
+    changes: { type: 'object', required: true, minKeys: 1, fields: { name: ZB_REOPEN_CH_, client: ZB_REOPEN_CH_,
+      event_date: ZB_REOPEN_CH_, venue: ZB_REOPEN_CH_, event_type: ZB_REOPEN_CH_ } } },
+  run: (r) => { try { return agdIntakeProjectSave_(Object.assign({ project_id: r.project_id }, r.args)); } catch (e) { return zbGptRefusal_(e); } },
+  check: (r, res) => zbRefusedOr_(res, () => {
+    const now = res && res.now;
+    if (!res || !res.saved || !now || !now.ok) return { ok: false, error: 'the project could not be read back after saving' };
+    const off = Object.keys(r.args.changes).filter(k => (res.skipped || []).indexOf(AGD_REOPEN_FIELDS_[k]) < 0 &&
+      String(now[k] == null ? '' : now[k]).trim() !== String(r.args.changes[k].to || '').trim());
+    return off.length ? { ok: false, error: 'read back differs: ' + off.join(', ') } : { ok: true, evidence: { project_id: res.project_id, moved_from: res.moved_from } };
+  })
+};
+// EMAIL-MULTI-AGENT-2026-12-02 (R-ER9, R-ER10): the agents that get a copy of a routed email besides to_role, who replies to the sender.
+const ZB_EML_COPIES_ = { type: 'array', minItems: 1, maxItems: 5 };   // each item is checked against the six agents by emlCopies_ (EmailLessons.gs)
 ZB_ACTIONS_.agent_draft_decide = {
   kind: 'queue', needsProject: false,
   schema: { request_id: { type: 'string', required: true, re: /^[A-Za-z0-9:_-]{8,80}$/ }, draft_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ },
@@ -3487,16 +3574,19 @@ ZB_ACTIONS_.agent_draft_decide = {
       msg_id: { type: 'string', required: true, nonBlank: true, max: 100 },
       handoff_key: { type: 'string', required: true, re: /^[A-Za-z0-9:_.-]{1,150}$/ },
       revision: { type: 'number', required: true, min: 1 },
-      to_role: { type: 'string', required: true, oneOf: ['AS','FINANCE','ADMIN','ECI','MULTIMEDIA'] },
+      to_role: { type: 'string', required: true, oneOf: ['AS','ECII','FINANCE','ADMIN','ECI','MULTIMEDIA'] },   // EMAIL-MULTI-AGENT-2026-12-02: ECII may be ticked on a correction (Kiko "A", 2 Dec 05:32Z)
+      copy_roles: ZB_EML_COPIES_,
       note: { type: 'string', max: 450 } } },
     // EMAIL-ROUTE-HELD-2026-11-25 (Kiko "Approve, ECII in"): route a held email; ECII is one of the six (R-ER1). EmailLessons.gs.
     email_route: { type: 'object', fields: {
       number: { type: 'number', required: true, min: 1 },
       msg_id: { type: 'string', required: true, nonBlank: true, max: 100 },
       to_role: { type: 'string', required: true, oneOf: ['AS','ECII','FINANCE','ADMIN','ECI','MULTIMEDIA'] },
+      copy_roles: ZB_EML_COPIES_,
       note: { type: 'string', max: 450 } } },
     subject: { type: 'string', max: 250 }, body: { type: 'string', max: 6000 }, note: { type: 'string', max: 6000 },   // AGENT-CARD-EDIT-2026-11-18: 6,000 for a decision with approved values
-    lines: { type: 'array', minItems: 1, maxItems: 100, items: ZB_AGD_LINE_ } },   // a requirements list as Kiko edited it on the card
+    lines: { type: 'array', minItems: 1, maxItems: 100, items: ZB_AGD_LINE_ },   // a requirements list as Kiko edited it on the card
+    invoice: ZB_BIL_INVOICE_ },   // BI-AGENT-2026-12-08: Kiko's edits on a billing invoice card, applied when he approves
   run: (r) => agdDecide_(r.args)
 };
 // EMAIL-ROUTE-HELD-2026-11-25 (EmailLessons.gs, rules R-ER3 to R-ER8): Email Intake lessons. email_lessons is read by Cue and by
@@ -3517,6 +3607,51 @@ ZB_ACTIONS_.email_lesson_remove = {
   run: (r) => emlRemove_(r.args.lesson_id)
 };
 ZB_GPT_ACTIONS_.push('email_lessons', 'email_lesson_rule');
+// GPT-ROUTE-PICKUP-2026-12-03 (Kiko 3 Dec 2026 03:23Z "B: GPT collects on each run"; approved 03:24:36Z; R-ER21, R-ER22):
+// GPT Email Intake confirms a route Kiko saved and reports each ticked agent's handoff. AgentDrafts.gs agdGptRoute*_.
+const ZB_EML_ROUTE_CHECK_ = (r, res) => res && res.refused ? { ok: false, rejected: true, error: res.refused } : { ok: true, evidence: res };
+ZB_ACTIONS_.email_route_receipt = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { reply_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ }, received_at: { type: 'string', max: 40 } },
+  run: (r) => agdGptRouteReceipt_(r.args), check: ZB_EML_ROUTE_CHECK_
+};
+ZB_ACTIONS_.email_route_outcome = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { reply_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ },
+    receiver: { type: 'string', required: true, oneOf: ['AS','ECII','FINANCE','ADMIN','ECI','MULTIMEDIA'] },
+    handoff_key: { type: 'string', required: true, re: /^[A-Za-z0-9:_.-]{1,150}$/ },
+    dispatch: { type: 'string', required: true, oneOf: ['Dispatched', 'Dispatch failed', 'Not dispatched', 'Unverified'] },
+    wake: { type: 'string', required: true, oneOf: ['Not attempted', 'Requested', 'Wake-up failed', 'Unverified'] } },
+  run: (r) => agdGptRouteOutcome_(r.args), check: ZB_EML_ROUTE_CHECK_
+};
+ZB_GPT_ACTIONS_.push('email_route_receipt', 'email_route_outcome');
+/* GPT-MAIL-2026-12-02 (GptMail.gs; Kiko 2 Dec 2026 "Approved", rules GM1 to GM5): the Canvas GPT reads info@'s Gmail. All four
+ * are reads, but only the ChatGPT key opens them (GM1): the door refuses the read-only and board keys, the service desk
+ * refuses them, and ZB_GPT_ONLY_ keeps them off Cue's signed bridge. */
+const GML_FULL_KEY_ONLY_ = ['search_emails', 'get_email', 'list_attachments', 'get_attachment'];
+ZB_ACTIONS_.search_emails = {
+  kind: 'read', needsProject: false,
+  schema: { query: { type: 'string', max: 200 }, sender: { type: 'string', max: 120, re: /^[^"\\\s]+$/ },
+    after: { type: 'string', re: GML_DATE_RE_ }, until: { type: 'string', re: GML_DATE_RE_ }, max: { type: 'number', min: 1 } },
+  run: (r) => gmlSearch_(r.args)
+};
+ZB_ACTIONS_.get_email = {
+  kind: 'read', needsProject: false,
+  schema: { thread_id: { type: 'string', re: GML_ID_RE_ }, message_id: { type: 'string', re: GML_ID_RE_ } },
+  run: (r) => gmlGet_(r.args)
+};
+ZB_ACTIONS_.list_attachments = {
+  kind: 'read', needsProject: false,
+  schema: { message_id: { type: 'string', required: true, re: GML_ID_RE_ } },
+  run: (r) => gmlList_(r.args)
+};
+ZB_ACTIONS_.get_attachment = {
+  kind: 'read', needsProject: false,
+  schema: { message_id: { type: 'string', required: true, re: GML_ID_RE_ }, index: { type: 'number', min: 0 }, file_name: { type: 'string', max: 200 } },
+  run: (r) => gmlAttachment_(r.args)
+};
+ZB_GPT_ACTIONS_.push('search_emails', 'get_email', 'list_attachments', 'get_attachment');
+ZB_GPT_ONLY_.push('search_emails', 'get_email', 'list_attachments', 'get_attachment');   // never through a signed Cue call
 // AGENT-REPLIES-2026-11-14 (AgentDrafts.gs agdMessage_): Kiko's line in an agent's Cue thread, saved once for that agent. Cue only.
 ZB_ACTIONS_.agent_message = {
   kind: 'queue', needsProject: false,
@@ -3643,35 +3778,82 @@ ZB_ACTIONS_.freelancer_add = {
       ? { ok: true, evidence: { raketeer_no: res.freelancer.raketeer_no } } : { ok: false, error: 'the new freelancer did not read back' }
 };
 const zbFlFromTo_ = (max) => ({ type: 'object', fields: { from: { type: 'string', max }, to: { type: 'string', required: true, max } } });
-ZB_ACTIONS_.freelancer_edit = {
-  kind: 'write', needsProject: false,
-  schema: { raketeer_no: { type: 'string', required: true, nonBlank: true, max: 40 },
-    changes: { type: 'object', required: true, minKeys: 1, fields: { first_name: zbFlFromTo_(80), middle_initial: zbFlFromTo_(10), last_name: zbFlFromTo_(80),
-      full_name: zbFlFromTo_(200), email: zbFlFromTo_(200), mobile: zbFlFromTo_(40), facebook: zbFlFromTo_(300), instagram: zbFlFromTo_(300),
-      preferred_channel: zbFlFromTo_(40), skills: zbFlFromTo_(500) } } },
-  run: (r) => {
-    const a = r.args, T = zbFlTable_(), row = zbFlHits_(T, { raketeer_no: a.raketeer_no })[0];
+/* AGENT-FL-BANK-2026-12-15 (MCP-13, R-AGT-7; Kiko 15 Dec 2026 08:37Z "incluide bank details but add bank details", 08:39Z; Round 1
+ * spec approved 12:05Z). freelancer_edit can fill a freelancer's address, and bank, account name and account number, only where
+ * none is on file: the address when its cell is blank, the three bank fields when all three are blank. A change to an address or
+ * bank details already on file is refused (changing bank details waits for Kiko's Cue tap, Round 3). These values are never sent
+ * back: the answer says "blank" or "on file", and the payout shows the bank name and last 4 digits only, as freelancer_lookup does. */
+const ZB_FL_PRIV_ = { address: 'Address', bank: 'Preferred Bank', account_name: 'Account Name:', account_number: 'Account Number' };
+const ZB_FL_BANK_ = ['bank', 'account_name', 'account_number'];
+// inLock: the caller holds the script lock (locked_), so the save goes through saveRecord_, which takes no second lock.
+function zbFlEdit_(a, inLock) {
+    const T = zbFlTable_(), row = zbFlHits_(T, { raketeer_no: a.raketeer_no })[0];
     if (!row) return { refused: 'No freelancer with Raketeer # ' + String(a.raketeer_no).slice(0, 40) + '. Nothing was saved.' };
     // ADR-0170: a was-value that differs from the sheet is refused, unless the sheet already holds the new value (a repeat).
     const same = (k, x, y) => k === 'mobile' ? zbFlDigits_(x) === zbFlDigits_(y) : String(x == null ? '' : x).trim().toLowerCase() === String(y == null ? '' : y).trim().toLowerCase();
-    const set = {}, stale = [], was = {};
+    const set = {}, stale = [], was = {}, priv = {}, onFile = [];
+    const bankOnFile = row && ZB_FL_BANK_.some(k => zbFlVal_(T, row, ZB_FL_PRIV_[k]));
     Object.keys(a.changes).forEach(k => {
+      if (zbOwn_(ZB_FL_PRIV_, k)) {   // AGENT-FL-BANK-2026-12-15: fill only where none is on file; never echo the value
+        const c = a.changes[k], now = zbFlVal_(T, row, ZB_FL_PRIV_[k]), to = String(c.to).trim();
+        was[k] = now ? 'on file' : 'blank';
+        if (k === 'account_number' ? zbFlDigits_(now) === zbFlDigits_(to) && !!zbFlDigits_(to) : now.toLowerCase() === to.toLowerCase()) return;
+        if (ZB_FL_BANK_.indexOf(k) >= 0 ? bankOnFile : !!now) { onFile.push(k); return; }
+        if (to) priv[k] = to;
+        return;
+      }
       const c = a.changes[k], now = zbFlVal_(T, row, ZB_FL_FIELDS_[k]); was[k] = now;
       if (same(k, now, c.to)) return;
       if (c.from != null && !same(k, now, c.from)) { stale.push(k + ' reads "' + now + '", not "' + c.from + '"'); return; }
       set[k] = c.to;
     });
+    if (onFile.length) return { refused: (onFile.some(k => ZB_FL_BANK_.indexOf(k) >= 0) ? 'Bank details are already on file for ' + zbFlVal_(T, row, 'Raketeer #') +
+      '. Agents can only add bank details where none are on file; changing them needs Kiko\'s Cue tap.' : 'An address is already on file for ' + zbFlVal_(T, row, 'Raketeer #') +
+      '. Agents can only add an address where none is on file.') + ' Nothing was saved.' };
+    // FL-BANK-ALL3-2026-12-15 (R-AGT-9, ADR-0290; Kiko 15 Dec 2026 17:06:32Z card A): bank, account name and account number come
+    // together or not at all. A call with only some of them is refused, naming the missing parts, and nothing is saved.
+    const bankSent = ZB_FL_BANK_.filter(k => zbOwn_(a.changes, k) && String(a.changes[k].to == null ? '' : a.changes[k].to).trim());
+    if (ZB_FL_BANK_.some(k => zbOwn_(a.changes, k)) && bankSent.length < ZB_FL_BANK_.length) {
+      const label = { bank: 'bank', account_name: 'account name', account_number: 'account number' };
+      return { refused: 'Bank details need all three parts together: bank, account name and account number. Missing: ' +
+        ZB_FL_BANK_.filter(k => bankSent.indexOf(k) < 0).map(k => label[k]).join(', ') + '. Nothing was saved.' };
+    }
     if (stale.length) return { refused: 'Changed since you read it: ' + stale.join('; ') + '. Read it again. Nothing was saved.' };
-    if (!Object.keys(set).length) return { saved: true, unchanged: true, raketeer_no: zbFlVal_(T, row, 'Raketeer #'), was, now: zbFlOut_(T, row) };
-    try { saveRecord('freelancers', row.row, zbFlRecord_(set), zbFlVal_(T, row, T.nameHeader)); } catch (e) { return { refused: zbErr_(e).replace(/\s*Nothing was saved\.?\s*$/, '') + ' Nothing was saved.' }; }
+    if (!Object.keys(set).length && !Object.keys(priv).length) return { saved: true, unchanged: true, raketeer_no: zbFlVal_(T, row, 'Raketeer #'), was, now: zbFlOut_(T, row) };
+    const rec = zbFlRecord_(set); Object.keys(priv).forEach(k => { rec[ZB_FL_PRIV_[k]] = priv[k]; });
+    // Codex review, PR #901: saveRecord_ needs the Freelancers required columns (Full Name) on every save; the row's own value goes
+    // with it when the call does not change it (formula columns are never written).
+    (getConfig_('freelancers').requiredHeaders || []).forEach(h => { if (!zbOwn_(rec, h)) rec[h] = zbFlVal_(T, row, h); });
+    try { if (inLock) { assertAdmin_(); saveRecord_('freelancers', row.row, rec, zbFlVal_(T, row, T.nameHeader), null); } else saveRecord('freelancers', row.row, rec, zbFlVal_(T, row, T.nameHeader)); } catch (e) { return { refused: zbErr_(e).replace(/\s*Nothing was saved\.?\s*$/, '') + ' Nothing was saved.' }; }
     const T2 = zbFlTable_(), row2 = zbFlHits_(T2, { raketeer_no: a.raketeer_no })[0];
-    return { saved: true, raketeer_no: zbFlVal_(T, row, 'Raketeer #'), was, now: row2 ? zbFlOut_(T2, row2) : {} };
+    const out = { saved: true, raketeer_no: zbFlVal_(T, row, 'Raketeer #'), was, now: row2 ? zbFlOut_(T2, row2) : {} };
+    if (Object.keys(priv).length) {   // read back the private fields here, so they never travel in the answer
+      out.filled = Object.keys(priv);
+      out.filled_readback_off = out.filled.filter(k => { const v = row2 ? zbFlVal_(T2, row2, ZB_FL_PRIV_[k]) : '';
+        return k === 'account_number' ? zbFlDigits_(v) !== zbFlDigits_(priv[k]) : v.toLowerCase() !== priv[k].toLowerCase(); });
+    }
+    return out;
+}
+ZB_ACTIONS_.freelancer_edit = {
+  kind: 'write', needsProject: false,
+  schema: { raketeer_no: { type: 'string', required: true, nonBlank: true, max: 40 },
+    changes: { type: 'object', required: true, minKeys: 1, fields: { first_name: zbFlFromTo_(80), middle_initial: zbFlFromTo_(10), last_name: zbFlFromTo_(80),
+      full_name: zbFlFromTo_(200), email: zbFlFromTo_(200), mobile: zbFlFromTo_(40), facebook: zbFlFromTo_(300), instagram: zbFlFromTo_(300),
+      preferred_channel: zbFlFromTo_(40), skills: zbFlFromTo_(500),
+      address: zbFlFromTo_(300), bank: zbFlFromTo_(100), account_name: zbFlFromTo_(150), account_number: zbFlFromTo_(60) } } },   // AGENT-FL-BANK-2026-12-15
+  run: (r) => {
+    // AGENT-FL-BANK-2026-12-15: a call that fills a private field reads, checks and saves under one script lock, so two calls
+    // at once can't both find the bank fields blank and both write (Codex review, PR #901).
+    if (Object.keys(r.args.changes).some(k => zbOwn_(ZB_FL_PRIV_, k))) return locked_(() => zbFlEdit_(r.args, true));
+    return zbFlEdit_(r.args, false);
   },
   check: (r, res) => {
     if (res && res.refused) return { ok: false, rejected: true, error: res.refused };
-    const n = (res && res.now) || {}, off = Object.keys(r.args.changes).filter(k =>
+    const n = (res && res.now) || {}, off = Object.keys(r.args.changes).filter(k => !zbOwn_(ZB_FL_PRIV_, k)).filter(k =>
       (k === 'mobile' ? zbFlDigits_(n[k]) !== zbFlDigits_(r.args.changes[k].to) : String(n[k] || '').trim().toLowerCase() !== String(r.args.changes[k].to).trim().toLowerCase()));
-    return off.length ? { ok: false, error: 'read back differs: ' + off.map(k => k + ' reads ' + n[k]).join('; ') } : { ok: true, evidence: { raketeer_no: res.raketeer_no } };
+    const privOff = (res && res.filled_readback_off) || [];   // AGENT-FL-BANK-2026-12-15
+    if (privOff.length) return { ok: false, error: 'read back differs for: ' + privOff.join(', ') };
+    return off.length ? { ok: false, error: 'read back differs: ' + off.map(k => k + ' reads ' + n[k]).join('; ') } : { ok: true, evidence: { raketeer_no: res.raketeer_no, filled: (res && res.filled) || [] } };
   }
 };
 ZB_GPT_ACTIONS_.push('freelancer_lookup', 'freelancer_payee_match', 'freelancer_add', 'freelancer_edit');
@@ -3977,7 +4159,10 @@ ZB_ACTIONS_.request_bank_set = {
   check: (r, res) => zbRefusedOr_(res, () => res && res.saved && res.now && res.now.account_last4 === '•••• ' + zbBcLast4_(r.args.account_number)
     ? { ok: true, evidence: { payment_request_id: res.payment_request_id, rows: res.rows, proof: res.proof } } : { ok: false, error: 'the account did not read back' })
 };
-function zbBcRequestBank_(r, proj) {
+/** opt (AGENT-RESTRICTIONS-2026-12-16, R-AGT-19): dry = run every check and save nothing; proofUrl = the authorization file is
+ *  already in Drive (Kiko's Approve on a request bank card); by = who saved it, for ALT ACCOUNT SAVED. */
+function zbBcRequestBank_(r, proj, opt) {
+  opt = opt || {};
   const a = r.args, pid = proj.id, rid = String(a.payment_request_id).trim(), no = zbDigits_(a.account_number);
   const fail = m => ({ refused: m + ' Nothing was saved.' });
   if (no.length < 6) return fail('Send the full account number (6 digits or more).');
@@ -4001,9 +4186,10 @@ function zbBcRequestBank_(r, proj) {
     }
     const fx = {}; X.rows.forEach(n => { fx[n] = sh.getRange(n, 1, 1, Math.max(PR.head.length, 1)).getFormulas()[0]; });
     if (X.rows.some(n => bankCols.concat([cName, cNo]).some(c => fx[n][c]))) return fail(rid + '\'s bank cells hold a formula.');
-    const f = a.files[0], up = zbBcSaveFile_(pid, 'Payment Authorizations', f, rid + ' authorization');
+    if (opt.dry) return { ok: true, payment_request_id: rid, was, from_last4: X.shown ? zbBcLast4_(X.shown.no) : '', supplier: X.supplier };
+    const up = opt.proofUrl ? { url: opt.proofUrl } : zbBcSaveFile_(pid, 'Payment Authorizations', a.files[0], rid + ' authorization');
     const cProof = zbBcEnsureCol_(PR, ZB_BC_ALT_.proof), cSaved = zbBcEnsureCol_(PR, ZB_BC_ALT_.saved), cConf = zbBcEnsureCol_(PR, ZB_BC_ALT_.confirmed);
-    const cRid = PR.head.indexOf('request id'), saved = 'ChatGPT, ' + zbBcDay_();
+    const cRid = PR.head.indexOf('request id'), saved = (opt.by || 'ChatGPT') + ', ' + zbBcDay_();
     X.rows.forEach(n => auditEdit_(sh, n));
     const put = (n, c, v) => sh.getRange(n, c + 1).setValue(v);
     X.rows.forEach(n => {
@@ -4020,7 +4206,7 @@ function zbBcRequestBank_(r, proj) {
     }
     X = zbBcRequest_(pid, rid);
     const now = X.own ? zbBcView_(X.own.bank, X.own.name, X.own.no) : null;
-    try { logScope_('Alternate account saved', pid, '', rid + ': ' + [now && now.bank, now && now.account_last4].filter(Boolean).join(' ') + ' from ChatGPT; authorization ' + up.url); } catch (e) { /* logging never blocks */ }
+    try { logScope_('Alternate account saved', pid, '', rid + ': ' + [now && now.bank, now && now.account_last4].filter(Boolean).join(' ') + ' from ' + (opt.by || 'ChatGPT') + '; authorization ' + up.url); } catch (e) { /* logging never blocks */ }
     return { saved: true, payment_request_id: rid, rows: X.rows.length, was, now, proof: up.url, supplier: X.supplier,
       note: 'This request only. The supplier\'s own account is unchanged. Confirm the account by phone with ' + (X.supplier || 'the supplier') + ' before paying; Kiko marks it confirmed on the payment card.' };
   });
@@ -4103,6 +4289,88 @@ function zbBcCollection_(r, proj) {
 }
 ZB_GPT_ACTIONS_.push('request_bank_set', 'payee_bank_fill', 'collection_add');
 ZB_GPT_ONLY_.push('request_bank_set', 'payee_bank_fill', 'collection_add');   // R-CBC8: never through a signed Cue call
+
+/* CR-N8N-2026-12-08 (Kiko 8 Dec 2026 06:17:44Z "Enable n8n to invoke the existing CR generation function, validate collection
+ * eligibility and update the PA tab with the generated document"; answers 06:22:34Z "n8n and ChatGPT / if i requested / as long
+ * as CE is confirmed / still create"; 06:23:01Z card: CE confirmed = the project has an Active CE). Rules R-CRN-1 to R-CRN-4.
+ * collection_receipt_make makes the collection receipt for one PA row with Finance's own maker (crMake_, Code.gs), so the Doc,
+ * the PDF, the Admin › Collection Receipts filing and the PA columns CR NUMBER / CR PDF / CR DOC / CR MADE are the same as the
+ * Make collection receipt button. The fields are filled the way that button fills them (Playbook.html crDefaults).
+ * - R-CRN-1: open to the ChatGPT door (ChatGPT and n8n), never to Cue's signed calls.
+ * - R-CRN-2: the only eligibility rule is an Active CE on the project; without one nothing is made.
+ * - R-CRN-3: anything else missing (PA not Paid, no matching BI, blank receipt fields) does not stop it; it comes back in `gaps`.
+ * - R-CRN-4: a PA row that already has a receipt is refused; making it again stays Kiko's, in Finance.
+ * The maker's own checks still apply (receipt number, gross payment, registered name, the row unchanged, a number used by
+ * another invoice). Called only when Kiko asks (guide); nothing here runs on a schedule. */
+const ZB_CRN_MON_ = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const zbCrnLong_ = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? ZB_CRN_MON_[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : ''; };
+const zbCrnPad_ = s => /^\d{1,3}$/.test(String(s || '')) ? ('000' + s).slice(-4) : String(s || '');
+const zbCrnFirst_ = v => String(v || '').split(/\r?\n/).map(x => x.trim()).find(Boolean) || '';
+const zbCrnR2_ = n => Math.round((Number(n) || 0) * 100) / 100;
+
+/** Everything the receipt needs for one PA row, filled as Finance's form fills it. */
+function zbCrnPrep_(r, pid) {
+  const sh = book_(TRACKER_ID).getSheetByName('PA');
+  if (!sh) throw new Error('The PA tab was not found in the 2026 Project Tracker. Nothing was saved.');
+  if (!(r > 1) || r > sh.getLastRow()) throw new Error('PA row ' + r + ' does not exist. Nothing was saved.');
+  const w = sh.getLastColumn(), head = sh.getRange(1, 1, 1, w).getDisplayValues()[0].map(h => String(h).trim().toLowerCase());
+  const row = sh.getRange(r, 1, 1, w).getDisplayValues()[0], pa = h => { const i = head.indexOf(h); return i < 0 ? '' : zbPayTxt_(row[i]); };
+  const rowPid = String(row[0]).trim();
+  if (norm_(rowPid) !== norm_(pid)) throw new Error('PA row ' + r + ' is for ' + (rowPid || 'no project') + ', not ' + pid + '. Nothing was saved.');
+  if (pa('cr number')) throw new Error('PA row ' + r + ' already has collection receipt ' + pa('cr number') + ' (' + pa('cr pdf') + '). Making it again is done in Finance. Nothing was saved.');
+  const ref = pa('invoice reference'), gross = zbPayNum_(pa('gross amount')), net = zbPayNum_(pa('net amount paid')), wht = zbPayNum_(pa('wht')) || 0;
+  const paid = gross != null && net != null ? Math.min(gross, net) : (net != null ? net : (gross || 0));
+  // The BI the payment is on: Finance's own match (Playbook.html derive; zbPayBills_ here).
+  const B = table_(TRACKER_ID, 'BI'), g = (x, n) => { const i = col_(B, n); return i < 0 ? '' : zbPayTxt_(x[i]); };
+  const bis = (B.missing ? [] : B.rows).filter(x => g(x, 'bi number'));
+  const noBi = /^(no\s*(bi|invoice)|soa\b.*)$/i.test(ref), c = noBi ? [] : bis.filter(x => zbPayRef_(g(x, 'bi number')) === zbPayRef_(ref));
+  let bi = c.filter(x => g(x, 'project id') === rowPid)[0] || (c.length === 1 ? c[0] : null);
+  if (!bi && !noBi) { const same = bis.filter(x => g(x, 'project id') === rowPid); if (same.length === 1) bi = same[0]; }
+  const p = (getProjects() || []).find(x => norm_(x.id) === norm_(rowPid)) || {};
+  // No invoice: the account's latest invoice gives the registered name, address and TIN (as Finance does).
+  const src = bi || bis.filter(x => p.account && g(x, 'account') === p.account && (g(x, 'company name') || g(x, 'billed legal name')))
+    .sort((m, n) => String(zbPayDay_(g(n, 'date submitted'))).localeCompare(String(zbPayDay_(g(m, 'date submitted')))))[0] || null;
+  const billed = src && g(src, 'billed legal name');
+  let no = bi ? zbCrnPad_(g(bi, 'bi number')) : '';
+  if (!no && /^\d+$/.test(ref)) no = zbCrnPad_(ref);
+  const f = { no, date: zbPayDay_(pa('clearing date') || pa('received date')), ref: pa('clearing reference'),
+    client: src ? zbCrnFirst_(g(src, 'billed contact') || g(src, 'client')) : zbCrnFirst_(p.contact),
+    legal: src ? (billed || g(src, 'company name')) : (pa('company') || p.account || ''),
+    addr: src ? (billed ? g(src, 'billed address') : g(src, 'address')) : '', tin: src ? (billed ? g(src, 'billed tin') : g(src, 'tin')) : '',
+    event: (bi && g(bi, 'project name')) || p.name || pa('project name'), eventDate: zbCrnLong_(zbPayDay_((bi && g(bi, 'event date')) || p.date)),
+    po: bi ? g(bi, 'po no') : '', gross: zbCrnR2_(paid + wht), wht: zbCrnR2_(wht), inv: bi ? g(bi, 'bi number') : (noBi ? '' : ref) };
+  const NAMES = { no: 'Receipt number', date: 'Payment date', ref: 'Reference', client: 'Client', legal: 'Registered name', addr: 'Business address',
+    tin: 'TIN', event: 'Event', eventDate: 'Event date', po: 'Purchase order', inv: 'Invoice reference' };
+  const gaps = [];
+  if (!/^paid/i.test(pa('status'))) gaps.push('PA status is ' + (pa('status') || 'blank') + ', not Paid');
+  if (!bi) gaps.push(noBi ? 'the payment is marked NO BI' : 'no BI row matches invoice reference ' + (ref || '(blank)'));
+  const blank = Object.keys(NAMES).filter(k => !String(f[k] == null ? '' : f[k]).trim()).map(k => NAMES[k]);
+  if (blank.length) gaps.push('blank on the receipt: ' + blank.join(', '));
+  return { f, gaps, snap: { pid: rowPid, net: pa('net amount paid'), clr: pa('clearing reference') } };
+}
+
+ZB_ACTIONS_.collection_receipt_make = {
+  kind: 'write', needsProject: true, retrySafe: true,   // a repeat finds the receipt on the row and is refused (R-CRN-4)
+  schema: { pa_row: { type: 'number', required: true, positive: true } },
+  run: (r, proj) => { try { return zbCrnMake_(r, proj); } catch (e) { return zbGptRefusal_(e); } },
+  check: (r, res) => zbRefusedOr_(res, () => res && res.saved && res.receipt_no ? { ok: true, evidence: { pa_row: res.pa_row, receipt_no: res.receipt_no, pdf: res.pdf } }
+    : { ok: false, error: 'the receipt did not read back on the PA row' })
+};
+function zbCrnMake_(r, proj) {
+  const pid = proj.id, row = Math.floor(Number(r.args.pa_row));
+  const ce = getCheckCe(pid);   // R-CRN-2
+  if (!ce || !ce.ceNo) throw new Error(pid + ' has no Active CE, so no collection receipt was made. Nothing was saved.');
+  const P = zbCrnPrep_(row, pid), via = /^gpt:/.test(String(r.task_id || '')) ? 'ChatGPT door' : 'bridge';
+  let out;
+  try { out = crMake_(row, P.snap, P.f, { via }); }
+  catch (e) { throw new Error(zbErr_(e).replace(/\.?\s*(Nothing was (made|saved)\.?)?\s*$/, '') + '. Nothing was saved.'); }
+  const sh = book_(TRACKER_ID).getSheetByName('PA'), cn = crCol_(sh, CR_.cols[0], false);
+  const back = cn < 0 ? '' : String(sh.getRange(row, cn + 1).getDisplayValue()).trim();
+  return { saved: crKey_(back) === crKey_(out.no), pa_row: row, project_id: pid, active_ce: ce.ceNo, receipt_no: out.no, pdf: out.pdf, doc: out.doc,
+    made: out.made, folder: out.folderUrl, gross: P.f.gross.toFixed(2), wht: P.f.wht.toFixed(2), net: zbCrnR2_(P.f.gross - P.f.wht).toFixed(2), gaps: P.gaps };
+}
+ZB_GPT_ACTIONS_.push('collection_receipt_make');
+ZB_GPT_ONLY_.push('collection_receipt_make');   // R-CRN-1: never through a signed Cue call
 
 (function () {   // save_ce_requirements: optional from per line
   const a = ZB_ACTIONS_.save_ce_requirements, item = a.schema.lines.items, set = item.set.fields, from = {};
@@ -4271,6 +4539,915 @@ ZB_ACTIONS_.crew_registration_gaps = { kind: 'read', needsProject: false, schema
   run: (r) => zbCrewGaps_((r.args || {}).project_id || r.project_id) };
 ZB_GPT_ACTIONS_.push('finance_daily_totals', 'paid_request_details', 'requirement_financials', 'crew_registration_gaps');
 
+/* BIR-DOOR-2026-12-08 (Kiko 8 Dec 2026 06:17:53Z "Expose addBirDoc, updateBirRead and birDocs through MCP"; answers 06:23:30Z
+ * "1. A 2. AA"; thread "Expose BIR documents through MCP"; rules R-BIR-D1 to R-BIR-D3, ADR-0281).
+ * Finance > Taxes (BIR Documents) on the ChatGPT door, through the same functions the Taxes page calls, so every save keeps the
+ * page's own checks, lock, audit row and Drive filing (rows: Canvas Workspace Activity > Taxes; files: Business Docs > BIR
+ * Payments > "BSE <form> <year>").
+ *   bir_docs  (read)  birDocs(year): the year's returns and 2307 / 2306 rows. Open to the ChatGPT key and the read-only key (1A).
+ *   bir_add   (write) addBirDoc: a new 2307 / 2306 row, with its file when one is sent (2A). Full key only.
+ *   bir_read  (write) updateBirRead(row_key): Canvas reads one row's files again and saves what they say. Full key only.
+ * R-BIR-D1: Taxes stays Business Lead only in Canvas; BIR_DOOR_ opens it for these three door calls only.
+ * R-BIR-D2: ChatGPT door only, never a signed Cue call (ZB_GPT_ONLY_).
+ * R-BIR-D3: bir_docs opens to the ChatGPT key and the read-only key; bir_add and bir_read need the full ChatGPT key. */
+function zbBirRun_(fn) { BIR_DOOR_ = true; try { return fn(); } finally { BIR_DOOR_ = false; } }
+// The answer for ChatGPT: no signed-in email, and the reader's raw JSON kept (it holds the amounts it read).
+function zbBirView_(d) { const o = Object.assign({}, d); delete o.me; delete o.mark; delete o.pid; return o; }
+const ZB_BIR_KEY_RE_ = /^((1702Q|1702|2551Q)\|\d{4}( Q[1-4])?|x-[a-z0-9]{4,20}|d-[\w-]{20,80})$/;
+ZB_ACTIONS_.bir_docs = {
+  kind: 'read', needsProject: false,
+  schema: { year: { type: 'number', min: 2026, max: 2100 } },
+  run: (r) => { try { return zbBirRun_(() => zbBirView_(birDocs(r.args.year))); } catch (e) { return { refused: zbErr_(e) }; } }
+};
+ZB_ACTIONS_.bir_add = {
+  kind: 'write', needsProject: false, retrySafe: false,   // a retry after an unknown result could add the row twice: manual review
+  schema: { form: { type: 'string', required: true, oneOf: ['2307', '2306'] }, period: { type: 'string', required: true, re: /^\d{4} Q[1-4]$/ },
+    client: { type: 'string', required: true, nonBlank: true, max: 160 }, amount: { type: 'number', required: true, min: 0 },
+    notes: { type: 'string', max: 1000 }, files: Object.assign({}, ZB_BC_FILES_, { maxItems: 3 }) },
+  run: (r) => { try { return zbBirAdd_(r.args); } catch (e) { return zbGptRefusal_(e); } },
+  check: (r, res) => zbRefusedOr_(res, () => res && res.saved && res.key ? { ok: true, evidence: { key: res.key, files: (res.row && res.row.files || []).map(f => f.url) } }
+    : { ok: false, error: 'the new row did not read back' })
+};
+function zbBirAdd_(a) {
+  return zbBirRun_(() => {
+    const before = birSaved_();
+    const file = (a.files || []).map(f => ({ name: f.name, mime: f.mime, base64: f.data }));
+    const d = addBirDoc({ form: a.form, period: a.period, client: a.client, amount: a.amount, notes: a.notes || '', file: file.length ? file : undefined });
+    const after = birSaved_(), key = Object.keys(after).filter(k => !before[k] && /^x-/.test(k))[0] || '';
+    const row = key ? (d.certs || []).filter(c => c.key === key)[0] || null : null;
+    try { logEvent('BIR certificate added', 'ChatGPT', a.form + ' ' + a.period + ' ' + a.client + ': ' + key); } catch (e) { /* logging never blocks */ }
+    return key && row ? { saved: true, key, row, year: d.year } : { saved: false, error: 'The new row did not read back.' };
+  });
+}
+ZB_ACTIONS_.bir_read = {
+  kind: 'write', needsProject: false, retrySafe: true,   // reading again only saves what the files say; a repeat is harmless
+  schema: { row_key: { type: 'string', required: true, re: ZB_BIR_KEY_RE_ } },   // not "key": that word is the door key
+  run: (r) => { try { return zbBirReadRow_(String(r.args.row_key)); } catch (e) { const m = zbErr_(e); return { refused: /Nothing was (saved|changed)\.?\s*$/.test(m) ? m : m + ' Nothing was saved.' }; } },
+  check: (r, res) => zbRefusedOr_(res, () => res && res.saved && res.row ? { ok: true, evidence: { key: res.key } } : { ok: false, error: 'the row did not read back' })
+};
+function zbBirReadRow_(key) {
+  return zbBirRun_(() => {
+    const d = updateBirRead(key);
+    const row = (d.returns || []).concat(d.certs || []).filter(x => x.key === key)[0] || null;
+    const out = { saved: !!row, key, row, year: d.year };
+    // A scanned PDF Drive could not read: the Taxes page reads it page by page; ChatGPT can't, so it says so.
+    if ((d.scan || []).length) out.note = (d.scan || []).length + ' scanned file(s) need the Taxes page to read them page by page. Open Finance > Taxes once to finish.';
+    return out;
+  });
+}
+ZB_GPT_ACTIONS_.push('bir_docs', 'bir_add', 'bir_read');
+ZB_GPT_ONLY_.push('bir_docs', 'bir_add', 'bir_read');   // R-BIR-D2
+
+/* GPT-CREW-ACCESS-2026-12-08 (Kiko 8 Dec 2026 06:27Z "Identify and expose the Canvas functions responsible for granting and
+ * revoking project access. so agent can provide"; decision card 06:29:38Z "A. Crew site access only"). Card agent-crew-access.
+ * Agents check, give and remove a freelancer's Canvas Client (crew site) sign-in through Support Desk's own functions
+ * (freelancerAccessState, giveFreelancerAccess, removeFreelancerAccess). Giving sends the usual invite email and text, exactly as
+ * the Support Desk button does. Staff roles, Guest accounts and client site access stay manual (Kiko's card, options B and C
+ * not chosen). ChatGPT key only, never a signed Cue call. A repeat (access already given, or already off) changes nothing and
+ * sends nothing again, so a retry never emails the crew twice. */
+const zbCrewAccessView_ = (o, name, id) => ({ email: o.email, name: name || '', raketeer_no: id || '', given: !!o.given, off: !!o.off,
+  invited: o.invited || '', first_visit: o.firstVisit || '' });
+function zbCrewAccessWho_(email) {
+  const e = flAccessEmail_(email), fr = profileFreelancer_(e);
+  return { e, fr, name: fr ? properName_(fr.name) : '', id: fr ? fr.id : '' };
+}
+ZB_ACTIONS_.crew_access = {
+  kind: 'read', needsProject: false,
+  schema: { email: { type: 'string', required: true, nonBlank: true, max: 200 } },
+  run: (r) => { const w = zbCrewAccessWho_(r.args.email);
+    return Object.assign(zbCrewAccessView_(freelancerAccessState(w.e), w.name, w.id), { on_freelancers: !!w.fr }); }
+};
+ZB_ACTIONS_.crew_access_give = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { request_id: ZB_CRM_RID_, email: { type: 'string', required: true, nonBlank: true, max: 200 } },
+  run: (r) => { try {
+    const w = zbCrewAccessWho_(r.args.email);
+    if (!w.fr) return { refused: w.e + ' is not on any Freelancers row. Add it as their Email Address first (freelancer_edit). Nothing was sent.' };
+    const before = freelancerAccessState(w.e);
+    if (before.given) return { saved: true, repeat: true, sent: false, access: zbCrewAccessView_(before, w.name, w.id) };
+    const after = giveFreelancerAccess(w.e);
+    return { saved: true, sent: true, access: zbCrewAccessView_(after, w.name, w.id) };
+  } catch (e) { const m = zbErr_(e); return { refused: /Nothing was (saved|sent)\.?\s*$/.test(m) ? m : m + ' Nothing was saved.' }; } },
+  check: (r, res) => zbRefusedOr_(res, () => res.access && res.access.given ? { ok: true, evidence: { email: res.access.email } }
+    : { ok: false, error: 'read back: access is not on' })
+};
+ZB_ACTIONS_.crew_access_remove = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { request_id: ZB_CRM_RID_, email: { type: 'string', required: true, nonBlank: true, max: 200 } },
+  run: (r) => { try {
+    const w = zbCrewAccessWho_(r.args.email), before = freelancerAccessState(w.e);
+    if (!before.given) return { saved: true, repeat: true, access: zbCrewAccessView_(before, w.name, w.id) };
+    const after = removeFreelancerAccess(w.e);
+    return { saved: true, access: zbCrewAccessView_(after, w.name, w.id) };
+  } catch (e) { const m = zbErr_(e); return { refused: /Nothing was saved\.?\s*$/.test(m) ? m : m + ' Nothing was saved.' }; } },
+  check: (r, res) => zbRefusedOr_(res, () => res.access && !res.access.given ? { ok: true, evidence: { email: res.access.email } }
+    : { ok: false, error: 'read back: access is still on' })
+};
+ZB_GPT_ACTIONS_.push('crew_access', 'crew_access_give', 'crew_access_remove');
+ZB_GPT_ONLY_.push('crew_access', 'crew_access_give', 'crew_access_remove');   // never through a signed Cue call
+
+/* ES-DOOR-SAVES-2026-12-12 (Kiko 12 Dec 2026 4:34 AM Manila, "Lets update mcp", then 4:38 AM "A. Edit mcp"; Decisions Log
+ * BSE-M-1515 (4): the Event Specialist may update from an email "event manpower, event manpower rate, ... checklist").
+ * Two door saves for the n8n Event Specialist and ChatGPT, through the page's own saves, each line read back by its full key.
+ * Dot's review (DB-0018, MSG-0005) shaped the guards:
+ *  - manpower_save: one Manpower card's people link (pick), per-event rates on Resources and each person's role, through
+ *    updateManpowerEntry. Only rows of that card (Area = the card's Scope ID): the card's own Complete, Paid and payment-request
+ *    locks then cover every row it changes. A people link may only add names: the native save deletes the Resources rows of
+ *    anyone taken off the list, and deleting stays with Kiko (BSE-M-1516). Rates and roles are checked against `from` before
+ *    the save (the native save lets the last one win); a value already at `to` is skipped. Not retry safe: an attempt with no
+ *    answer is read back by a person or a fresh call, never rerun. Event Roles rates stay read only (ADR-0188). No contact
+ *    details, so no crew invite.
+ *  - checklist_save: Status, Next action, Follow-up date, Due date, Owner and Evidence link, through saveCheckItem. Requirement,
+ *    Applicability, Criticality, Source and Exception are not in the schema. Every item is checked first (a stale `from`
+ *    refuses the call with nothing saved; a field already at `to` is skipped). Each item is its own native save: if one fails
+ *    after others landed, the answer is Partial and lists exactly what saved and what did not. Like the page, there is no
+ *    Completed-project lock. The readiness cache (that gate and auto) is cleared.
+ * Deliverables are scope cards (scope_add / scope_edit) and CE costs are ce_update_costs: both already on the door. */
+const zbMpCell_ = v => String(v == null ? '' : v).trim();
+function zbMpRead_(pid, scopeId) {
+  const Sc = sheet0_(SRC.SCOPES, 'Scope Categories'), row = scopeRow_(Sc, pid, scopeId), mcI = Sc.head.indexOf(norm_(SL_MP_));
+  const pick = mcI >= 0 ? zbMpCell_(Sc.v[row - 1][mcI]).replace(/\s+/g, ' ') : '';
+  const R = sheet0_(SRC.TRI, 'Resource'), pc = R.col('project id'), ix = n => R.head.indexOf(n), cn = ix('resource'), ca = ix('area'),
+    cr = ix('role'), ad = ix(PDL_COL_), people = [];
+  for (let r = R.hr + 1; r < R.v.length; r++) {
+    const x = R.v[r];
+    if (norm_(x[pc]) !== norm_(pid) || ca < 0 || norm_(x[ca]) !== norm_(scopeId)) continue;
+    const p = { resource: cn >= 0 ? zbMpCell_(x[cn]) : '', role: cr >= 0 ? zbMpCell_(x[cr]) : '', aday: pdlDay_(ad >= 0 ? x[ad] : ''), rates: {} };
+    R.head.forEach((h, i) => { if ((/^day \d+$/.test(h) || h === PROD_DAY_) && zbMpCell_(x[i]) !== '') p.rates[h] = zbMpCell_(x[i]); });
+    people.push(p);
+  }
+  return { scope_id: scopeId, pick, people };
+}
+// This card's rows for one person (and day, and role when given), matched the way updateManpowerEntry finds them.
+const zbMpHits_ = (people, k) => people.filter(p => norm_(p.resource) === norm_(k.resource)
+  && (k.role == null || norm_(p.role) === norm_(k.role)) && p.aday === pdlDay_(k.aday));
+const zbMpRate_ = (v) => zbMpCell_(v) === '' ? null : num_(v);
+const zbMpSameRate_ = (a, b) => { const x = zbMpRate_(a), y = zbMpRate_(b); return x === null || y === null ? x === y : Math.abs(x - y) < 0.005; };
+// A name with no row yet is on the card only when its people link (as it is, or as this call sets it) lists it.
+const zbMpOnCard_ = (was, a, name) => (prodCrewNames_(a.pick ? a.pick.to : was.pick) || []).some(n => norm_(n) === norm_(name));
+function zbMpSave_(pid, a) {
+  const sid = a.scope_id, keyOf = (k, role) => ({ resource: k.resource, area: sid, role, aday: k.aday });
+  const was = zbMpRead_(pid, sid), stale = [], ch = {};
+  if (a.pick) {
+    const to = zbMpCell_(a.pick.to), from = zbMpCell_(a.pick.from), oldN = prodCrewNames_(was.pick) || [], newN = prodCrewNames_(to);
+    if (norm_(was.pick) !== norm_(to)) {
+      if (norm_(was.pick) !== norm_(from)) stale.push('the people link now shows "' + (was.pick || 'nothing') + '"');
+      if (!newN) throw new Error('Only a people link ("People: a; b") can be set here. Nothing was saved.');
+      const gone = oldN.filter(n => !newN.some(m => norm_(m) === norm_(n)));
+      if (gone.length || (was.pick && !oldN.length)) throw new Error('Taking ' + (gone.join(', ') || 'people') + ' off the card deletes their Resources rows, and deleting stays with Kiko. Nothing was saved.');
+      ch.pick = { from: was.pick, to };
+    }
+  }
+  (a.rates || []).forEach(x => {
+    const col = norm_(x.col), h = zbMpHits_(was.people, { resource: x.resource, role: x.role, aday: x.aday }), to = zbMpCell_(x.to), from = zbMpCell_(x.from);
+    if (h.length === 1 && zbMpSameRate_(h[0].rates[col], to)) return;   // already there
+    if (h.length > 1) throw new Error(x.resource + ' is on this card more than once for that day; give role. Nothing was saved.');
+    if (!h.length && !zbMpOnCard_(was, a, x.resource)) throw new Error(x.resource + ' is not on card ' + sid + '. Nothing was saved.');
+    const cur = h.length ? h[0].rates[col] : '';
+    if (!zbMpSameRate_(cur, from)) stale.push(x.resource + "'s " + x.col + ' rate now shows "' + (cur || 'nothing') + '"');
+    (ch.rates = ch.rates || []).push({ key: keyOf(x, x.role), col: x.col, from: cur || '', to });
+  });
+  (a.roles || []).forEach(x => {
+    const h = zbMpHits_(was.people, { resource: x.resource, aday: x.aday }), to = zbMpCell_(x.to), from = zbMpCell_(x.from);
+    if (h.length === 1 && norm_(h[0].role) === norm_(to)) return;
+    if (h.length > 1) throw new Error(x.resource + ' is on this card more than once for that day. Nothing was saved.');
+    if (!h.length && !zbMpOnCard_(was, a, x.resource)) throw new Error(x.resource + ' is not on card ' + sid + '. Nothing was saved.');
+    const cur = h.length ? h[0].role : '';
+    if (norm_(cur) !== norm_(from)) stale.push(x.resource + "'s role now shows \"" + (cur || 'nothing') + '"');
+    (ch.roles = ch.roles || []).push({ key: { resource: x.resource, area: sid, aday: x.aday }, from: cur, to });
+  });
+  if (stale.length) throw new Error('Changed since you read it: ' + stale.join('; ') + '. Read again. Nothing was saved.');
+  if (!a.pick && !a.rates && !a.roles) throw new Error('Nothing to change: give pick, rates or roles. Nothing was saved.');
+  if (Object.keys(ch).length) updateManpowerEntry(pid, sid, Object.assign({ agentStrict: true }, ch));   // the same checks again, under the save's lock (Dot, MSG-0007)
+  const now = zbMpRead_(pid, sid), off = [];
+  if (a.pick && norm_(now.pick) !== norm_(zbMpCell_(a.pick.to))) off.push('people link');
+  (a.rates || []).forEach(x => { const h = zbMpHits_(now.people, { resource: x.resource, role: x.role, aday: x.aday });
+    if (h.length !== 1 || !zbMpSameRate_(h[0].rates[norm_(x.col)], x.to)) off.push('rate for ' + x.resource); });
+  (a.roles || []).forEach(x => { const h = zbMpHits_(now.people, { resource: x.resource, aday: x.aday });
+    if (h.length !== 1 || norm_(h[0].role) !== norm_(zbMpCell_(x.to))) off.push('role for ' + x.resource); });
+  if (Object.keys(ch).length) try { logEvent('Manpower saved', 'Projects', pid + ' ' + sid + ' (from the door)'); } catch (e) { /* logging never blocks */ }
+  return { project_id: pid, scope_id: sid, result: Object.keys(ch).length ? 'updated' : 'already', was, now, readback: !off.length, differs: off };
+}
+const ZB_MP_KEY_ = { resource: { type: 'string', required: true, nonBlank: true, max: 120 }, aday: { type: 'string', max: 40 } };
+ZB_ACTIONS_.manpower_save = {
+  // Not retry safe (Dot, MSG-0005): the native save lets the last rate or role win, so an unanswered attempt is read back, never rerun.
+  kind: 'write', needsProject: true,
+  schema: {
+    scope_id: { type: 'string', required: true, nonBlank: true, max: 40 },
+    pick: { type: 'object', fields: { from: { type: 'string', max: 500 }, to: { type: 'string', required: true, nonBlank: true, max: 500 } } },
+    rates: { type: 'array', minItems: 1, maxItems: 40, items: Object.assign({ role: { type: 'string', max: 100 },
+      col: { type: 'string', required: true, re: /^(?:Day \d{1,2}|Production Day)$/i }, from: { type: 'string', max: 20 },
+      to: { type: 'string', required: true, max: 20, re: /^$|^[0-9][0-9,]*(?:\.\d{1,2})?$/ } }, ZB_MP_KEY_) },
+    roles: { type: 'array', minItems: 1, maxItems: 40, items: Object.assign({ from: { type: 'string', max: 100 },
+      to: { type: 'string', required: true, nonBlank: true, max: 100 } }, ZB_MP_KEY_) }
+  },
+  run: (r) => { try { return zbMpSave_(r.project_id, r.args); } catch (e) { return zbGptRefusal_(e); } },
+  check: (r, res) => {
+    if (res && res.refused) return { ok: false, rejected: true, error: res.refused };
+    return res && res.readback ? { ok: true, evidence: { scope_id: res.scope_id, result: res.result, people: (res.now.people || []).length } }
+      : { ok: false, error: 'read back differs: ' + ((res && res.differs) || []).join(', ') };
+  }
+};
+ZB_GPT_ACTIONS_.push('manpower_save');
+
+const ZB_CK_FIELDS_ = ['status', 'next', 'fu', 'due', 'owner', 'ev'], ZB_CK_DATES_ = ['fu', 'due'];
+function zbCkItems_(pid, gate) { return ckItems_(pid, gate, ckRead_(ckSheet_(CK_TAB_, CK_HEAD_))); }
+// Same value: dates compare as dates (Sheets may show 1/5/2026 for 01/05/2026), the rest as text.
+function zbCkSame_(k, a, b) {
+  if (ZB_CK_DATES_.indexOf(k) >= 0 && a && b) { const d = s => { const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? +m[3] * 1e4 + +m[1] * 100 + +m[2] : s; }; return d(a) === d(b); }
+  return norm_(a || '') === norm_(b || '');
+}
+function zbCkSave_(pid, gate, items) {
+  const cur = {}; zbCkItems_(pid, gate).forEach(it => { cur[it.id] = it; });
+  // Every item is checked first, so a stale `from` refuses the call before anything is written.
+  const plan = items.map(it => {
+    const c = cur[it.check_id];
+    if (!c) throw new Error('Checklist item ' + it.check_id + ' is not on the ' + gate + ' checklist. Nothing was saved.');
+    const ch = {};
+    ZB_CK_FIELDS_.forEach(k => { if (!it[k]) return;
+      const to = it[k].to == null ? '' : String(it[k].to), from = it[k].from == null ? '' : String(it[k].from);
+      if (zbCkSame_(k, c[k], to)) return;   // already there: a retry changes nothing
+      if (!zbCkSame_(k, c[k], from)) throw new Error(it.check_id + ' ' + CK_LABEL_[k] + ' now shows "' + (c[k] || 'nothing') + '", not "' + (from || 'nothing') + '". Nothing was saved.');
+      ch[k] = { from: c[k] || '', to };
+    });
+    return { id: it.check_id, ch, asked: it };
+  });
+  const saved = [], failed = [];
+  plan.forEach(p => {
+    let now = cur[p.id];
+    if (Object.keys(p.ch).length) {
+      try { const st = saveCheckItem(pid, gate, p.id, p.ch); now = ((st && st.items) || []).find(x => x.id === p.id) || {}; }
+      catch (e) {   // Dot, MSG-0007: the row may have been written before the error (e.g. the read after it failed). Read it fresh.
+        let fresh = null; try { fresh = zbCkItems_(pid, gate).find(x => x.id === p.id); } catch (e2) { /* unknown below */ }
+        const ks = Object.keys(p.ch), atTo = fresh && ks.every(k => zbCkSame_(k, fresh[k], p.ch[k].to)), atFrom = fresh && ks.every(k => zbCkSame_(k, fresh[k], p.ch[k].from));
+        if (atTo) now = fresh;   // saved; only what followed the write failed
+        else { failed.push({ check_id: p.id, error: zbErr_(e), state: atFrom ? 'not saved' : 'unknown' }); return; }
+      }
+    }
+    const off = ZB_CK_FIELDS_.filter(k => p.asked[k] && !zbCkSame_(k, now[k], p.asked[k].to));
+    saved.push({ check_id: p.id, result: Object.keys(p.ch).length ? 'updated' : 'already', now: ZB_CK_FIELDS_.reduce((o, k) => (o[k] = now[k] || '', o), {}), readback: !off.length, differs: off });
+  });
+  try { const c = CacheService.getScriptCache(); [gate, 'auto'].forEach(g => c.remove(zbRdKey_(pid, g))); } catch (e) { /* get_readiness rebuilds it */ }
+  if (!saved.length && !failed.some(f => f.state === 'unknown')) throw new Error('No checklist item was saved: ' + failed.map(f => f.check_id + ' (' + f.error.replace(/\s*Nothing was saved\.?\s*$/, '') + ')').join('; ') + '. Nothing was saved.');
+  if (saved.some(s => s.result === 'updated')) try { logEvent('Checklist saved', 'Projects', pid + ' ' + gate + ': ' + saved.map(s => s.check_id).join(', ') + ' (from the door)'); } catch (e) { /* logging never blocks */ }
+  return { project_id: pid, gate, saved, failed };
+}
+const ZB_CK_DATE_RE_ = /^$|^\d{1,2}\/\d{1,2}\/\d{4}$/;
+const ZB_CK_CH_ = (max, re) => ({ type: 'object', fields: { from: { type: 'string', max }, to: Object.assign({ type: 'string', required: true, max }, re ? { re } : {}) } });
+ZB_ACTIONS_.checklist_save = {
+  // Safe to repeat: a field already at `to` is skipped. A Partial answer (some items saved) is left for review, never rerun.
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: {
+    gate: { type: 'string', required: true, oneOf: ['pre', 'close'] },
+    items: { type: 'array', required: true, minItems: 1, maxItems: 20, items: {
+      check_id: { type: 'string', required: true, re: /^[A-Za-z0-9._-]{1,20}$/ },
+      status: ZB_CK_CH_(40), next: ZB_CK_CH_(500), fu: ZB_CK_CH_(10, ZB_CK_DATE_RE_), due: ZB_CK_CH_(10, ZB_CK_DATE_RE_),
+      owner: ZB_CK_CH_(100), ev: ZB_CK_CH_(500, /^$|^https:\/\//i) } }
+  },
+  run: (r) => { try { return zbCkSave_(r.project_id, r.args.gate, r.args.items); } catch (e) { return zbGptRefusal_(e); } },
+  check: (r, res) => {
+    if (res && res.refused) return { ok: false, rejected: true, error: res.refused };
+    const off = ((res && res.saved) || []).filter(x => !x.readback).map(x => x.check_id), failed = (res && res.failed) || [];
+    const evidence = { saved: res.saved.map(x => x.check_id + ': ' + x.result), failed: failed.map(x => x.check_id + ': ' + x.error) };
+    const unk = failed.filter(x => x.state === 'unknown').map(x => x.check_id);
+    if (unk.length) return { ok: false, error: 'could not tell whether ' + unk.join(', ') + ' saved; read the checklist before anything else', evidence };   // Uncertain
+    if (failed.length) return { ok: false, partial: true, error: 'saved ' + res.saved.map(x => x.check_id).join(', ') + '; not saved ' + failed.map(x => x.check_id).join(', '), evidence };
+    return off.length ? { ok: false, error: 'read back differs for: ' + off.join(', '), evidence } : { ok: true, evidence };
+  }
+};
+ZB_GPT_ACTIONS_.push('checklist_save');
+
+/* ====================================================================================================================
+ * AGENT-TOOLS-R1-2026-12-15 (Kiko 15 Dec 2026 08:33Z list MCP-01..16, answers 08:37Z and 08:39Z; Round 1 spec
+ * connector-agent-tools/round1-spec.md approved on the decision card 12:05:25Z; rules R-AGT-1..8, ADR-0287).
+ * Role keys (R-AGT-1) and the Round 1 tools: ce_sub_items (MCP-02), ce_sub_item_edit (MCP-03, R-AGT-2), ce_active_set (MCP-06,
+ * R-AGT-3), gate_pass_make (MCP-08, R-AGT-4), checklist_review (MCP-09, R-AGT-5), supplier_accreditation_set (MCP-12, R-AGT-6).
+ * freelancer_edit's bank and address fields (MCP-13, R-AGT-7) are above, with freelancer_edit. Every tool runs the same Canvas
+ * function as the screen it copies. The ChatGPT door only: none of them is reachable through a signed Cue call.
+ * ==================================================================================================================== */
+
+/* R-AGT-1: one door key per role, kept in Script Properties like GPT_DOOR_KEY. A role key opens every read and only its role's
+ * saves. Kiko's ChatGPT key (GPT_DOOR_KEY) keeps every tool; the read-only key keeps reads only. A save in no role's list stays
+ * with Kiko's key. */
+const ZB_GPT_ROLE_PROPS_ = { accounts: 'GPT_DOOR_ROLE_ACCOUNTS', events: 'GPT_DOOR_ROLE_EVENTS', admin: 'GPT_DOOR_ROLE_ADMIN', finance: 'GPT_DOOR_ROLE_FINANCE' };
+// AGENT-RESTRICTIONS-2026-12-16 (Kiko's restrictions table 16 Dec 2026 04:40Z; card "Approve all 6 fixes" 04:47:55Z; R-AGT-17..22,
+// ADR-0295): Events lost scope_edit (existing scopes change in Canvas only); Accounts lost crm_log, crm_followup, crm_lead and
+// client_add (CRM is out for agents); Finance's request_bank_set became request_bank_change_request (a Cue card); every role key
+// got draft_add (emails are drafts for Kiko). Kiko's own ChatGPT key keeps every tool.
+const ZB_GPT_ROLE_SAVES_ = {
+  accounts: ['ce_update_costs', 'add_requirement_lines', 'save_ce_requirements', 'ce_save_version', 'intake_add_project', 'intake_add_lines',
+    'intake_save_costs', 'intake_remove', 'ce_sub_item_edit', 'ce_active_set', 'draft_add'],
+  events: ['gate_pass_save', 'gate_pass_make', 'scope_add', 'entry_add', 'entry_edit', 'timeline_time_save', 'timeline_row_delete',
+    'timeline_row_save', 'project_task_save', 'project_timeline_task_save', 'checklist_save', 'checklist_review', 'draft_add'],
+  admin: ['supplier_add', 'supplier_merge', 'supplier_merge_undo', 'supplier_findings_add', 'supplier_contact_edit', 'supplier_contact_add',
+    'freelancer_add', 'freelancer_edit', 'supplier_accreditation_set', 'draft_add'],
+  finance: ['expense_add', 'expense_edit', 'attach_request_evidence', 'unlink_request_evidence', 'collection_add', 'collection_receipt_make',
+    'bir_add', 'request_bank_change_request', 'payee_bank_fill', 'draft_add']
+};
+// R-AGT-18: an Events role key's entry_edit only swaps the quotation file (supplier_quotation); the old file stays in Drive.
+const ZB_GPT_ROLE_ONLY_ARGS_ = { events: { entry_edit: { changes: ['supplier_quotation'] } } };
+function zbGptRoleArgsBad_(role, action, args) {
+  const rule = (ZB_GPT_ROLE_ONLY_ARGS_[role] || {})[action]; if (!rule) return '';
+  const bad = Object.keys(rule).map(k => {
+    const v = (args || {})[k], keys = v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v) : null;
+    return !keys || !keys.length || keys.some(x => rule[k].indexOf(x) < 0) ? k : '';
+  }).filter(Boolean)[0];
+  return bad ? "This key's role (" + zbGptRoleName_(role) + ') can only change ' + rule[bad].join(', ') + ' with ' + action + '. Nothing was saved.' : '';
+}
+const ZB_GPT_ROLE_NAMES_ = { accounts: 'Accounts', events: 'Events', admin: 'Admin', finance: 'Finance' };
+function zbGptRoleName_(k) { return ZB_GPT_ROLE_NAMES_[k] || String(k || ''); }
+// Only an error that says "Nothing was saved." is a refusal; any other error is thrown on, so the ledger marks the call Uncertain
+// (Codex review, PR #901). Reads after a write go through zbR1After_, so a failed read-back can never pass as "Nothing was saved".
+const zbR1Refuse_ = e => zbGptRefusal_(e);
+const zbR1After_ = (fn, dflt) => { try { return fn(); } catch (e) { return dflt; } };
+const zbR1Check_ = (r, res, ev) => res && res.refused ? { ok: false, rejected: true, error: res.refused }
+  : res && res.off && res.off.length ? { ok: false, error: 'read back differs for: ' + res.off.join(', ') } : { ok: true, evidence: ev(res || {}) };
+
+/* ---- MCP-02 / MCP-03: CE sub-items (CE Desk's draft, ces/<key>; loaded as ce_save_version loads it) ---- */
+function zbCeLoad_(pid, only) {
+  const p = gceProject_(pid); if (!p) throw new Error('Project ' + pid + ' is not in the Admin Directory. Nothing was saved.');
+  const form = gceForm_(), rows = gceReqs_(pid), drafts = gceDrafts_();
+  let keys = Object.keys(drafts).filter(k => k === pid || (drafts[k] && drafts[k].projectId === pid));
+  if (only) { if (keys.indexOf(only) < 0) throw new Error('This project has no CE "' + only + '". Its CEs: ' + (keys.join(', ') || 'none yet') + '. Nothing was saved.'); keys = [only]; }
+  if (!keys.length) keys = [pid];
+  return keys.map(key => { const saved = drafts[key];
+    const d = saved ? gceWithLive_(saved, pid, rows, drafts, key).d : gceBaseDraft_(key, p, form, rows);
+    d.key = key; gceTakeSubs_(d, pid); return { key, d, saved: !!saved }; });
+}
+function zbCeSubState_(pid, sid) {
+  if (!sid) return 'No scope card yet';
+  try { if (scopePaid_(pid, sid)) return 'Paid'; return String(scopeStatusOf_(pid, sid) || '').trim() || 'Pending'; } catch (e) { return 'unknown'; }
+}
+const zbCeSubView_ = (pid, key, l, s, state) => ({ ce_key: key, req_id: l.reqId || '', line: String(l.item || ''), key: s.id, scope_id: s.scopeId || '',
+  category: String(s.item || ''), description: String(s.desc || ''), cost: gceNil_(s.cost) || s.cost === '' ? null : Number(s.cost),
+  quantity: gceSubN_(s.qty), occurrence: gceSubN_(s.occ), total: gceSubAmt_(s), itemized: gceSubItz_(l), status: state ? zbCeSubState_(pid, s.scopeId) : undefined });
+ZB_ACTIONS_.ce_sub_items = {
+  kind: 'read', needsProject: true,
+  schema: { req_id: { type: 'string', max: 60 }, ce_key: { type: 'string', re: /^[A-Za-z0-9_-]{1,60}$/ } },
+  run: (r) => { const a = r.args || {}; let ces; try { ces = zbCeLoad_(r.project_id, a.ce_key); } catch (e) { return { refused: zbErr_(e).replace(/\s*Nothing was saved\.?\s*$/, '') } }
+    const out = [];
+    ces.forEach(c => c.d.lines.forEach(l => { if (a.req_id && l.reqId !== a.req_id) return;
+      gceSubsOf_(l).forEach(s => out.push(zbCeSubView_(r.project_id, c.key, l, s, true))); }));
+    return { project_id: r.project_id, count: out.length, sub_items: out,
+      note: 'Edit one with ce_sub_item_edit (by scope_id). Deleting a sub-item stays in CE Desk.' }; }
+};
+const ZB_CE_SUB_F_ = { category: 'item', description: 'desc', cost: 'cost', quantity: 'qty', occurrence: 'occ' };
+// Codex review, PR #901: ce_sub_items gives an unset cost as null, and the guide says to send from as read, so from takes null too.
+const zbNumFT_ = (to) => ({ type: 'object', fields: { from: { type: 'number', clearable: true, nullable: true }, to: to } });
+function zbCeSubSame_(k, held, v) {
+  if (k === 'category' || k === 'description') return String(held == null ? '' : held).trim().replace(/\s+/g, ' ') === String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+  const a = k === 'cost' ? (gceNil_(held) || held === '' ? null : Number(held)) : gceSubN_(held), b = v === '' || v == null ? null : Number(v);
+  return a === null || b === null ? a === b : Math.abs(a - b) < .005;
+}
+function zbCeSubEdit_(pid, a) {
+  const sid = String(a.scope_id).trim();
+  return locked_(() => {
+    projectDoneLock_(pid);
+    const hits = []; zbCeLoad_(pid, a.ce_key).forEach(c => c.d.lines.forEach(l => gceSubsOf_(l).forEach(s => { if (String(s.scopeId || '').trim() === sid) hits.push({ c, l, s }); })));
+    if (!hits.length) throw new Error(sid + ' is not a sub-item on this project\'s CE. Read ce_sub_items again. Nothing was saved.');
+    if (hits.length > 1) throw new Error(sid + ' is on ' + hits.length + ' CEs (' + hits.map(h => h.c.key).join(', ') + '). Say which with ce_key. Nothing was saved.');
+    const { c, l, s } = hits[0], keys = Object.keys(a.changes);
+    const was = zbCeSubView_(pid, c.key, l, s, false), fieldOf = k => ZB_CE_SUB_F_[k];
+    if (keys.every(k => zbCeSubSame_(k, s[fieldOf(k)], a.changes[k].to))) return { unchanged: true, ce_key: c.key, scope_id: sid, was, now: was, item_cost: gceSubItz_(l) ? gceSubSum_(l) : null };
+    const state = zbCeSubState_(pid, sid);
+    if (state === 'unknown') throw new Error('Canvas couldn\'t read ' + sid + '\'s scope card to see if it is locked. Try again. Nothing was saved.');   // Codex review, PR #901
+    if (state === 'Paid') throw new Error(sid + ' is paid, so its sub-item is locked. Nothing was saved.');
+    if (/complete/i.test(state)) throw new Error(sid + ' is Complete, so its sub-item is locked. Nothing was saved.');
+    if (zbOwn_(a.changes, 'cost') && !zbCeSubSame_('cost', s.cost, a.changes.cost.to) && !permEarly_({ pid, sid, status: state }))
+      throw new Error(sid + ' is ' + state + ', so its cost can\'t change. Nothing was saved.');
+    const stale = keys.filter(k => zbOwn_(a.changes[k], 'from') && !zbCeSubSame_(k, s[fieldOf(k)], a.changes[k].from) && !zbCeSubSame_(k, s[fieldOf(k)], a.changes[k].to));
+    if (stale.length) throw new Error('Changed since you read it: ' + stale.map(k => k + ' is now ' + JSON.stringify(was[k])).join('; ') + '. Read ce_sub_items again. Nothing was saved.');
+    keys.forEach(k => { const v = a.changes[k].to; s[fieldOf(k)] = k === 'category' || k === 'description' ? String(v).trim() : Number(v); });
+    gceSubFix_(l);   // the line's Item cost is the sum of its sub-items, as in CE Desk
+    dbSet('ces/' + c.key, JSON.stringify(Object.assign(c.d, { updatedAt: new Date().toISOString(), savedBy: 'ChatGPT' })));
+    const back = zbR1After_(() => zbCeLoad_(pid, c.key)[0], null), bl = back && back.d.lines.find(x => x.id === l.id), bs = bl && gceSubsOf_(bl).find(x => x.id === s.id);
+    const off = !bs ? ['the sub-item'] : keys.filter(k => !zbCeSubSame_(k, bs[fieldOf(k)], a.changes[k].to));
+    try { logEvent('CE sub-item edited', 'CE Desk', pid + ' ' + sid + ': ' + keys.join(', ') + ' (from the door)'); } catch (e) { /* logging never blocks */ }
+    return { saved: true, ce_key: c.key, scope_id: sid, was, now: bs ? zbCeSubView_(pid, c.key, bl, bs, false) : null, item_cost: bl && gceSubItz_(bl) ? gceSubSum_(bl) : null,
+      off, note: 'Saved in CE Desk. The scope card and the CE PDF change with the next ce_save_version, on Kiko\'s go.' };
+  });
+}
+ZB_ACTIONS_.ce_sub_item_edit = {
+  // Safe to repeat: a field already at `to` is skipped, and a call where every field is there saves nothing.
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { scope_id: { type: 'string', required: true, nonBlank: true, max: 40 }, ce_key: { type: 'string', re: /^[A-Za-z0-9_-]{1,60}$/ },
+    changes: { type: 'object', required: true, minKeys: 1, fields: {
+      category: { type: 'object', fields: { from: { type: 'string', max: 200 }, to: { type: 'string', required: true, nonBlank: true, max: 200 } } },
+      description: { type: 'object', fields: { from: { type: 'string', max: 2000 }, to: { type: 'string', required: true, max: 2000 } } },
+      cost: zbNumFT_({ type: 'number', required: true, min: 0 }), quantity: zbNumFT_({ type: 'number', required: true, positive: true }),
+      occurrence: zbNumFT_({ type: 'number', required: true, positive: true }) } } },
+  run: (r) => { try { return zbCeSubEdit_(r.project_id, r.args); } catch (e) { return zbR1Refuse_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ scope_id: x.scope_id, ce_key: x.ce_key, item_cost: x.item_cost, unchanged: !!x.unchanged }))
+};
+
+/* ---- MCP-06: the Active CE (CE Desk's setActiveCe: owner check, lock, central CE tab, tracker row) ---- */
+/* REQ-ACTIVE-CE-2026-11-07 / REQ-ACTIVE-CE-RESTORE-2026-11-10, as CE Desk's activeGone (CEDesk.html) runs after Make active
+ * (Codex review, PR #901): requirements on the old Active version that are not on the new one (nor on another CE of the project)
+ * leave BSE Requirements, and lines on the new one that the old one lacked come back from Requirements Removed. The lines come from
+ * CE Desk's saved versions (cever/<key>/V<n>, else the draft when it is that version); when either is missing nothing is removed
+ * and the answer says so. Returns { note, problem } in CE Desk's words. */
+function zbCeActiveReqs_(pid, fromV, toV, fromNo, toNo) {
+  const drafts = gceDrafts_(), keys = Object.keys(drafts).filter(k => drafts[k] && (drafts[k].projectId || k) === pid);
+  if (!keys.length) keys.push(pid);
+  const snap = (key, v) => { let d = null; try { d = dbGet('cever/' + key + '/V' + v); } catch (e) { d = null; }
+    const x = drafts[key]; if (!d && x && (x.version || 1) === v) d = x; return d && Array.isArray(d.lines) ? d : null; };
+  // Codex review, PR #901: the CE being switched decides the draft. CE Desk runs this on the CE on screen; here a draft whose saved
+  // versions name other CE numbers is never used, and when two drafts still fit, nothing is changed and the answer says so.
+  // A typed CE No is saved as its base (CE Desk adds -V<n>), so the bases are compared; the version is the snapshot's own.
+  const base = x => String(x || '').replace(/-V\d+\s*$/i, '').trim(), fits = (d, no) => !d.ceNo || base(d.ceNo) === base(no);
+  const both = keys.filter(k => snap(k, fromV) && snap(k, toV));
+  let hits = both.filter(k => fits(snap(k, fromV), fromNo) && fits(snap(k, toV), toNo));
+  if (hits.length > 1) { const named = hits.filter(k => snap(k, toV).ceNo); if (named.length === 1) hits = named; }
+  if (hits.length > 1) return { problem: 'Requirements not checked: V' + fromV + ' and V' + toV + ' are saved on more than one CE of ' + pid + ' (' + hits.join(', ') + '); open the CE in CE Desk and press Make active there.' };
+  const key = hits[0];
+  if (!key) return { problem: 'Requirements not checked: the saved lines of V' + (keys.some(k => snap(k, fromV)) ? toV : fromV) + ' were not found in CE Desk.' };
+  const a = snap(key, fromV).lines, b = snap(key, toV).lines, now = {}, was = {}, other = {};
+  b.forEach(l => { if (l.reqId) now[l.reqId] = 1; }); a.forEach(l => { if (l.reqId) was[l.reqId] = 1; });
+  keys.forEach(k => { if (k !== key) ((drafts[k] && drafts[k].lines) || []).forEach(l => { if (l.reqId) other[l.reqId] = 1; }); });
+  const gone = Object.keys(was).filter(id => !now[id] && !other[id]), back = Object.keys(now).filter(id => !was[id]);
+  if (!gone.length && !back.length) return {};
+  const Q = { ver: toV }; if (gone.length) Q.gone = gone; if (back.length) Q.back = back;
+  let R; try { R = updateCeSaveSteps(pid, Q) || {}; } catch (e) { return { problem: 'Lines not on V' + toV + ' were not taken out of BSE Requirements (' + zbErr_(e) + ').' }; }
+  const out = [], bad = [], bk = R.back, bo = bk && bk.err == null ? (bk.ok || {}) : null;
+  if (back.length && !bo) bad.push('Requirements on V' + toV + ' were not brought back from Requirements Removed (' + ((bk && bk.err) || 'no answer from BSE') + ')');
+  if (bo && (bo.restored || []).length) out.push(bo.restored.length + ' requirement(s) brought back to BSE Requirements from Requirements Removed (' + bo.restored.map(x => x.category || x.reqId).join(', ') + ')');
+  if (gone.length) { const g = R.gone;
+    if (!g || g.err != null) bad.push('Lines not on V' + toV + ' were not taken out of BSE Requirements (' + ((g && g.err) || 'no answer from BSE') + ')');
+    else { const o = g.ok || {}, ar = o.archived || [], rm = o.removed || [], cx = o.cancelled || [];
+      if (ar.length) out.push(ar.length + ' requirement(s) removed from BSE Requirements (' + ar.map(x => x.category || x.reqId).join(', ') + '; copied to the Requirements Removed tab)');
+      if (rm.length) out.push(rm.length + ' scope card(s) removed (' + rm.map(x => x.scopeId).join(', ') + ')');
+      (o.kept || []).forEach(k => out.push(k.scopeId + ' ' + k.category + ' kept and flagged on the board (' + k.why + ')'));
+      if (cx.length) out.push(cx.length + ' requirement(s) kept in BSE Requirements with status Cancelled (' + cx.join(', ') + ')'); } }
+  return { note: out.length ? out.join('. ') + '.' : '', problem: bad.length ? bad.join('. ') + '.' : '' };
+}
+ZB_ACTIONS_.ce_active_set = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { from: { type: 'string', max: 120 }, to: { type: 'string', required: true, nonBlank: true, max: 120 } },
+  run: (r) => { try {
+    const pid = r.project_id, to = String(r.args.to).trim(), rows = ceVersions(pid).rows || [];
+    const cur = rows.filter(x => x.active)[0] || null, hit = rows.filter(x => x.ceNo === to)[0];
+    const view = x => x ? { ce_no: x.ceNo, version: x.v, grand_total: x.total } : null;
+    if (!hit) return { refused: to + ' is not a filed CE of ' + pid + '. Filed: ' + (rows.map(x => x.ceNo).join(', ') || 'none') + '. Nothing was saved.' };
+    // Review, PR #901: a retry after a save whose requirement check failed or timed out lands here. With from (the CE that was
+    // Active before) the check runs again; without it the answer says the requirements were not rechecked.
+    if (cur && cur.ceNo === to) { const out = { unchanged: true, was: view(cur), now: view(cur), off: [] };
+      const fromNo = r.args.from != null ? String(r.args.from).trim() : '', prev = fromNo && fromNo !== to ? rows.filter(x => x.ceNo === fromNo)[0] : null;
+      if (prev && prev.v === cur.v) return out; // same version number: nothing to square (as on the first call and in CE Desk)
+      if (!prev) { out.requirements = 'Not rechecked: send from (the CE that was Active before) to check BSE Requirements again.'; return out; }
+      const rq = zbR1After_(() => zbCeActiveReqs_(pid, prev.v, cur.v, prev.ceNo, cur.ceNo), { problem: 'Requirements not checked: Canvas could not read them.' });
+      if (rq.note) out.requirements = rq.note;
+      if (rq.problem) { out.requirements_problem = rq.problem; out.off.push('BSE Requirements'); }
+      return out; }
+    if (r.args.from != null && String(r.args.from).trim() !== (cur ? cur.ceNo : '')) return { refused: 'The Active CE is now ' + (cur ? cur.ceNo : 'none') + ', not ' + String(r.args.from).trim() + '. Read ce_versions again. Nothing was saved.' };
+    setActiveCe(pid, to);
+    const now = zbR1After_(() => (ceVersions(pid).rows || []).filter(x => x.active)[0] || null, null);
+    // CE Desk's Make active then squares BSE Requirements with the new Active version (activeGone); so does this.
+    const rq = cur && cur.v !== hit.v ? zbR1After_(() => zbCeActiveReqs_(pid, cur.v, hit.v, cur.ceNo, hit.ceNo), { problem: 'Requirements not checked: Canvas could not read them.' }) : {};
+    const out = { saved: true, was: view(cur), now: view(now), off: now && now.ceNo === to ? [] : ['Active CE'] };
+    if (rq.note) out.requirements = rq.note;
+    if (rq.problem) { out.requirements_problem = rq.problem; out.off.push('BSE Requirements'); }
+    return out;
+  } catch (e) { return zbR1Refuse_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ active: x.now ? x.now.ce_no : '', was: x.was ? x.was.ce_no : '' }))
+};
+
+/* ---- MCP-08: Generate the Gate Pass PDF (gatePassMake, the Generate button) with the rows Canvas holds now ----
+ * Codex review, PR #901: the page's Generate also sends the gate pass days, the Ingress / Event Day / Egress day text and the
+ * Delivery Schedule, worked out from the Project Timeline. zbGpPlan_ works them out the same way (Canvas.html gpDaysCalc and
+ * gpDeliveries), so the PDF has the same days and deliveries. Crew comes from Resources (gatePassMake's own list, by name, role and
+ * scope), without the page's per-day ticks; the answer says so. */
+const zbGpSp_ = x => String(x == null ? '' : x).replace(/\s+/g, ' ').trim();
+const zbGpIso_ = v => { const t = zbGpSp_(v), m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2) : /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : ''; };
+const zbGpAdd_ = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const zbGpLong_ = iso => Utilities.formatDate(new Date(iso + 'T00:00:00Z'), 'UTC', 'EEE, MMM d, yyyy');
+const ZB_GP_EQ_TYPES_ = ['supplies and materials', 'equipment rental', 'fabrication and styling', 'special effects']; // Canvas.html GP_EQ_TYPES
+const ZB_GP_DEL_COLS_ = ['item', 'date', 'time', 'from', 'vehicle type', 'plate number', 'driver'];
+// Canvas.html gpMoney: the Gate Pass never prints rates, fees or amounts (Codex review, PR #901).
+const zbGpMoney_ = x => String(x == null ? '' : x).replace(/(?:₱|\bPHP\b|\bPhp\b|\bphp\b)\s*-?\d[\d,]*(?:\.\d+)?/g, ' ').replace(/\s+/g, ' ').replace(/\s+([;,])/g, '$1').replace(/([;,])(?:\s*[;,])+/g, '$1').replace(/^[\s;,\-]+|[\s;,\-]+$/g, '');
+function zbGpPlan_(tables) {
+  const low = x => zbGpSp_(x).toLowerCase(), tl = ((tables || []).find(t => t.title === 'Project timeline') || { rows: [] }).rows.filter(r => !r._group && zbGpSp_(r.task));
+  const row = n => tl.find(r => low(r.task) === n) || null;
+  const span = r => { const a = zbGpIso_(r && r['start date']), b = zbGpIso_(r && r['end date']); return a ? [a, b && b >= a ? b : a] : null; };
+  const ing = span(row('ingress')), evd = span(row('event day')), egr = span(row('egress')), days = [], when = {};
+  if (ing) { const last = [ing, evd, egr].filter(Boolean).map(x => x[1]).sort().pop();
+    for (let d = ing[0], n = 1; d <= last && n <= 40; d = zbGpAdd_(d, 1), n++) days.push({ n, iso: d, label: zbGpLong_(d) }); }
+  const dayOf = iso => days.find(x => x.iso === iso);
+  const tag = x => { if (!x) return ''; const a = dayOf(x[0]), b = dayOf(x[1]);
+    if (!a) return zbGpLong_(x[0]) + (x[1] !== x[0] ? ' – ' + zbGpLong_(x[1]) : '');
+    return x[1] !== x[0] && b ? 'Day ' + a.n + ' · ' + a.label.replace(/, \d{4}$/, '') + ' – Day ' + b.n + ' · ' + b.label : 'Day ' + a.n + ' · ' + a.label; };
+  when.ingress = tag(ing); when.event = tag(evd); when.egress = tag(egr);
+  const t = (tables || []).find(x => /^delivery schedule/i.test(String(x.title || '')) && !/actual/i.test(String(x.title || '')));
+  let deliveries = { cols: [], rows: [] };
+  if (t) { const keys = (t.columns || []).map(low), cols = ZB_GP_DEL_COLS_.filter(k => keys.indexOf(k) >= 0);
+    deliveries = { cols: cols.map(k => t.columns[keys.indexOf(k)]), rows: (t.rows || []).filter(r => !r._group && cols.some(k => zbGpSp_(r[k]))).map(r => cols.map(k => zbGpMoney_(zbGpSp_(r[k])))) }; }
+  return { days, when, deliveries };
+}
+function zbGpMake_(pid) {
+  const D = gatePassData(pid);
+  // Codex review, PR #901: a Timeline that can't be read is not an empty one. Making the PDF anyway would replace the project's
+  // Gate Pass link with one missing the saved days and Delivery Schedule, so nothing is made and the read error is given.
+  let P0 = {}, w; try { P0 = getProject0_(pid, ['workbook', 'scopes']) || {}; w = P0.workbookTimeline || {}; } catch (e) { w = { error: zbErr_(e) }; }
+  if (w.error) return { refused: 'Canvas could not read the project Timeline (' + String(w.error).replace(/\.?\s*$/, '') + '), so the Gate Pass days and Delivery Schedule are not known. Nothing was saved.' };
+  // Codex review, PR #901: the page fills Our equipment for an In-House scope with no saved row from its prep list (gpOursHtml,
+  // gpFill). That list is worked out in the browser, so a scope with no saved row is named and nothing is made.
+  const have = {}; (D.ours || []).forEach(x => { have[zbGpSp_(x.sid).toLowerCase()] = 1; });
+  const elig = (P0.scopes || []).filter(s => /^in[\s-]?house$/i.test(zbGpSp_(s.execution)) && ZB_GP_EQ_TYPES_.indexOf(zbGpSp_(s['expense type']).toLowerCase()) >= 0
+    && zbGpSp_(s['scope id'])).map(s => zbGpSp_(s['scope id']).toLowerCase());
+  const unfilled = (P0.scopes || []).filter(s => elig.indexOf(zbGpSp_(s['scope id']).toLowerCase()) >= 0 && !have[zbGpSp_(s['scope id']).toLowerCase()]).map(s => zbGpSp_(s['scope id']));
+  if (unfilled.length) return { refused: 'Our equipment for ' + unfilled.join(', ') + ' is not saved on the Gate Pass yet. Open Generate gate pass in Canvas once, so it fills it from the prep list, then run this again. Nothing was saved.' };
+  const plan = zbGpPlan_(w.tables || []);
+  const o = { suppliers: D.rows.map(x => ({ supplier: x.supplier, scope: null, names: x.names, equipment: x.equipment, days: x.days })),
+    // Codex review, PR #901: like the page (gpEqScopes), only current eligible scopes print; older rows stay saved.
+    ours: (D.ours || []).filter(x => elig.indexOf(zbGpSp_(x.sid).toLowerCase()) >= 0), sponsors: D.sponsors, vehicles: D.vehicles, stamp: D.stamp,   // client: null prints the saved client items
+    days: plan.days, when: plan.when, deliveries: plan.deliveries };
+  // Review, PR #901: gatePassMake throws these before it writes anything; they are refusals, not Uncertain saves.
+  let res; try { res = gatePassMake(pid, o); } catch (e) { const m = zbErr_(e);
+    if (/^(Choose a project first\.|Project .* is not in the Admin Directory\.|Someone changed the supplier list for this gate pass after the window opened\.)/.test(m))
+      return { refused: m.replace(/\s*Nothing was made\.?/, '').replace(/\.?\s*$/, '.') + ' Nothing was saved.' };
+    throw e; }
+  const g = (res && res.gatePass) || {};
+  return { saved: true, project_id: pid, pdf: { name: g.name || '', url: g.url || '', folder_url: g.folderUrl || '' },
+    counts: { suppliers: g.suppliers || 0, crew: g.crew || 0, client_items: g.client || 0, sponsors: g.sponsors || 0, vehicles: g.vehicles || 0 },
+    gate_pass_days: plan.days.length, deliveries: plan.deliveries.rows.length,
+    warning: res && res.warning || '', note: 'Crew is listed from Resources without per-day ticks; for those, Generate it in Canvas. Emailing the Gate Pass stays in Canvas.',
+    off: /^https:\/\//.test(g.url || '') ? [] : ['the PDF link'] };
+}
+ZB_ACTIONS_.gate_pass_make = {
+  // Not retried by itself: each run makes a new PDF.
+  kind: 'write', needsProject: true, retrySafe: false, schema: {},
+  run: (r) => { try { return zbGpMake_(r.project_id); } catch (e) { return zbGptRefusal_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ pdf_url: x.pdf ? x.pdf.url : '', name: x.pdf ? x.pdf.name : '' }))
+};
+
+/* ---- MCP-09: Review Pre-Event Readiness items (reviewCheckItems, the page's Review step) ---- */
+ZB_ACTIONS_.checklist_review = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { gate: { type: 'string', required: true, oneOf: ['pre', 'close'] },
+    items: { type: 'array', required: true, minItems: 1, maxItems: 50, items: { check_id: { type: 'string', required: true, re: /^[A-Za-z0-9._-]{1,20}$/ },
+      review_fp: { type: 'string', max: 40 } } } },   // AGENT-CK-REVIEW-2026-12-15: get_readiness's review_fp (none for a hand Ready item)
+  run: (r) => { try {
+    const pid = r.project_id, gate = r.args.gate, ids = r.args.items.map(x => x.check_id);
+    if (gate !== 'pre') return { refused: 'Only Pre-Event Readiness items are checked by Canvas. Nothing was saved.' };
+    if (!ids.some(id => zbOwn_(CKC_, id))) return { refused: 'Nothing is waiting for review: ' + ids.join(', ') + ' is not a Canvas-checked item. Nothing was saved.' };
+    // AGENT-CK-REVIEW-2026-12-15 (Codex review, PR #901): the fingerprint of what the agent read goes with each id, as the Review
+    // button sends it ('' when none), so Canvas skips a met item whose evidence changed since then, or that was sent without its
+    // fingerprint, instead of marking unseen evidence reviewed. A hand Ready item has no fingerprint and is reviewed as on the page.
+    const res = reviewCheckItems(pid, gate, r.args.items.map(x => ({ id: x.check_id, fp: String(x.review_fp == null ? '' : x.review_fp).trim() })));
+    [gate, 'auto'].forEach(g => { try { CacheService.getScriptCache().remove(zbRdKey_(pid, g)); } catch (e) { /* the cache ages out */ } });
+    const cur = {}; zbR1After_(() => zbCkItems_(pid, gate), []).forEach(it => { cur[it.id] = it; });
+    const reviewed = (res && res.reviewed) || [], skipped = (res && res.reviewSkipped) || [];
+    if (!reviewed.length) return { refused: 'No item was reviewed: ' + (skipped.join('; ') || 'none of them is waiting for review') + '. Nothing was saved.' };
+    return { saved: true, gate, reviewed: reviewed.map(id => ({ check_id: id, status: (cur[id] || {}).status || '', reviewed_by: (cur[id] || {}).vby || '', reviewed_on: (cur[id] || {}).vdate || '' })),
+      skipped, off: reviewed.filter(id => !String((cur[id] || {}).vby || '').trim()) };
+  } catch (e) { return zbR1Refuse_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ reviewed: (x.reviewed || []).map(y => y.check_id), skipped: x.skipped || [] }))
+};
+
+/* ---- MCP-12: Accreditation Status (Support Desk's pick: Auto links the cell to the computed column) ---- */
+const ZB_ACC_PICKS_ = ['Auto', 'Accredited', 'Unaccredited'];
+function zbAccCell_(row) {   // what the Accreditation Status cell holds: 'Auto' when it follows the computed column
+  const cfg = getConfig_('suppliers'), sh = getSheet_(cfg), lay = getLayout_(sh, cfg), c = lay.headers.indexOf(cfg.accreditation.header);
+  if (c < 0) throw new Error('No Accreditation Status column in the Supplier Database. Nothing was saved.');
+  const cell = sh.getRange(row, c + 1);
+  return accIsAuto_(cell.getFormulaR1C1(), accAutoCol_(cfg)) ? 'Auto' : String(cell.getDisplayValue()).trim();
+}
+ZB_ACTIONS_.supplier_accreditation_set = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { supplier: { type: 'string', required: true, nonBlank: true, max: 150 }, from: { type: 'string', max: 40 },
+    to: { type: 'string', required: true, oneOf: ZB_ACC_PICKS_ } },
+  run: (r) => { try {
+    const a = r.args, d = getEntityData('suppliers'), iK = d.headers.indexOf(d.keyHeader), iN = d.headers.indexOf(d.nameHeader), want = String(a.supplier).trim();
+    const k = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase();
+    let hits = d.rows.filter(x => iK >= 0 && k(x.values[iK]) === k(want));
+    if (!hits.length) hits = d.rows.filter(x => iN >= 0 && k(x.values[iN]) === k(want));
+    if (!hits.length) return { refused: want + ' is not in the Supplier Database (by Supplier ID # or name). Nothing was saved.' };
+    if (hits.length > 1) return { refused: hits.length + ' suppliers are named ' + want + '. Send the Supplier ID #. Nothing was saved.' };
+    const row = hits[0], id = iK >= 0 ? row.values[iK] : '', name = iN >= 0 ? row.values[iN] : '', was = zbAccCell_(row.row);
+    const view = (pick, shows) => ({ supplier_id: id, supplier: name, accreditation: pick, shows: shows });
+    if (was === a.to) return { unchanged: true, was: view(was, row.accCalc || was), now: view(was, row.accCalc || was) };
+    if (a.from != null && String(a.from).trim() !== was) return { refused: 'Accreditation Status is now ' + (was || 'blank') + ', not ' + String(a.from).trim() + '. Read it again. Nothing was saved.' };
+    // Support Desk's save checks the required columns (Supplier, Main Service), so they go in as the row holds them (Codex review, PR #901).
+    const rec = { 'Accreditation Status': a.to === 'Auto' ? ACC_AUTO_ : a.to };
+    (getConfig_('suppliers').requiredHeaders || []).forEach(h => { const i = d.headers.indexOf(h); if (i >= 0 && !zbOwn_(rec, h)) rec[h] = row.values[i]; });
+    saveRecord('suppliers', row.row, rec, name);
+    const now = zbR1After_(() => zbAccCell_(row.row), '(could not read it back)');
+    return { saved: true, was: view(was, row.accCalc || was), now: view(now, now === 'Auto' ? row.accCalc : now), off: now === a.to ? [] : ['Accreditation Status'] };
+  } catch (e) { return zbR1Refuse_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ supplier_id: x.now ? x.now.supplier_id : '', accreditation: x.now ? x.now.accreditation : '' }))
+};
+
+ZB_GPT_ACTIONS_.push('ce_sub_items', 'ce_sub_item_edit', 'ce_active_set', 'gate_pass_make', 'checklist_review', 'supplier_accreditation_set');
+ZB_GPT_ONLY_.push('ce_sub_items', 'ce_sub_item_edit', 'ce_active_set', 'gate_pass_make', 'checklist_review', 'supplier_accreditation_set');   // never through a signed Cue call
+
+/* ====================================================================================================================
+ * AGENT-TOOLS-R2-2026-12-15 (Kiko 15 Dec 2026 08:33Z list MCP-01..16, answers 08:37Z; Round 2 spec
+ * connector-agent-tools/round2-spec.md approved on the decision card 17:25:15Z; rules R-AGT-10..12, ADR-0291).
+ * sync_review + sync_review_approve (MCP-01, R-AGT-10), ce_columns_save (MCP-05), ce_requirement_images (MCP-07),
+ * collection_edit (MCP-14, R-AGT-11) and supplier_award_request (MCP-11, R-AGT-12: a Cue card; AgentDrafts.gs awards on Approve).
+ * Each uses the Canvas save its screen uses. The ChatGPT door only: none is reachable through a signed Cue call.
+ * node tools/test/agent-tools-r2.test.js
+ * ==================================================================================================================== */
+
+/* ---- MCP-01: the 2026 Project Tracker's "Project Sync Review" tab. The tracker's own sync job applies a row once APPROVE is
+ * ticked; Canvas never applies it. An agent ticks APPROVE on one row, on Kiko's go (R-AGT-10), and never edits the project. ---- */
+const ZB_SR_TAB_ = 'Project Sync Review';
+const zbSrKey_ = h => String(h == null ? '' : h).trim().toUpperCase();
+function zbSrRead_() {
+  const sh = book_(TRACKER_ID).getSheetByName(ZB_SR_TAB_);
+  if (!sh) throw new Error('The ' + ZB_SR_TAB_ + ' tab was not found in the 2026 Project Tracker. Nothing was saved.');
+  const last = sh.getLastRow(), lastC = sh.getLastColumn();
+  const all = last >= 1 && lastC >= 1 ? sh.getRange(1, 1, last, lastC).getDisplayValues() : [[]];
+  const head = (all[0] || []).map(zbSrKey_), col = h => head.indexOf(h);
+  ['RUN ID', 'PROJECT ID', 'APPROVE'].forEach(h => { if (col(h) < 0) throw new Error('The ' + ZB_SR_TAB_ + ' tab has no ' + h + ' column. Nothing was saved.'); });
+  const ap = col('APPROVE'), rows = [];
+  for (let i = 1; i < all.length; i++) { const v = all[i]; if (!v.some(c => String(c).trim() !== '')) continue;
+    rows.push({ row: i + 1, v, approved: /^(true|yes|1|✓)$/i.test(String(v[ap]).trim()),
+      fp: zbHash_(v.filter((c, j) => j !== ap).map(c => String(c).trim()).join('␟')).slice(0, 12) }); }
+  return { sh, head, col, ap, rows };
+}
+const zbSrView_ = (T, x) => { const o = { row: x.row, fp: x.fp, approved: x.approved }; T.head.forEach((h, j) => { if (h && j !== T.ap) o[h.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')] = String(x.v[j]).trim(); }); return o; };
+const zbSrMatch_ = (T, x, a) => { const g = h => T.col(h) < 0 ? '' : String(x.v[T.col(h)]).trim();
+  return g('RUN ID') === String(a.run_id).trim() && norm_(g('PROJECT ID')) === norm_(a.project_id) && (a.category == null || norm_(g('CATEGORY')) === norm_(a.category)) && (a.row == null || x.row === a.row); };
+ZB_ACTIONS_.sync_review = {
+  kind: 'read', needsProject: false,
+  schema: { project_id: { type: 'string', max: 40 }, include_approved: { type: 'boolean' } },
+  run: (r) => { const a = r.args || {}; let T; try { T = zbSrRead_(); } catch (e) { return { refused: zbErr_(e).replace(/\s*Nothing was saved\.?\s*$/, '') }; }
+    const list = T.rows.filter(x => (a.include_approved || !x.approved) && (!a.project_id || norm_(x.v[T.col('PROJECT ID')]) === norm_(a.project_id))).slice(0, 200).map(x => zbSrView_(T, x));
+    return { count: list.length, rows: list, note: 'Approve one with sync_review_approve (run_id, project_id, and row + fp from here), on Kiko\'s go. The tracker\'s own sync applies approved rows; Canvas never edits the project for it.' }; }
+};
+ZB_ACTIONS_.sync_review_approve = {
+  // Safe to repeat: a row already approved answers unchanged.
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { run_id: { type: 'string', required: true, nonBlank: true, max: 80 }, project_id: { type: 'string', required: true, nonBlank: true, max: 40 },
+    category: { type: 'string', max: 120 }, row: { type: 'number', positive: true }, fp: { type: 'string', re: /^[0-9a-f]{12}$/ } },
+  run: (r) => { try { const a = r.args; return locked_(() => {
+    const T = zbSrRead_(), hits = T.rows.filter(x => zbSrMatch_(T, x, a));
+    if (!hits.length) return { refused: 'No ' + ZB_SR_TAB_ + ' row has run ' + a.run_id + ' for ' + a.project_id + (a.row != null ? ' on row ' + a.row : '') + ' now. It may have been applied and cleared. Read sync_review again. Nothing was saved.' };
+    if (hits.length > 1) return { refused: hits.length + ' rows match (rows ' + hits.map(x => x.row).join(', ') + '). Send row (and category) from sync_review. Nothing was saved.' };
+    const x = hits[0];
+    if (x.approved) return { unchanged: true, row: x.row, approve: true, now: zbSrView_(T, x) };
+    if (a.fp && a.fp !== x.fp) return { refused: 'Row ' + x.row + ' changed since you read it. Read sync_review again and show Kiko. Nothing was saved.' };
+    const cell = T.sh.getRange(x.row, T.ap + 1);
+    if (cell.getFormula && String(cell.getFormula() || '').charAt(0) === '=') return { refused: 'APPROVE on row ' + x.row + ' is a formula, so Canvas can\'t tick it. Nothing was saved.' };
+    auditEdit_(T.sh, x.row, { headRow: 1 });
+    cell.setValue(true); SpreadsheetApp.flush();
+    const now = zbR1After_(() => String(T.sh.getRange(x.row, T.ap + 1).getDisplayValues()[0][0]).trim(), '');
+    try { logEvent('Sync review approved', 'ChatGPT', a.project_id + ' run ' + a.run_id + ', row ' + x.row + ' (from the door)'); } catch (e) { /* logging never blocks */ }
+    return { saved: true, row: x.row, approve: /^(true|yes|1|✓)$/i.test(now), now: zbSrView_(T, x), off: /^(true|yes|1|✓)$/i.test(now) ? [] : ['APPROVE'],
+      note: 'APPROVE is ticked. The tracker\'s sync applies the row on its next run.' };
+  }); } catch (e) { return zbR1Refuse_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ row: x.row, approve: !!x.approve, unchanged: !!x.unchanged }))
+};
+
+/* ---- MCP-05: CE Desk's extra columns (CE-EXTRA-COLUMN): Discount Rate and Add-on, kept on the CE draft as extra {disc, addon,
+ * addonName} and per line l.disc (the discounted cost) and l.addon. Turning Discount Rate on does what CE Desk's Add column does:
+ * a line with a list cost and no discount keeps its cost as the discount and takes the list cost back as Item cost. Turning a
+ * column off keeps the line values, as CE Desk does. The ASF rate is not here (MCP-04 dropped). ---- */
+const zbXNum_ = v => v === '' || v == null || gceNil_(v) ? null : Number(v);
+const zbXSame_ = (a, b) => { const x = zbXNum_(a), y = zbXNum_(b); return x === null || y === null ? x === y : Math.abs(x - y) < .005; };
+const zbXView_ = (key, d) => { const x = d.extra || {}; return { ce_key: key, discount_column: !!x.disc, addon_column: !!x.addon, addon_name: gceAddonLabel_(x),
+  lines: d.lines.filter(l => l.reqId).map(l => ({ req_id: l.reqId, item: String(l.item || ''), item_cost: zbXNum_(l.unitCost), discount_rate: zbXNum_(l.disc), addon: zbXNum_(l.addon),
+    base_price: x.addon ? gceBasePrice_(l, x) : undefined })) }; };
+function zbCeColumns_(pid, a) {
+  return locked_(() => {
+    projectDoneLock_(pid);
+    const ces = zbCeLoad_(pid, a.ce_key), lines = a.lines || [];
+    if (ces.length > 1) throw new Error('This project has ' + ces.length + ' CEs (' + ces.map(c => c.key).join(', ') + '). Say which with ce_key. Nothing was saved.');
+    const c = ces[0], d = c.d, was = zbXView_(c.key, d), col = a.columns || {};
+    const x = Object.assign({ disc: false, addon: false, addonName: '' }, d.extra || {});
+    // stale "from" values: refused before anything changes
+    const stale = [];
+    if (col.addon_name && zbOwn_(col.addon_name, 'from') && String(col.addon_name.from).trim() !== String(x.addonName || '').trim() && String(col.addon_name.to).trim() !== String(x.addonName || '').trim()) stale.push('addon_name is now ' + JSON.stringify(String(x.addonName || '')));
+    const hits = lines.map(L => { const m = d.lines.filter(l => l.reqId === L.req_id);
+      if (!m.length) throw new Error(L.req_id + ' is not a line on CE ' + c.key + '. Read ce_lines again. Nothing was saved.');
+      if (m.length > 1) throw new Error(L.req_id + ' is on ' + m.length + ' lines of CE ' + c.key + '. Change it in CE Desk. Nothing was saved.');
+      return { L, l: m[0] }; });
+    // Codex review, PR 911: with the Discount Rate column off the draft holds no discount, but ce_lines shows the Requirements
+    // row's discounted cost; a "from" equal to that is the value the agent read, not a stale one.
+    const reqs = gceReqs_(pid), rq = {}; reqs.forEach(r => { if (r.reqId) rq[r.reqId] = r; });
+    hits.forEach(({ L, l }) => [['discount_rate', 'disc'], ['addon', 'addon']].forEach(([k, f]) => {
+      const readOk = k === 'discount_rate' && zbXNum_(l.disc) === null && rq[L.req_id] && L[k] && zbXSame_(rq[L.req_id].disc, L[k].from);
+      if (L[k] && zbOwn_(L[k], 'from') && !readOk && !zbXSame_(l[f], L[k].from) && !zbXSame_(l[f], L[k].to)) stale.push(L.req_id + ' ' + k + ' is now ' + JSON.stringify(zbXNum_(l[f]))); }));
+    if (stale.length) throw new Error('Changed since you read it: ' + stale.join('; ') + '. Read it again. Nothing was saved.');
+    const on = { disc: col.discount && zbOwn_(col.discount, 'to') ? !!col.discount.to : !!x.disc, addon: col.addon && zbOwn_(col.addon, 'to') ? !!col.addon.to : !!x.addon };
+    hits.forEach(({ L, l }) => { if (L.discount_rate && !on.disc) throw new Error('The Discount Rate column is off on CE ' + c.key + '. Turn it on (columns.discount) in the same call. Nothing was saved.');
+      if (L.addon && !on.addon) throw new Error('The ' + gceAddonLabel_(x) + ' column is off on CE ' + c.key + '. Turn it on (columns.addon) in the same call. Nothing was saved.'); });
+    // Codex review, PR 911: every CE read takes a line's discount back from its Requirements row (gceWithLive_), so a
+    // discount set only on the draft would be lost. The Requirements row takes it first, the way ce_save_version writes it
+    // ('discounted cost'). A new discount drops a fixed price, as CE Desk's discount box does (CEDesk.html bindEditor). Lines
+    // that read skips (free, sub-items, unchecked, a fixed price kept) keep it on the draft alone.
+    const dChg = ({ L, l }) => L.discount_rate && !zbXSame_(l.disc, L.discount_rate.to);
+    const reqSet = hits.filter(h => h.L.discount_rate && h.l.section !== 'unc' && !h.l.free && !gceSubsOf_(h.l).length && (typeof h.l.fixed !== 'number' || dChg(h)))
+      .map(({ L }) => ({ reqId: L.req_id, set: { 'discounted cost': L.discount_rate.to == null ? '' : Number(L.discount_rate.to) } }));
+    if (reqSet.length) { const none = reqSet.filter(o => !rq[o.reqId]).map(o => o.reqId);
+      if (none.length) throw new Error('Requirements has no row for ' + none.join(', ') + ', so its discount can\'t be kept. Nothing was saved.');
+      const rr = updateCeRequirementLines(pid, reqSet) || {};
+      if ((rr.skipped || []).length) throw new Error('Requirements did not take the discount: ' + rr.skipped.join('; ') + '. The CE draft was not changed; read ce_lines again.'); }
+    const before = JSON.stringify({ extra: d.extra || null, lines: d.lines.map(l => [l.unitCost, l.disc, l.addon]) });
+    if (on.disc && !x.disc) d.lines.forEach(l => { if (l.listCost != null && (l.disc == null || l.disc === '') && typeof l.fixed !== 'number') { l.disc = l.unitCost; l.unitCost = l.listCost; } });
+    x.disc = on.disc; x.addon = on.addon;
+    if (col.addon_name) x.addonName = String(col.addon_name.to).replace(/\s+/g, ' ').trim();
+    hits.forEach(h => { const { L, l } = h; if (dChg(h)) { l.fixed = null; l.missing = false; }
+      if (L.discount_rate) l.disc = L.discount_rate.to == null ? '' : Number(L.discount_rate.to); if (L.addon) l.addon = L.addon.to == null ? '' : Number(L.addon.to); });
+    d.extra = x.disc || x.addon ? x : null;
+    if (JSON.stringify({ extra: d.extra || null, lines: d.lines.map(l => [l.unitCost, l.disc, l.addon]) }) === before) return Object.assign({ unchanged: true, was, now: was }, { ce_key: c.key });
+    dbSet('ces/' + c.key, JSON.stringify(Object.assign(d, { updatedAt: new Date().toISOString(), savedBy: 'ChatGPT' })));
+    const back = zbR1After_(() => zbCeLoad_(pid, c.key)[0], null), now = back ? zbXView_(c.key, back.d) : null, off = [];
+    if (!now) off.push('the CE');
+    else { if (now.discount_column !== on.disc) off.push('discount_column'); if (now.addon_column !== on.addon) off.push('addon_column');
+      if (col.addon_name && now.addon_name !== gceAddonLabel_(x)) off.push('addon_name');
+      hits.forEach(({ L }) => { const bl = now.lines.find(y => y.req_id === L.req_id);
+        if (L.discount_rate && (!bl || !zbXSame_(bl.discount_rate, L.discount_rate.to))) off.push(L.req_id + ' discount_rate');
+        if (L.addon && (!bl || !zbXSame_(bl.addon, L.addon.to))) off.push(L.req_id + ' addon'); }); }
+    try { logEvent('CE columns saved', 'CE Desk', pid + ' ' + c.key + ' (from the door)'); } catch (e) { /* logging never blocks */ }
+    return { saved: true, ce_key: c.key, was, now, off, note: 'Saved in CE Desk. The CE PDF changes with the next ce_save_version, on Kiko\'s go.' };
+  });
+}
+const zbXLineNum_ = () => zbNumFT_({ type: 'number', required: true, min: 0, nullable: true });
+ZB_ACTIONS_.ce_columns_save = {
+  // Safe to repeat: values already there save nothing.
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { ce_key: { type: 'string', re: /^[A-Za-z0-9_-]{1,60}$/ },
+    columns: { type: 'object', minKeys: 1, fields: { discount: { type: 'object', fields: { from: { type: 'boolean' }, to: { type: 'boolean', required: true } } },
+      addon: { type: 'object', fields: { from: { type: 'boolean' }, to: { type: 'boolean', required: true } } },
+      addon_name: { type: 'object', fields: { from: { type: 'string', max: 60 }, to: { type: 'string', required: true, max: 60 } } } } },
+    lines: { type: 'array', minItems: 1, maxItems: 200, items: { req_id: { type: 'string', required: true, nonBlank: true, max: 60 },
+      discount_rate: zbXLineNum_(), addon: zbXLineNum_() } } },
+  run: (r) => { const a = r.args || {};
+    if (!a.columns && !a.lines) return { refused: 'Say what to change: columns, lines or both. Nothing was saved.' };
+    if ((a.lines || []).some(L => !L.discount_rate && !L.addon)) return { refused: 'Each line needs discount_rate or addon. Nothing was saved.' };
+    try { return zbCeColumns_(r.project_id, a); } catch (e) { return zbR1Refuse_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ ce_key: x.ce_key, unchanged: !!x.unchanged }))
+};
+
+/* ---- MCP-07: a CE line's pictures. CE Desk's own saves: uploadCeImage (the project's CE Images folder) and
+ * setCeRequirementImages (the Requirements row's image cell); the draft's line keeps the same list (l.imgs). Up to 10 per line. ---- */
+const ZB_CEIMG_MAX_ = 10;
+const ZB_CEIMG_FILES_ = { type: 'array', required: true, minItems: 1, maxItems: ZB_CEIMG_MAX_, items: { name: { type: 'string', required: true, nonBlank: true, max: 150 },
+  mime: { type: 'string', required: true, oneOf: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] },
+  data: { type: 'string', required: true, nonBlank: true, max: 14000000, re: /^[A-Za-z0-9+/=]+$/ } } };
+ZB_ACTIONS_.ce_requirement_images = {
+  // Not retried on its own: an add twice would add the pictures twice. The ledger's command_id keeps one call to one save.
+  kind: 'write', needsProject: true,
+  schema: { req_id: { type: 'string', required: true, nonBlank: true, max: 60 }, ce_key: { type: 'string', re: /^[A-Za-z0-9_-]{1,60}$/ },
+    mode: { type: 'string', required: true, oneOf: ['add', 'replace'] }, files: ZB_CEIMG_FILES_ },
+  run: (r) => { try { const pid = r.project_id, a = r.args; return locked_(() => {
+    projectDoneLock_(pid);
+    const req = String(a.req_id).trim(), hits = [];
+    zbCeLoad_(pid, a.ce_key).forEach(c => c.d.lines.forEach(l => { if (l.reqId === req) hits.push({ c, l }); }));
+    if (!hits.length) return { refused: req + ' is not a line on this project\'s CE. Read ce_lines again. Nothing was saved.' };
+    if (hits.length > 1) return { refused: req + ' is on ' + hits.length + ' CE lines (' + hits.map(h => h.c.key).join(', ') + '). Say which with ce_key. Nothing was saved.' };
+    const { c, l } = hits[0], rm = {}; gceReqs_(pid).forEach(x => { if (x.reqId) rm[x.reqId] = x.imgs || []; });
+    if (!zbOwn_(rm, req)) return { refused: 'Requirements has no row for ' + req + ', so its pictures can\'t be saved. Nothing was saved.' };
+    const was = gceLineImgs_(l, rm).slice(), keep = a.mode === 'replace' ? [] : was;
+    if (keep.length + a.files.length > ZB_CEIMG_MAX_) return { refused: 'A line takes up to ' + ZB_CEIMG_MAX_ + ' pictures; ' + req + ' has ' + was.length + '. Nothing was saved.' };
+    const ids = a.files.map((f, i) => uploadCeImage({ pid, reqId: req, base64: f.data, mime: f.mime, n: i + 1 }));
+    const list = keep.concat(ids);
+    setCeRequirementImages([{ reqId: req, ids: list }]);
+    l.imgs = list.slice();
+    dbSet('ces/' + c.key, JSON.stringify(Object.assign(c.d, { updatedAt: new Date().toISOString(), savedBy: 'ChatGPT' })));
+    const back = zbR1After_(() => (gceReqs_(pid).filter(x => x.reqId === req)[0] || {}).imgs || null, null);
+    try { logEvent('CE pictures saved', 'CE Desk', pid + ' ' + req + ': ' + a.mode + ' ' + ids.length + ' (from the door)'); } catch (e) { /* logging never blocks */ }
+    return { saved: true, ce_key: c.key, req_id: req, mode: a.mode, was, now: back || list, added: ids,
+      off: back && back.join(' ') === list.join(' ') ? [] : ['the line\'s pictures'],
+      note: 'Saved as in CE Desk. The CE PDF shows them after the next ce_save_version, on Kiko\'s go.' };
+  }); } catch (e) {
+    const m = zbErr_(e); if (/^(Images must be|An image was empty|An image is over)/.test(m)) return { refused: m + ' Nothing was saved.' };
+    return zbR1Refuse_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ req_id: x.req_id, pictures: (x.now || []).length }))
+};
+
+/* ---- MCP-14: fix one PA row (Finance Desk's collection records). Checked like Finance Desk's delete (deletePaRow): the row's
+ * project, net amount and clearing reference must still be the ones the agent read (R-AGT-11). Cells are written the way
+ * appendPaRow writes them. No deletes; a collection receipt already made from the row is not changed. ---- */
+const ZB_PA_F_ = { invoice_ref: 2, clearing_ref: 3, clearing_date: 4, gross: 5, wht: 6, net: 7, status: 12, received_date: 13 };
+const zbPaNum_ = x => Number(String(x || '').replace(/[^0-9.-]/g, '')) || 0;
+const ZB_PA_DAY_ = { type: 'string', re: /^(\d{4}-\d{2}-\d{2})?$/ };
+function zbPaCell_(k, v) {
+  if (v === '' || v == null) return '';
+  if (k === 'gross' || k === 'wht' || k === 'net') return Math.round(Number(v) * 100) / 100;
+  if (k === 'clearing_date' || k === 'received_date') { const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); return new Date(+m[1], +m[2] - 1, +m[3]); }
+  const s = safe_(String(v).trim()); return /^0\d+$/.test(s) || /^\d{12,}$/.test(s) ? "'" + s : s;
+}
+function zbPaSame_(k, held, v) {
+  if (k === 'gross' || k === 'wht' || k === 'net') return String(held).trim() === '' ? v === '' || v == null : v !== '' && v != null && Math.abs(zbPaNum_(held) - Number(v)) < .005;
+  if (k === 'clearing_date' || k === 'received_date') return (zbGpIso_(held) || String(held).trim()) === String(v == null ? '' : v);
+  return String(held).trim() === String(v == null ? '' : v).trim();
+}
+ZB_ACTIONS_.collection_edit = {
+  // Safe to repeat: fields already at their new value are skipped, and a row already holding every change passes the from check.
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { row: { type: 'number', required: true, positive: true },
+    from: { type: 'object', required: true, fields: { project_id: { type: 'string', required: true, nonBlank: true, max: 40 }, net: { type: 'number', required: true },
+      clearing_ref: { type: 'string', max: 120 } } },   // must be sent, but may be blank (collection_add leaves it optional): checked in run
+    changes: { type: 'object', required: true, minKeys: 1, fields: { invoice_ref: { type: 'string', max: 120 }, clearing_ref: { type: 'string', max: 120 },
+      clearing_date: ZB_PA_DAY_, received_date: ZB_PA_DAY_, gross: { type: 'number', min: 0, clearable: true }, wht: { type: 'number', min: 0, clearable: true },
+      net: { type: 'number', positive: true }, status: { type: 'string', oneOf: ['Paid', 'For Clearing', 'Pending'] } } } },
+  run: (r) => { try { const a = r.args, rn = a.row, ch = a.changes, keys = Object.keys(ch);
+    if (!zbOwn_(a.from, 'clearing_ref')) return { refused: 'from.clearing_ref is missing: send the clearing reference as read ("" when blank). Nothing was saved.' };
+    // Codex review, PR 911: a date like 2026-02-31 passes the format but is not a real day; refused before anything is written.
+    const badDay = ['clearing_date', 'received_date'].filter(k => { const m = String(ch[k] || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return false;
+      const t = new Date(+m[1], +m[2] - 1, +m[3]); return t.getFullYear() !== +m[1] || t.getMonth() !== +m[2] - 1 || t.getDate() !== +m[3]; });
+    if (badDay.length) return { refused: badDay.map(k => k + ' ' + ch[k] + ' is not a real date').join('; ') + '. Nothing was saved.' };
+    return withLock_(() => {
+    if (!(rn > 1) || Math.floor(rn) !== rn) return { refused: 'row must be a PA data row number (2 or more). Nothing was saved.' };
+    const sh = book_(TRACKER_ID).getSheetByName('PA');
+    if (!sh) throw new Error('the PA tab was not found in 2026 Project Tracker. Nothing was saved.');
+    const last = sh.getLastRow();
+    if (rn > last) return { refused: 'PA row ' + rn + ' no longer exists. Read the collections again. Nothing was saved.' };
+    const v = sh.getRange(rn, 1, 1, 14).getDisplayValues()[0], f = a.from;
+    const view = w => ({ row: rn, project_id: String(w[0]).trim(), invoice_ref: String(w[2]).trim(), clearing_ref: String(w[3]).trim(), clearing_date: zbGpIso_(w[4]) || String(w[4]).trim(),
+      gross: String(w[5]).trim(), wht: String(w[6]).trim(), net: String(w[7]).trim(), status: String(w[12]).trim(), received_date: zbGpIso_(w[13]) || String(w[13]).trim() });
+    const was = view(v), pidOk = norm_(v[0]) === norm_(f.project_id);
+    // Codex review, PR 911: the row is the one read when net and clearing reference both still match the read, or when every
+    // change already sits on it (this same call, retried). A row that matches only half of each is another payment.
+    const exact = Math.abs(zbPaNum_(v[7]) - f.net) < .005 && String(v[3]).trim() === String(f.clearing_ref).trim();
+    const retry = keys.every(k => zbPaSame_(k, v[ZB_PA_F_[k]], ch[k]));
+    if (!pidOk || !(exact || retry)) return { refused: 'PA row ' + rn + ' changed since you read it: it now has project ' + was.project_id + ', net ' + was.net + ', clearing reference ' + (was.clearing_ref || 'blank') + '. Nothing was saved.' };
+    const todo = keys.filter(k => !zbPaSame_(k, v[ZB_PA_F_[k]], ch[k]));
+    if (!todo.length) return { unchanged: true, was, now: was, off: [] };
+    if (todo.indexOf('net') >= 0 || todo.indexOf('clearing_ref') >= 0) {
+      const net = zbOwn_(ch, 'net') ? ch.net : zbPaNum_(v[7]), clr = String(zbOwn_(ch, 'clearing_ref') ? ch.clearing_ref : v[3]).trim();
+      const all = last > 1 ? sh.getRange(2, 1, last - 1, 14).getDisplayValues() : [];
+      const dup = all.findIndex((w, i) => i + 2 !== rn && norm_(w[0]) === norm_(v[0]) && Math.abs(zbPaNum_(w[7]) - net) < .005 && String(w[3]).trim() === clr);
+      if (dup > -1) return { refused: 'PA row ' + (dup + 2) + ' already has this payment (same project, amount and clearing reference). Nothing was saved.' };
+    }
+    auditEdit_(sh, rn, { headRow: 1 });
+    todo.forEach(k => sh.getRange(rn, ZB_PA_F_[k] + 1).setValue(zbPaCell_(k, ch[k])));
+    SpreadsheetApp.flush();
+    const b = zbR1After_(() => sh.getRange(rn, 1, 1, 14).getDisplayValues()[0], null);
+    const off = !b ? ['the PA row'] : todo.filter(k => !zbPaSame_(k, b[ZB_PA_F_[k]], ch[k]));
+    let receipt = '';
+    try { const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map(h => String(h).trim().toLowerCase()), cc = head.indexOf('cr number');
+      if (cc >= 0) receipt = String(sh.getRange(rn, cc + 1).getDisplayValues()[0][0] || '').trim(); } catch (e) { receipt = ''; }
+    try { logEvent('Collection edited', 'ChatGPT', String(v[0]).trim() + ': PA row ' + rn + ', ' + todo.join(', ') + ' (from the door)'); } catch (e) { /* logging never blocks */ }
+    return { saved: true, was, now: b ? view(b) : null, changed: todo, off,
+      note: receipt ? 'Collection receipt ' + receipt + ' was made from this row before the fix and was not changed. Tell Kiko; a new receipt is made only on his go.' : '' };
+  }); } catch (e) { return zbR1Refuse_(e); } },
+  check: (r, res) => zbR1Check_(r, res, x => ({ pa_row: x.now ? x.now.row : r.args.row, unchanged: !!x.unchanged }))
+};
+
+/* ---- MCP-11: a supplier award goes to Kiko as a Cue card (R-AGT-12). The card is an Agent Drafts row of type supplier_award;
+ * Kiko's Approve in Cue runs Canvas's awardEntry (the Award button) with its checks; Reject changes nothing (AgentDrafts.gs). ---- */
+ZB_ACTIONS_.supplier_award_request = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { agent: { type: 'string', required: true, nonBlank: true, max: 40 }, scope_id: { type: 'string', required: true, re: ZB_SID_RE_ },
+    entry_id: { type: 'string', required: true, re: ZB_EID_RE_ } },
+  run: (r) => { try { return awdAdd_(r.project_id, r.args); } catch (e) { return zbR1Refuse_(e); } },
+  check: (r, res) => res && res.refused ? { ok: false, rejected: true, error: res.refused }
+    : res && res.draft_id ? { ok: true, evidence: { draft_id: res.draft_id, status: res.status } } : { ok: false, error: 'the award card gave no answer' }
+};
+
+ZB_GPT_ACTIONS_.push('sync_review', 'sync_review_approve', 'ce_columns_save', 'ce_requirement_images', 'collection_edit', 'supplier_award_request');
+ZB_GPT_ONLY_.push('sync_review', 'sync_review_approve', 'ce_columns_save', 'ce_requirement_images', 'collection_edit', 'supplier_award_request');   // never through a signed Cue call
+ZB_GPT_ROLE_SAVES_.accounts.push('sync_review_approve', 'ce_columns_save', 'ce_requirement_images');
+ZB_GPT_ROLE_SAVES_.finance.push('collection_edit');
+ZB_GPT_ROLE_SAVES_.events.push('supplier_award_request');
+
+/* ---- AGENT-TOOLS-R3-2026-12-15 (MCP-15, MCP-16; rules R-AGT-13..16, ADR-0292; Round 3 spec approved 15 Dec 2026 18:09:20Z). Both
+ * make a Cue card (AgentDrafts.gs pfx and bkc); Canvas saves only on Kiko's Approve. ---- */
+const zbR3Card_ = what => (r, res) => res && res.refused ? { ok: false, rejected: true, error: res.refused }
+  : res && res.draft_id ? { ok: true, evidence: { draft_id: res.draft_id, status: res.status } } : { ok: false, error: 'the ' + what + ' card gave no answer' };
+const zbR3Fix_ = () => ({ type: 'object', fields: { from: { type: 'string', max: 500 }, to: { type: 'string', required: true, max: 500 } } });
+ZB_ACTIONS_.paid_expense_fix_request = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: { agent: { type: 'string', required: true, nonBlank: true, max: 40 },
+    request_id: { type: 'string', required: true, re: /^AP-[A-Za-z0-9-]{3,40}$/ }, scope_id: { type: 'string', required: true, re: /^SCP\d{2}-\d{3,}-\d{2,}$/ },
+    reason: { type: 'string', required: true, nonBlank: true, max: 300 },
+    changes: { type: 'object', required: true, minKeys: 1, fields: { payee: zbR3Fix_(), cost_item: zbR3Fix_(), payment_stage: zbR3Fix_(),
+      payment_date_required: zbR3Fix_(), cost_type: zbR3Fix_() } } },
+  run: (r) => { try { return pfxAdd_(r.project_id, r.args); } catch (e) { return zbR1Refuse_(e); } },
+  check: zbR3Card_('paid request fix')
+};
+ZB_ACTIONS_.bank_change_request = {
+  kind: 'write', needsProject: false, retrySafe: true,
+  schema: { agent: { type: 'string', required: true, nonBlank: true, max: 40 }, raketeer_no: { type: 'string', max: 40 }, supplier_id: { type: 'string', max: 40 },
+    old_last4: { type: 'string', re: /^\d{4}$/ },
+    bank: { type: 'string', required: true, nonBlank: true, max: 100 }, account_name: { type: 'string', required: true, nonBlank: true, max: 150 },
+    account_number: { type: 'string', required: true, nonBlank: true, max: 60 }, reason: { type: 'string', required: true, nonBlank: true, max: 300 } },
+  run: (r) => { try { return bkcAdd_(r.args); } catch (e) { return zbR1Refuse_(e); } },
+  check: zbR3Card_('bank change')
+};
+ZB_GPT_ACTIONS_.push('paid_expense_fix_request', 'bank_change_request');
+ZB_GPT_ONLY_.push('paid_expense_fix_request', 'bank_change_request');   // never through a signed Cue call
+ZB_GPT_ROLE_SAVES_.finance.push('paid_expense_fix_request', 'bank_change_request');
+ZB_GPT_ROLE_SAVES_.admin.push('bank_change_request');
+
+/* ---- AGENT-RESTRICTIONS-2026-12-16 (R-AGT-19, ADR-0295): an agent's switch of one unpaid payment request to another account is a
+ * Cue card. request_bank_change_request runs request_bank_set's checks, files the authorization in the project's Admin folder ›
+ * Payment Authorizations now, and adds a bank_change card (target "request"); Canvas writes the account only on Kiko's Approve
+ * (bkcReqApprove_, AgentDrafts.gs). request_bank_set stays with Kiko's own ChatGPT key. ---- */
+ZB_ACTIONS_.request_bank_change_request = {
+  kind: 'write', needsProject: true, retrySafe: true,
+  schema: Object.assign({ agent: { type: 'string', required: true, nonBlank: true, max: 40 }, reason: { type: 'string', max: 300 } },
+    ZB_ACTIONS_.request_bank_set.schema),
+  run: (r, proj) => { try { return bkcReqAdd_(r, proj); } catch (e) { return zbR1Refuse_(e); } },
+  check: zbR3Card_('request bank change')
+};
+ZB_GPT_ACTIONS_.push('request_bank_change_request');
+ZB_GPT_ONLY_.push('request_bank_change_request');   // never through a signed Cue call
+
 /* HELP-QA-2026-10-27 (Kiko 01:48Z "Can you store How to questions? and What is questions?", 02:00Z "Yes, Canvas tab", 02:34Z
  * "Yes, build it"; spec specs/help-qa-bank.md). The "Help Q&A" tab in the activity book holds How to and What is answers for
  * crew, clients and suppliers. help_qa reads the Live rows (Cue matches a pasted question against them, in code). help_qa_add
@@ -4415,8 +5592,8 @@ ZB_ACTIONS_.invoice_line = {
  *   allow_list (read)      what Cue may touch now, and its fingerprint.
  *   read_rows (read)       rows of one allowed tab, allowed columns only, with filters and 500-row pages.
  *   write_rows (write)     updates one row found by its key column, or adds one, in allowed columns only. Never deletes.
- *   run_function (either)  one allowed Canvas function with checked arguments; a write needs a claimed plan like every write.
- *   allow_list_set (write) adds or changes one allow-list row, as a claimed plan's command, so only after Kiko's Approve in Cue.
+ *   run_function (either)  a server-owned wrapper opted in by a protected sheet row; source fixes its kind and arguments.
+ *   allow_list_set (write) adds or changes one tab row as a claimed plan's command. It cannot configure function capabilities.
  * The list is the tab "_Cue Allow List" in the Ledger sheet (ZAD_LEDGER_ID). The bridge makes it on first use, with the seed rows
  * below, and protects it so only Kiko (and the sheet's owner and this script) can edit it. If the protection is missing or anyone
  * else can edit it, every action here is Blocked. The never-lists below are code, so no sheet edit can open them. */
@@ -4440,9 +5617,19 @@ const ZB_GEN_BOOKS_ = () => ({ tracker: TRACKER_ID, admin: SRC.ADMIN, tri: SRC.T
 const ZB_GEN_NEVER_TAB_ = /^_|^(users?|settings|roles?|access|accounts?\s*payable\s*bank.*)$/i;
 const ZB_GEN_NEVER_COL_ = /bank\s*(account|acct|details|info|no\b|num|#)|account\s*(no|num|#)|acct\.?\s*(no|num|#)|card\s*(no|num)|iban|swift|routing|signature|e-?sign|password|passcode|\bpin\b|secret|token/i;
 const ZB_GEN_NEVER_WRITE_ = /status|award|book(ed|ing)|\bpaid\b|payment|approv|role/i;   // Canvas owns status and award; pay and book stay people's
-const ZB_GEN_NEVER_FN_ = /status|award|book|pay|delet|remove|trash|clear|role|propert|secret|token|password|allow|mail|send|email|sms|guest|^zb|^cue|^do(Get|Post)$/i;
+const ZB_GEN_NEVER_FN_ = /^(eval|Function|AsyncFunction|GeneratorFunction|AsyncGeneratorFunction|constructor|__proto__|prototype|Reflect|Proxy)$|status|award|book|pay|delet|remove|trash|clear|role|propert|secret|token|password|allow|mail|send|email|sms|guest|^zb|^cue|^do(Get|Post)$/i;
 const ZB_GEN_MAX_ = { rows: 500, page: 100, value: 2000, args: 10 };
 const ZB_GEN_TYPES_ = { text: 'string', number: 'number', yesno: 'boolean', list: 'array' };
+// CAN-SEC-CUE-001: callable authority lives in reviewed source, never in a Cue plan or sheet row.
+// Keep the existing board lookup contract; other functions need an explicitly reviewed wrapper.
+const ZB_GEN_CAPABILITIES_ = Object.freeze({
+  getProjectBoard: Object.freeze({ kind: 'read', args: Object.freeze([]), run: () => getProjectBoard() })
+});
+function zbGenCapability_(name, kind, args) {
+  if (ZB_GEN_NEVER_FN_.test(name) || !Object.prototype.hasOwnProperty.call(ZB_GEN_CAPABILITIES_, name)) return null;
+  const cap = ZB_GEN_CAPABILITIES_[name];
+  return cap.kind === kind && JSON.stringify(cap.args) === JSON.stringify(args) ? cap : null;
+}
 
 function zbAllowBook_() {
   const id = PropertiesService.getScriptProperties().getProperty('ZAD_LEDGER_ID');
@@ -4522,7 +5709,7 @@ function zbAllow_() {
       tabs.push({ book, tab: name, read: at(r, 'Read columns') || 'all', write: zbGenList_(at(r, 'Write columns')), key: at(r, 'Key column'), mode, row });
     } else if (type === 'function') {
       const args = zbGenArgs_(at(r, 'Arguments'));
-      if (!/^[A-Za-z_$][\w$]{1,80}$/.test(name) || ZB_GEN_NEVER_FN_.test(name) || !args || ['read', 'write'].indexOf(mode) < 0) return;
+      if (!args || !zbGenCapability_(name, mode, args)) return;
       functions.push({ name, kind: mode, args, row });
     }
   });
@@ -4625,9 +5812,11 @@ function zbGenNow_(T, r, set) { const o = {}; Object.keys(set).forEach(h => { o[
 function zbRunFn_(al, a) {
   const f = al.functions.filter(x => x.name === a.name)[0];
   if (!f) throw new Error(a.name + ' is not on the allow-list');
-  const fn = globalThis[f.name];
-  if (typeof fn !== 'function') throw new Error(f.name + ' is not a Canvas function');
+  const cap = zbGenCapability_(f.name, f.kind, f.args);
+  if (!cap) throw new Error(f.name + ' is not a server-owned callable capability');
+  const fn = cap.run;
   const given = a.args || [];
+  if (!Array.isArray(given)) throw new Error('args must be an array');
   if (given.length > f.args.length) throw new Error(f.name + ' takes ' + f.args.length + ' argument' + (f.args.length === 1 ? '' : 's'));
   f.args.forEach((x, i) => { const bad = zbCheck_(given[i], { type: ZB_GEN_TYPES_[x.type], required: x.required, max: ZB_GEN_MAX_.value, maxItems: 200 }, x.name);
     if (bad) throw new Error(bad); });
@@ -4639,9 +5828,10 @@ function zbRunCall_(a) {
   const res = x.fn.apply(null, a.args || []);
   return { name: x.f.name, kind: x.f.kind, result: res === undefined ? null : JSON.parse(JSON.stringify(res)) };
 }
-/** allow_list_set: one row, made or changed, after Kiko's Approve. The never-lists apply here too, so a row can't name them. */
+/** allow_list_set: tab rows only. Function configuration requires an independent protected-sheet edit and a source wrapper. */
 function zbAllowSet_(a, task) {
   const no = m => ({ refused: m + ' Nothing was saved.' });
+  if (a.type !== 'tab') return no('Function capabilities cannot be configured through Cue.');
   const book = String(a.book || '').toLowerCase(), name = String(a.name).trim(), mode = String(a.mode).toLowerCase();
   if (a.type === 'tab') {
     if (!ZB_GEN_BOOKS_()[book]) return no('Book must be one of ' + Object.keys(ZB_GEN_BOOKS_()).join(', ') + '.');
@@ -4650,11 +5840,6 @@ function zbAllowSet_(a, task) {
     const bad = zbGenList_(a.write).filter(c => ZB_GEN_NEVER_COL_.test(c) || ZB_GEN_NEVER_WRITE_.test(c));
     if (bad.length) return no(bad.join(', ') + ' can never be written by Cue.');
     if (mode !== 'read' && !String(a.key || '').trim()) return no('A tab Cue writes needs its key column.');
-  } else {
-    if (!/^[A-Za-z_$][\w$]{1,80}$/.test(name) || ZB_GEN_NEVER_FN_.test(name)) return no(name + ' can never be on the allow-list.');
-    if (typeof globalThis[name] !== 'function') return no(name + ' is not a Canvas function.');
-    if (['read', 'write'].indexOf(mode) < 0) return no('A function\'s mode is read or write.');
-    if (!zbGenArgs_(a.arguments || '')) return no('Arguments look like "project_id:text, qty:number?".');
   }
   const ss = zbAllowBook_(), sh = zbAllowSheet_(ss), guard = zbAllowGuard_(ss, sh);
   if (guard) return no(guard + '.');
@@ -5133,25 +6318,149 @@ function zbBoardIntake_() {
 }
 ZB_ACTIONS_.board_intake = { kind: 'read', needsProject: false, schema: {}, run: () => zbBoardIntake_() };
 
-// INTAKE-REOPEN-2026-12-03 (AgentDrafts.gs): Cue's reopened Project Intake card reads and edits the Canvas project it led to.
-// Signed Cue bridge only (not in ZB_GPT_ACTIONS_): an agent can never edit a project through it.
-ZB_ACTIONS_.intake_project_read = {
+/** The open_projects read: the Project board's phase (boardPhase_) decides open; '#' rows and repeats are skipped. */
+const ZB_OPEN_PHASES_ = ['Initiation', 'Planning', 'Execution', 'Closure'];
+function zbOpenProjects_() {
+  const seen = {}, list = [];
+  getProjectsAll_().forEach(p => {
+    const id = String(p.id || '').trim(); if (!id || /^#/.test(id) || seen[id]) return; seen[id] = 1;
+    if (ZB_OPEN_PHASES_.indexOf(boardPhase_(p.status, p.adminStatus).phase) < 0) return;
+    list.push({ id, name: String(p.name || '').slice(0, 200), account: String(p.account || '').slice(0, 200), date: aifIso_(p.date) || '',
+      status: String(p.status || '').slice(0, 60) });
+  });
+  list.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.name.localeCompare(b.name));
+  return { projects: list, total: list.length };
+}
+
+/* CUE-TEAM-BUZZ-2026-12-08 (rule R-LIVE-1 "Team message alerts", approved by Kiko 8 Dec 2026 15:07Z; Kiko 16:02:14Z "A. Add it
+ * from Canvas Team Cue"). Kiko's phone buzzes for a new line from someone else in a Team Cue thread Kiko is in. Cue asks here every
+ * 2 minutes and sends the buzz itself (Cue CueAlerts.gs), so the alerts key stays in Cue. A line is:
+ *   - a notice to Kiko that a person wrote (its By is a person's name, not Canvas, Cue or blank, and not Kiko), shown in that
+ *     project's Team Cue thread, or
+ *   - an announcement to the Business Lead group posted by someone other than Kiko.
+ * Only lines after `since` (ms), the newest ZB_TEAM_MAX_, with the thread's name, the person and a short text. Read only: nothing
+ * is marked read and nothing goes in the command ledger. Cue only, not open to ChatGPT. */
+const ZB_TEAM_MAX_ = 20;
+const ZB_TEAM_AUTO_ = /^(canvas|cue|chatgpt|zapier|n8n|system)?$/i;
+function zbTeamLines_(since) {
+  since = Number(since) || 0;
+  const kiko = String(OWNER_EMAILS[0] || '').toLowerCase(), lines = [];
+  let myName = ''; try { myName = String(nameFromEmail_(kiko) || '').trim().toLowerCase(); } catch (e) { /* by email only */ }
+  const notMe = by => { const b = String(by || '').trim().toLowerCase(); return !ZB_TEAM_AUTO_.test(b) && b !== kiko && b !== myName && !isKiko_(b); };
+  ntfRows_(kiko).forEach(x => {
+    if (!(x.when > since) || !notMe(x.by)) return;
+    lines.push({ id: x.id, at: new Date(x.when).toISOString(), thread: x.pid ? 'p:' + x.pid : 'notices', place: x.project || x.pid || 'Notifications',
+      who: String(x.by).trim().slice(0, 60), text: String(x.title || x.details || '').slice(0, 300) });
+  });
+  annAll_().forEach(a => {
+    if (!(a.posted > since) || a.status === 'Archived' || a.groups.indexOf('Business Lead') < 0 || isKiko_(a.by)) return;
+    lines.push({ id: a.id, at: new Date(a.posted).toISOString(), thread: 'ann', place: 'Announcements',
+      who: String(a.byName || a.by.split('@')[0]).slice(0, 60), text: String(a.title || a.message || '').slice(0, 300) });
+  });
+  lines.sort((a, b) => a.at.localeCompare(b.at));
+  let url = ''; try { url = zbCanvasUrl_(); } catch (e) { /* the tap opens Cue */ }
+  return { lines: lines.slice(-ZB_TEAM_MAX_), total: lines.length, url };
+}
+ZB_ACTIONS_.team_lines = {
   kind: 'read', needsProject: false,
-  schema: { card_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ } },
-  run: (r) => agdIntakeProjectRead_(r.args)
+  schema: { since: { type: 'number', required: true, min: 0 } },
+  run: (r) => zbTeamLines_(r.args.since)
 };
-const ZB_REOPEN_CH_ = { type: 'object', fields: { from: { type: 'string', max: 200 }, to: { type: 'string', max: 200 } } };   // empty clears venue, date or type
-ZB_ACTIONS_.intake_project_save = {
-  kind: 'write', needsProject: true, retrySafe: true,
-  schema: { card_id: { type: 'string', required: true, re: /^DRF-\d{4,6}$/ }, event_date_text: { type: 'string', max: 50 },
-    changes: { type: 'object', required: true, minKeys: 1, fields: { name: ZB_REOPEN_CH_, client: ZB_REOPEN_CH_,
-      event_date: ZB_REOPEN_CH_, venue: ZB_REOPEN_CH_, event_type: ZB_REOPEN_CH_ } } },
-  run: (r) => { try { return agdIntakeProjectSave_(Object.assign({ project_id: r.project_id }, r.args)); } catch (e) { return zbGptRefusal_(e); } },
-  check: (r, res) => zbRefusedOr_(res, () => {
-    const now = res && res.now;
-    if (!res || !res.saved || !now || !now.ok) return { ok: false, error: 'the project could not be read back after saving' };
-    const off = Object.keys(r.args.changes).filter(k => (res.skipped || []).indexOf(AGD_REOPEN_FIELDS_[k]) < 0 &&
-      String(now[k] == null ? '' : now[k]).trim() !== String(r.args.changes[k].to || '').trim());
-    return off.length ? { ok: false, error: 'read back differs: ' + off.join(', ') } : { ok: true, evidence: { project_id: res.project_id, moved_from: res.moved_from } };
-  })
+
+// QA-017 and TASKQA-01. Timeline identities and TRI identities are independent.
+const ZB_TASK_ID_FIELD_ = {type:'string', nonBlank:true, max:100};
+const ZB_TASK_SOURCE_ = {type:'string', nonBlank:true, max:500};
+ZB_ACTIONS_.timeline_row_delete = {
+  kind:'write', needsProject:true, retrySafe:false,
+  schema:{row_id:{...ZB_TASK_ID_FIELD_, required:true}, expected_revision:{type:'string', required:true, nonBlank:true, max:64},
+    test_marker:{type:'string', nonBlank:true, max:200}},
+  run: r => locked_(() => {
+    const pid = r.project_id, a = r.args;
+    const row = zbProjectTimelineRows_(pid, a.row_id).rows[0];
+    if (!row || row.revision !== a.expected_revision) throw Error('Missing or stale timeline row.');
+    const qa = /^QA[- :]/i.test(row.task);
+    if ((qa || a.test_marker) && (!qa || row.task !== a.test_marker || row['assigned to'])) {
+      throw Error('Expected an exact unassigned QA marker.');
+    }
+    deleteTimelineRowInternal_(pid, TS_TITLE_, row._r, row, a.row_id);
+    return {project_id:pid, row_id:a.row_id, verified:!zbProjectTimelineRows_(pid, a.row_id).rows.length};
+  }),
+  check: (r, result) => ({ok:result.verified, evidence:result})
+};
+
+function zbTriLookup_(pid, a) {
+  if (!a.project_task_id && !a.email_item_key) throw Error('Supply a TRI ID or email item key.');
+  const s = sheet0_(SRC.TRI, 'TRI');
+  const source = s.head.indexOf('email item key');
+  if (source !== s.head.lastIndexOf('email item key')) throw Error('Duplicate source columns.');
+  const matches = [];
+  for (let i = s.hr + 1; i < s.v.length; i++) {
+    const cells = s.v[i], get = k => cells[s.col(k)] || '';
+    const id = get('id'), key = cells[source] || '';
+    if (!(a.email_item_key && key === a.email_item_key) && !(a.project_task_id && id === a.project_task_id)) continue;
+    if (get('project id') !== pid || !/^task$/i.test(get('type')) || !id ||
+        (a.project_task_id && id !== a.project_task_id) || (a.email_item_key && key !== a.email_item_key)) {
+      throw Error('Task identity or project mismatch.');
+    }
+    const task = {project_id:pid, project_task_id:id, email_item_key:key, description:get('description'),
+      assigned_to:get('assigned to'), deadline:get('deadline'), status:get('status'),
+      revision:zbHash_(JSON.stringify(cells))};
+    matches.push({task, row:i+1});
+  }
+  if (matches.length > 1) throw Error('Ambiguous TRI task.');
+  return matches[0] || {task:null};
+}
+ZB_ACTIONS_.project_task_get = {
+  kind:'read', needsProject:true, schema:{project_task_id:ZB_TASK_ID_FIELD_, email_item_key:ZB_TASK_SOURCE_},
+  run:r => ({task:zbTriLookup_(r.project_id, r.args).task})
+};
+function zbTriCommit_(r) {
+  const pid = r.project_id, a = r.args;
+  projectDoneLock_(pid);
+  if (!!a.project_task_id !== !!a.expected_revision) throw Error('Edits require ID and revision.');
+  const prior = zbTriLookup_(pid, a);
+  if (!a.project_task_id && prior.task) return {task:prior.task, replayed:true};
+  if (a.project_task_id && (!prior.task || prior.task.revision !== a.expected_revision)) throw Error('Stale task.');
+  const values = {};
+  for (const key of ['description','assigned_to','email_item_key']) {
+    if (a[key] && (/^\s*[=+@-]/.test(a[key]) || a[key] !== a[key].trim())) throw Error('Use plain text.');
+  }
+  if (a.description) values.description = a.description;
+  if (a.assigned_to) values['assigned to'] = a.assigned_to;
+  if (a.deadline) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.deadline) || new Date(a.deadline).toISOString().slice(0,10) !== a.deadline) throw Error('Invalid deadline.');
+    const [year, month, day] = a.deadline.split('-');
+    values.deadline = Number(month) + '/' + Number(day) + '/' + year;
+  }
+  if (!Object.keys(values).length) throw Error('No changes supplied.');
+  const item = {values};
+  if (prior.task) {
+    item._row = prior.row;
+    item.before = {id:a.project_task_id, 'email item key':a.email_item_key};
+  } else {
+    if (!values.description || !values['assigned to']) throw Error('Task description and assignee required.');
+    values.type = 'Task';
+    const s = sheet0_(SRC.TRI, 'TRI');
+    if (!s.head.includes('email item key')) {
+      const col = s.sh.getLastColumn()+1;
+      if (col > s.sh.getMaxColumns()) s.sh.insertColumnAfter(col-1);
+      s.sh.getRange(s.hr+1, col).setValue('Email Item Key');
+      SpreadsheetApp.flush();
+    }
+  }
+  saveProjectRowInternal_('tri', pid, item, a.email_item_key);
+  SpreadsheetApp.flush();
+  const task = zbTriLookup_(pid, a).task;
+  if (!task || (a.description && task.description !== a.description) ||
+      (a.assigned_to && task.assigned_to !== a.assigned_to) ||
+      (a.deadline && zbDate_(task.deadline) !== zbDate_(a.deadline))) throw Error('Task readback failed.');
+  return {task, replayed:false};
+}
+ZB_ACTIONS_.project_task_save = {
+  kind:'write', needsProject:true, retrySafe:false,
+  schema:{email_item_key:{...ZB_TASK_SOURCE_,required:true},project_task_id:ZB_TASK_ID_FIELD_,
+    expected_revision:{type:'string',nonBlank:true,max:64},description:{type:'string',nonBlank:true,max:2000},
+    assigned_to:{type:'string',nonBlank:true,max:200},deadline:{type:'string',nonBlank:true,max:10}},
+  run:r => locked_(() => zbTriCommit_(r)),
+  check:(r,result) => ({ok:!!result.task && result.task.email_item_key === r.args.email_item_key, evidence:result})
 };

@@ -447,8 +447,8 @@ function cueBidsDocs_() {
 }
 function cueBidsDocPut_(store, rec) {
   const row = [rec.url, rec.key, rec.name, rec.result, rec.code || '', rec.drive || '', rec.opened || '', rec.read || '', rec.facts ? JSON.stringify(rec.facts).slice(0, 4000) : '', rec.tried || ''];
-  if (rec.row) store.sh.getRange(rec.row, 1, 1, row.length).setValues([row]);
-  else { store.sh.appendRow(row); rec.row = store.sh.getLastRow(); }
+  if (rec.row) store.sh.getRange(rec.row, 1, 1, row.length).setValues([row.map(cueLiteralCell_)]);
+  else { store.sh.appendRow(row.map(cueLiteralCell_)); rec.row = store.sh.getLastRow(); }
   store.by[rec.url] = rec;
 }
 /** A document on a notice, from its record: opened and saved (and read), or the reason Cue could not open it. */
@@ -852,13 +852,13 @@ function cueBidsWrite_(s) {
     cueBidsColR_(f);
     B.items.forEach(it => f.appendRow([day, it.agency, it.reference, it.project, it.status, it.location, it.abc || '', it.budget_note || 'PHP', it.deadline, it.event_date, it.summary || it.scope,
       it.eligibility, it.url, it.documents.map(cueBidsDocLine_).join('; ') || 'No documents listed',
-      [it.amendments && 'Amendments: ' + it.amendments, it.limitations, it.pages && 'From the documents: ' + it.pages].filter(Boolean).join('. ') + ' (Cue bid check, ChatGPT via API)', it.next_action, '', it.posted || '']));
+      [it.amendments && 'Amendments: ' + it.amendments, it.limitations, it.pages && 'From the documents: ' + it.pages].filter(Boolean).join('. ') + ' (Cue bid check, ChatGPT via API)', it.next_action, '', it.posted || ''].map(cueLiteralCell_)));
     const now = cueBidsRows_(s);   // Kiko may have sorted the sheet since the check: find each row again by its key
-    B.updated.forEach(it => { const at = cueBidsMatch_(now, it); if (!at) return; it.row = at.row; f.getRange(it.row, 1, 1, 1).setValues([[day]]); f.getRange(it.row, 9, 1, 1).setValues([[it.deadline]]);
+    B.updated.forEach(it => { const at = cueBidsMatch_(now, it); if (!at) return; it.row = at.row; f.getRange(it.row, 1, 1, 1).setValues([[day]]); f.getRange(it.row, 9, 1, 1).setValues([[cueLiteralCell_(it.deadline)]]);
       if (it.tag === 'Cancelled') f.getRange(it.row, 5, 1, 1).setValues([['Cancelled']]);
-      if (it.documents.length) f.getRange(it.row, 14, 1, 1).setValues([[it.documents.map(cueBidsDocLine_).join('; ')]]);
+      if (it.documents.length) f.getRange(it.row, 14, 1, 1).setValues([[cueLiteralCell_(it.documents.map(cueBidsDocLine_).join('; '))]]);
       f.getRange(it.row, 15, 1, 1).setValues([['Updated ' + day + ': ' + [it.tag, it.amendments && !/^none/i.test(it.amendments) ? it.amendments : ''].filter(Boolean).join('; ')]]); });
-    B.sources.forEach(x => lg.appendRow([day, x.source, x.url, x.status, x.checked, x.gap + (x.pages ? (x.gap ? '; ' : '') + x.pages + ' listing or sign-in pages seen, no notice opened' : ''), 'Next daily check', '']));
+    B.sources.forEach(x => lg.appendRow([day, x.source, x.url, x.status, x.checked, x.gap + (x.pages ? (x.gap ? '; ' : '') + x.pages + ' listing or sign-in pages seen, no notice opened' : ''), 'Next daily check', ''].map(cueLiteralCell_)));
     B.written = true;
   } catch (e) { s.notes.push('Not saved to your bid sheet: ' + cueStr_(e.message, 200)); B.written = false; }
 }
@@ -874,9 +874,9 @@ function cueBidsRowUpdate_(it) {
     cueBidsColR_(f);
     cueBidsRows_(null).filter(r => r.key === it.key && cueBidsSameOrg_(r.agency, it.agency)).forEach(r => {
       if (it.abc) f.getRange(r.row, 7, 1, 1).setValues([[it.abc]]);
-      if (it.deadline) f.getRange(r.row, 9, 1, 1).setValues([[it.deadline]]);
+      if (it.deadline) f.getRange(r.row, 9, 1, 1).setValues([[cueLiteralCell_(it.deadline)]]);
       if (it.summary) f.getRange(r.row, 11, 1, 1).setValues([[it.summary]]);
-      if (it.documents.length) f.getRange(r.row, 14, 1, 1).setValues([[it.documents.map(cueBidsDocLine_).join('; ')]]);
+      if (it.documents.length) f.getRange(r.row, 14, 1, 1).setValues([[cueLiteralCell_(it.documents.map(cueBidsDocLine_).join('; '))]]);
       if (it.posted) f.getRange(r.row, 18, 1, 1).setValues([[it.posted]]);
     });
   } catch (e) { console.warn('Bid sheet update: ' + e); }

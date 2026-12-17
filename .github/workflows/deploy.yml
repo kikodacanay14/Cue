@@ -29,13 +29,15 @@ concurrency: deploy-cue
 jobs:
   deploy:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
-       vars.CUE_AUTO_PREVIEW != 'off')
+       vars.CUE_AUTO_PREVIEW != 'off' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           # Auto-preview ships the exact commit whose tests passed; a manual run ships the branch it was started on.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Skip if main has moved on
@@ -48,7 +50,7 @@ jobs:
             echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.fresh.outputs.skip != '1'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Tests

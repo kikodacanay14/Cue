@@ -8,16 +8,19 @@ const CODE = fs.readdirSync(path.join(__dirname, '..', 'src')).filter(f => /\.gs
 const BRIDGE = vm.createContext({ console, JSON, Math, Date, Number, String, Object, Array, Error, RegExp });
 // Canvas V582: ZapBridge.gs names EML_ID_RE_ from EmailLessons.gs, which Apps Script loads before it (alphabetical order).
 vm.runInContext(String.raw`var EML_ID_RE_ = /^LSN-\d{4,6}$/;`, BRIDGE);
+vm.runInContext(String.raw`const GML_DATE_RE_ = /^\d{4}-\d{2}-\d{2}$/, GML_ID_RE_ = /^[0-9a-fA-F]{10,24}$/;`, BRIDGE);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'fixtures', 'ZapBridge.gs'), 'utf8'), BRIDGE);
 const bridgeCheck = (action, args) => { BRIDGE.__a = args; BRIDGE.__n = action; return vm.runInContext('zbValidate_(__a, ZB_ACTIONS_[__n].schema, "")', BRIDGE); };
 const URL = 'https://script.google.com/macros/s/AKfycbTEST_bridge-1/exec', SECRET = 'test-secret-not-real';
 
 function sheetMock() {
+  // Sheets consumes the apostrophe used to force text. Keep raw write assertions in 99-literal-cells.
+  const stored = v => typeof v === 'string' && /^'[\s\x00-\x1f]*[=+@-]/.test(v) ? v.slice(1) : v;
   const rows = [];
-  return { rows, getLastRow: () => rows.length, appendRow: v => rows.push(v.slice()), setFrozenRows: () => {}, deleteRow: r => rows.splice(r - 1, 1), deleteRows: (r, n) => rows.splice(r - 1, n),
+  return { rows, getLastRow: () => rows.length, appendRow: v => rows.push(v.map(stored)), setFrozenRows: () => {}, deleteRow: r => rows.splice(r - 1, 1), deleteRows: (r, n) => rows.splice(r - 1, n),
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValues: () => rows.slice(r - 1, r - 1 + nr).map(x => { const y = x.slice(c - 1, c - 1 + nc); while (y.length < nc) y.push(''); return y; }),
-      setValues: v => v.forEach((vals, i) => { while (rows.length < r + i) rows.push([]); vals.forEach((x, j) => { rows[r - 1 + i][c - 1 + j] = x; }); }) }) };
+      setValues: v => v.forEach((vals, i) => { while (rows.length < r + i) rows.push([]); vals.forEach((x, j) => { rows[r - 1 + i][c - 1 + j] = stored(x); }); }) }) };
 }
 const Utilities_blob_ = buf => ({ getBytes: () => Array.from(buf).map(b => (b > 127 ? b - 256 : b)), getContentType: () => '', getName: () => '', getDataAsString: () => Buffer.from(buf).toString('utf8') });
 const resp = (code, obj) => ({ getResponseCode: () => code, getContentText: () => (typeof obj === 'string' ? obj : JSON.stringify(obj)) });

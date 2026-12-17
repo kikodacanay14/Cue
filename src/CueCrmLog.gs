@@ -78,7 +78,7 @@ function cueCrmLogRun_() {
     catch (e) { result = 'Failed: ' + String((e && e.message) || e).slice(0, 200); failed++; }
     rows.push([now, i.key, i.name || '', i.email, cueStr_(i.subject || '', 200), i.project || '', id, result]);
   });
-  cueLocked_(() => rows.forEach(r => sh.appendRow(r)));
+  cueLocked_(() => rows.forEach(r => sh.appendRow(r.map(cueLiteralCell_))));
   return { logged, failed, skipped: todo.length - list.length, note: '' };
 }
 

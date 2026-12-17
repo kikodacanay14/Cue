@@ -124,6 +124,11 @@ function cueClaudeParts_(parts) {
 
 /* ---------- checks, in code ---------- */
 const cuePeKey_ = v => String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, '');
+function cuePeMatchesRef_(saved, key) {
+  const value = String(saved == null ? '' : saved).trim();
+  const reference = value.replace(/^(?:GCash|Maya|Bank reference|Merchant order|Receipt no\.)\s*:\s*/i, '');
+  return cuePeKey_(value) === key || cuePeKey_(reference) === key;
+}
 const cuePeNum_ = v => { const n = Number(String(v == null ? '' : v).replace(/[,₱\s]|PHP/gi, '')); return String(v).trim() !== '' && isFinite(n) ? cueR2_(n) : null; };
 function cuePeDay_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Manila', 'yyyy-MM-dd');
@@ -166,7 +171,7 @@ function cuePeCheck_(s) {
     x.state = 'new'; x.why = '';
     // 1. Already in Personal Expense 2: the exact reference first, then the same day and amount.
     if (key.length >= 6) {
-      const i = pe.rows.findIndex(r => cuePeKey_(r[cRef]).indexOf(key) >= 0);
+      const i = pe.rows.findIndex(r => cuePeMatchesRef_(r[cRef], key));
       if (i >= 0) { x.state = 'duplicate'; x.row = i + 2; x.why = 'Reference already in row ' + (i + 2) + '.'; }
     }
     if (x.state === 'new' && x.date && amt != null) {
@@ -240,16 +245,22 @@ function cuePeWrite_(s) {
     try {
       // Same reference saved meanwhile (another tap, another task): never a second row.
       const key = cuePeKey_(x.ref), now = sh.getLastRow() > 1 ? sh.getRange(2, cRef + 1, sh.getLastRow() - 1, 1).getValues() : [];
-      if (key.length >= 6 && x.state !== 'duplicate' && now.some(r => cuePeKey_(r[0]).indexOf(key) >= 0)) throw new Error('its reference is already in the sheet');
+      if (key.length >= 6 && now.some(r => cuePeMatchesRef_(r[0], key))) throw new Error('its reference is already in the sheet');
       const files = cuePeProofs_(s, x, folder);
       const last = sh.getLastRow(), row = last + 1;
       if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);
       // Format, validation and formulas from the row above; values from this item only.
       const f = last > 1 ? sh.getRange(last, 1, 1, nc).getFormulas()[0] : [];
-      if (last > 1) sh.getRange(last, 1, 1, nc).copyTo(sh.getRange(row, 1, 1, nc), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
       const v = cuePeRow_(s, x, pe.head, files);
-      const text = ['Reference Number', 'Recipient Account / Mobile', 'Sender Account', 'Invoice No.', 'Amount / Date Match Key'].map(pe.col).filter(c => c >= 0);
-      text.forEach(c => sh.getRange(row, c + 1).setNumberFormat('@'));
+      try {
+        if (last > 1) sh.getRange(last, 1, 1, nc).copyTo(sh.getRange(row, 1, 1, nc), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+        const text = ['Reference Number', 'Recipient Account / Mobile', 'Sender Account', 'Invoice No.', 'Amount / Date Match Key'].map(pe.col).filter(c => c >= 0);
+        text.forEach(c => sh.getRange(row, c + 1).setNumberFormat('@'));
+        SpreadsheetApp.flush();
+      } catch (formatError) {
+        // Typed table columns own their format. Flush before writing any receipt values.
+        if (!/number format of cells in a typed column/i.test(String(formatError))) throw formatError;
+      }
       v.forEach((val, c) => { if (f[c]) sh.getRange(last, c + 1).copyTo(sh.getRange(row, c + 1), SpreadsheetApp.CopyPasteType.PASTE_FORMULA, false); });
       // Plain cells are written one block at a time so a formula column is never overwritten.
       let c0 = 0;
