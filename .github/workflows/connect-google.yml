@@ -9,6 +9,7 @@ permissions: {}
 concurrency: deploy-cue
 jobs:
   connect:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

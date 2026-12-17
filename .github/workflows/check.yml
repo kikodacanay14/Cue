@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Branch, tag or commit to check (for example rel12733)
+        description: Only protected main is allowed
         required: true
         default: main
       script:
@@ -21,13 +21,14 @@ permissions:
 concurrency: deploy-cue
 jobs:
   check:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && inputs.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref }}
+          ref: ${{ github.sha }}
       - name: Check script exists
         env:
           SCRIPT: ${{ inputs.script }}
