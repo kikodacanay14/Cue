@@ -14,11 +14,13 @@ const bridgeCheck = (action, args) => { BRIDGE.__a = args; BRIDGE.__n = action; 
 const URL = 'https://script.google.com/macros/s/AKfycbTEST_bridge-1/exec', SECRET = 'test-secret-not-real';
 
 function sheetMock() {
+  // Sheets consumes the apostrophe used to force text. Keep raw write assertions in 99-literal-cells.
+  const stored = v => typeof v === 'string' && /^'[\s\x00-\x1f]*[=+@-]/.test(v) ? v.slice(1) : v;
   const rows = [];
-  return { rows, getLastRow: () => rows.length, appendRow: v => rows.push(v.slice()), setFrozenRows: () => {}, deleteRow: r => rows.splice(r - 1, 1), deleteRows: (r, n) => rows.splice(r - 1, n),
+  return { rows, getLastRow: () => rows.length, appendRow: v => rows.push(v.map(stored)), setFrozenRows: () => {}, deleteRow: r => rows.splice(r - 1, 1), deleteRows: (r, n) => rows.splice(r - 1, n),
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValues: () => rows.slice(r - 1, r - 1 + nr).map(x => { const y = x.slice(c - 1, c - 1 + nc); while (y.length < nc) y.push(''); return y; }),
-      setValues: v => v.forEach((vals, i) => { while (rows.length < r + i) rows.push([]); vals.forEach((x, j) => { rows[r - 1 + i][c - 1 + j] = x; }); }) }) };
+      setValues: v => v.forEach((vals, i) => { while (rows.length < r + i) rows.push([]); vals.forEach((x, j) => { rows[r - 1 + i][c - 1 + j] = stored(x); }); }) }) };
 }
 const Utilities_blob_ = buf => ({ getBytes: () => Array.from(buf).map(b => (b > 127 ? b - 256 : b)), getContentType: () => '', getName: () => '', getDataAsString: () => Buffer.from(buf).toString('utf8') });
 const resp = (code, obj) => ({ getResponseCode: () => code, getContentText: () => (typeof obj === 'string' ? obj : JSON.stringify(obj)) });

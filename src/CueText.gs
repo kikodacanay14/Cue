@@ -38,3 +38,8 @@ function cueEmailList_(v) {
 
 // From CueChange.gs
 const cueTerm_ = t => String(t || '').replace(/[^\p{L}\p{N} .&'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+// Only for literal Sheets cells. Keep numbers and dates typed, and leave the original model untouched.
+function cueLiteralCell_(v) {
+  return typeof v === 'string' && /^[\s\x00-\x1f]*[=+@-]/.test(v) ? "'" + v : v;
+}
