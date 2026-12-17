@@ -3,7 +3,7 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 88 server files, 1766 top-level names, 45 task kinds, 36 word checks before the
+Counts: 89 server files, 1773 top-level names, 45 task kinds, 36 word checks before the
 chat call, 19 background jobs in the 5-minute trigger, 121 page-to-server functions, 99 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
@@ -148,7 +148,7 @@ not calls per run. "Used by" and "Uses" count other files.
 
 | File | Canvas bridge actions | Sheet tabs | GPT sites | Claude sites | Used by | Uses |
 |---|---|---|---|---|---|---|
-| `Cue.gs` | `event_date`, `from`, `project`, `requirement`, `search_projects`, `status`, `suppliers` | Chat, Requests | 0 | 0 | 81 | 55 |
+| `Cue.gs` | `event_date`, `from`, `project`, `requirement`, `search_projects`, `status`, `suppliers` | Chat, Requests | 0 | 0 | 82 | 56 |
 | `CueAccred.gs` | `from`, `subject` | Requests | 0 | 0 | 4 | 7 |
 | `CueAdmin.gs` | `number` | Job Runs, Triage rules | 0 | 0 | 5 | 11 |
 | `CueAdminCanvas.gs` | `mobile`, `run_now_list`, `run_now_send`, `sn_board`, `sn_items`, `sn_prepare`, `sn_send`, `subject` |  | 0 | 0 | 3 | 5 |
@@ -202,6 +202,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueMailAlerts.gs` | `from`, `subject` |  | 0 | 0 | 2 | 6 |
 | `CueMailChat.gs` | `phone` | Requests | 0 | 1 | 3 | 9 |
 | `CueMailTypes.gs` |  | Triage rules, Triage types | 0 | 0 | 4 | 4 |
+| `CueManualIntake.gs` |  |  | 0 | 0 | 1 | 1 |
 | `CueMessenger.gs` | `mobile` | Chat, Requests | 0 | 0 | 6 | 7 |
 | `CueMorning.gs` | `client_status`, `pay_day_due`, `status` | Requests | 0 | 0 | 10 | 13 |
 | `CueMsgTemplates.gs` |  |  | 0 | 0 | 1 | 6 |
@@ -247,7 +248,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueStr_` | `CueText.gs` | 65 |
 | `cueSheet_` | `Cue.gs` | 47 |
 | `cueChat_` | `Cue.gs` | 46 |
-| `cueLocked_` | `Cue.gs` | 44 |
+| `cueLocked_` | `Cue.gs` | 45 |
 | `cueBridge_` | `CueBridge.gs` | 43 |
 | `cueOwner_` | `Cue.gs` | 39 |
 | `cueProp_` | `Cue.gs` | 38 |

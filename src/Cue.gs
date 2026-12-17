@@ -237,6 +237,9 @@ function cueSend(text, files, mode, ref, reply, mid) { return cueSendWith_(text,
 /** forced = a chat-call result already made (Teach Cue add-on, CueRoute.gs: a button under "which did you mean?"), so no second call. */
 function cueSendWith_(text, files, mode, ref, forced, reply, mid) {
   cueOwner_();
+  const manual = /^\s*@manual\s+intake(?=\s|:|$)\s*:?\s*/i.exec(String(text));
+  if (manual && !ref && !reply && !forced)
+    return cueManualIntake_(String(text).slice(manual[0].length), files);
   const has = !!(files && files.length);
   // CUE-106: an explicit reply is a destination, never a hint that may fall back to intake.
   const exactReply = String(reply || '');
