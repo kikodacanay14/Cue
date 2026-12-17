@@ -22,7 +22,8 @@ const PE_ITEM = { date: '2026-10-21', time: '12:30 PM', payee: 'Jollibee Homewor
   ref: '0012345678901', ref_kind: 'bank', recipient_name: 'Jollibee', recipient_account: '09171234567', invoice_no: 'OR 000123', evidence: 'paid_proof', direction: 'outgoing',
   cost_type: 'Personal — Food', description: 'Lunch', details: 'PHP250 sent', files: ['lunch.png'], confidence: 'High', unsure: false, unsure_why: '' };
 function peBox(o = {}) {
-  const t = sandbox(Object.assign({ props: { CUE_PERSONAL_FOLDER: 'pe-folder' }, allow: [] }, o, { personal: o.personal || { items: [PE_ITEM], notes: '' } }));   // allow: [] keeps Transfers direct (SH2 covers the bridge read)
+  const t = sandbox(Object.assign({ props: { CUE_PERSONAL_FOLDER: 'pe-folder' }, allow: [] }, o, { personal: o.personal || { items: [PE_ITEM], notes: '' } }));
+  t.ctx.CUE_PE_OFF_ = false;   // PERSONAL-OFF-2026-12-18: the feature is off in Cue; these tests keep the dormant code covered (19-personal-off.js tests it off)   // allow: [] keeps Transfers direct (SH2 covers the bridge read)
   const pe = gridSheet([PE_HEAD, PE_OLD], [[], PE_HEAD.map(h => (h === 'MONTH' ? '=MONTH(A2)' : ''))]);
   const tr = gridSheet([['Request ID', 'CONFIRMATION NUMBER', 'PAID AMOUNT', 'Merchant Reference', 'Invoice Number'], ['AP-TEN-ANN-1', 'BN-555666777', 27450, '', '']]);
   const pr = gridSheet([['Amount', 'Request ID', 'Payee'], [1580, 'AP-HOS-1', 'Thirst GK Mobile Beverage Services']]);
