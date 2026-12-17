@@ -1616,12 +1616,14 @@ function zbClientStatus_(ids, past, email, idsOnly) {
       const p = by[String(t['project id'] || '').trim()]; if (!p || !String(t.description || '').trim()) return;
       const kind = /risk/i.test(t.type) ? 'risks' : /task|action/i.test(t.type) ? 'tasks' : 'issues', closed = CKC_OPEN_RE_.test(String(t.status || ''));
       if (closed) { if (kind === 'tasks') p.tasks_done++; return; }
-      if (p[kind].length >= ZB_CS_MAX_.tri) return;
       const due = aifIso_(t.deadline);
       p[kind].push({ item: txt(p, t.description, 300), plan: txt(p, t.mitigation, 300), assigned: zbCsName_(t['assigned to']).slice(0, 120), deadline: due,
         late: !!due && due < today, status: txt(p, t.status, 40) || 'Open', impact: txt(p, t.impact, 40) });
     });
-    keep.forEach(p => ['risks', 'issues', 'tasks'].forEach(k => p[k].sort((a, b) => (b.late - a.late) || (a.deadline || '9999').localeCompare(b.deadline || '9999'))));
+    keep.forEach(p => ['risks', 'issues', 'tasks'].forEach(k => {
+      p[k].sort((a, b) => (b.late - a.late) || (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+      p[k] = p[k].slice(0, ZB_CS_MAX_.tri);
+    }));
   } catch (e) { missing.push('TRI Tracker: ' + zbErr_(e)); }
   try { zbStContacts_(keep, true); } catch (e) { missing.push('contacts: ' + zbErr_(e)); }
   if (email) keep.forEach(p => Object.assign(p, zbCsMail_(p, today)));
