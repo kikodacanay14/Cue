@@ -286,7 +286,12 @@
   function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   var fileHost = 'files';   // the chat's composer or the thread's (tfiles); attachments go with the box they were added to
   function hostFiles(h) { if (h !== fileHost) { $(fileHost).innerHTML = ''; fileHost = h; renderFiles(); } }
+  function updateThreadSend() {
+    var hasFiles = fileHost === 'tfiles' && pending.length > 0;
+    $('tsend').disabled = !openThread || (!$('tbox').value.trim() && !hasFiles) || (fileHost === 'tfiles' && reading > 0);
+  }
   function renderFiles() {
+    updateThreadSend();
     $(fileHost).innerHTML = pending.map(function (f, i) {
       return '<span class="file">📎 ' + esc(f.name) + ' <span class="muted">' + kb(f.size) + '</span><button data-rm="' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button></span>';
     }).join('') + (reading ? '<span class="file muted">Reading…</span>' : '');
@@ -463,7 +468,11 @@
     };
   });
   $('send').onclick = function () { sendFrom($('box'), 'files', ''); };   // Enter shares this path, so a reply goes with either
-  $('tsend').onclick = function () { if (openThread) sendFrom($('tbox'), 'tfiles', threadRef()); };
+  $('tbox').addEventListener('input', updateThreadSend);
+  $('tsend').onclick = function () {
+    if (openThread) sendFrom($('tbox'), 'tfiles', threadRef());
+    updateThreadSend();
+  };
   document.addEventListener('click', function (e) {   // AGENT-REPLIES-2026-11-14: Try again under a line Canvas did not save
     var b = e.target.closest && e.target.closest('[data-agm-retry]'); if (!b) return;
     var ref = b.getAttribute('data-agm-retry'), mid = b.getAttribute('data-agm-mid') || '';
@@ -1025,7 +1034,7 @@
     e.stopPropagation();
     if (b.hasAttribute('data-reply-q')) {
       var q = quoteOf(b.getAttribute('data-reply-q'));
-      if (b.closest('#tmsgs')) { var tb = $('tbox'); tb.value = withQuote(q, tb.value.replace(/^Replying to [^\n]*\n\n/, '')); tb.focus(); tb.setSelectionRange(tb.value.length, tb.value.length); return; }
+      if (b.closest('#tmsgs')) { var tb = $('tbox'); tb.value = withQuote(q, tb.value.replace(/^Replying to [^\n]*\n\n/, '')); updateThreadSend(); tb.focus(); tb.setSelectionRange(tb.value.length, tb.value.length); return; }
       return setReply('', q);
     }
     setReply(b.id === 'replyx' ? '' : b.getAttribute('data-reply'));
@@ -1162,6 +1171,7 @@
   }
   pinBottom($('scroller'), [$('msgs')], 'page-chat'); pinBottom($('pscroll'), [$('tmsgs')], 'page-thread');
   function renderChat() {
+    updateThreadSend();
     var sc = $('scroller'), atBottom = sc._pin, th = threads();
     var n = state.chat.length + outbox.length, grew = n !== lastChat;
     lastChat = n;
