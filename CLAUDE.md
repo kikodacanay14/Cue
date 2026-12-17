@@ -212,3 +212,17 @@ Before each step, read the “Choose skills by job” section of the repository 
 
 <!-- action-routing-v2 -->
 On each new or resumed turn read the “Skill selection on every turn” section of the root SKILLS.md before acting. Select again when the job changes. Use the available project or shared skills and verify the actual result.
+
+
+## BSE security and performance checks
+
+For BSE work, use the relevant skills below. At 08:00 Manila daily and every six hours account for all 25 across Canvas, Cue and supporting services. Use [the shared BSE procedures](https://github.com/kikodacanay14/CanvasWorkspace/tree/main/.agents/skills) if a local BSE skill is missing.
+
+- Security review: security-best-practices, security-threat-model, security-ownership-map, differential-review, supply-chain-risk-auditor.
+- Performance and browser evidence: performance, core-web-vitals, chrome-devtools, playwright, playwright-interactive.
+- BSE security: bse-access-control-audit, bse-financial-security, bse-apps-script-security, bse-deployment-security, bse-agent-security, bse-data-privacy, bse-security-regression.
+- BSE performance: bse-apps-script-performance, bse-google-sheets-performance, bse-api-performance, bse-mobile-performance, bse-messaging-performance, bse-performance-regression, bse-workflow-performance, bse-database-performance.
+
+Daily, review current evidence and establish coverage. Every six hours check changes, missed runs, receipts, board IDs and fix evidence. Report after each run with time, source, owner and next action. Record each skill as checked, blocked, stale or inapplicable with a reason. Missing access or samples never count as passing. Use read-only records and isolated fixtures. Preserve browser restrictions, holds and release approvals. No live probes, deployments or automatic fixes.
+
+Send every finding across all severities, including coverage gaps, via Concord from Record Keeper - Codex to Service Delivery - Codex. Redact sensitive data. Match source, app and stable ID before sending. Reuse request IDs on retries and update existing tickets for changed findings. Distinguish queued, read, logged and verified resolved.
