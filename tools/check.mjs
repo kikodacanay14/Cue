@@ -46,7 +46,7 @@ const summary = line => { console.log(line); if (process.env.GITHUB_STEP_SUMMARY
 
 const work = project('cue');
 const who = clasp(work, 'show-authorized-user');
-if (String(who.email).toLowerCase() !== cfg.account.toLowerCase()) fail(`the saved sign-in is ${who.email}, the isolated check requires ${cfg.account}`);
+if (String(who.email).toLowerCase() !== cfg.account.toLowerCase()) fail('The saved sign-in does not match the isolated check account.');
 // First real run (27 Oct 2026 09:37Z): the list did not show the deployment just made under its description, so close could
 // not find it. Read both shapes clasp may print (flat, or under deploymentConfig), and say what it printed when nothing matches.
 const deps = () => clasp(work, 'list-deployments').map(d => {
