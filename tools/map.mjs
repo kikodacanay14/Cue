@@ -89,7 +89,7 @@ const byFile = {};
 pageCalls.forEach(n => { const f = def[n] || '?'; (byFile[f] = byFile[f] || []).push(n); });
 
 // ---------- write ----------
-const esc = t => String(t).replace(/\|/g, '\\|');
+import { escapeCell as esc } from './map-cell.mjs';
 const L = [];
 L.push('# Cue feature map', '');
 L.push('Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run');
