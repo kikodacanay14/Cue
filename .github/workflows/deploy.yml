@@ -29,9 +29,10 @@ concurrency: deploy-cue
 jobs:
   deploy:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
-       vars.CUE_AUTO_PREVIEW != 'off')
+       vars.CUE_AUTO_PREVIEW != 'off' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
