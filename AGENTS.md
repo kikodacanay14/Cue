@@ -99,8 +99,11 @@ Where things live:
      example `files/02 — Canvas/`). Inside it, use the subfolders listed in `PROJECT.md`.
    - Upload a copy to the app's Drive folder in the same turn it is made or changed, and link it from the card.
    - When a newer version replaces a file, delete the old file from the repository and move the old Drive copy to
-     Drive's trash, so only the current version stays. Delete nothing else. If Drive refuses, leave the file and name it
-     with its link in the reply.
+     the app's `90 — Archive` folder, so only the current version stays in the app folder. No Drive deletion or
+     trash (BSE Drive Storage and Document Governance v1.0.0, rule 5; Kiko's yes, 17 Dec 2026). Delete nothing
+     else. If Drive refuses the move, leave the file and name it with its link in the reply. Before any Drive
+     save or move, read and apply
+     [the governance rule](https://drive.google.com/file/d/1G556DIZU5hXrj7quD17zfnKp15VZr6Ki/view).
    - Read the repository and the Drive folder back, and say what was added and what was deleted.
 5. **Before you stop:** update the card, the QA File and `HANDOVER.md`, in the same turn.
 
