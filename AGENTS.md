@@ -30,7 +30,9 @@ stop. Do not remove a line without Kiko's yes.
 In particular the hard storage rule (`00-agency-roles.md` top and `Record Keeping.md` DRV-00, Kiko 17 Dec 2026): no
 chat, agent, routine or session saves, creates, uploads, copies or moves any file into Kiko's My Drive; project and
 company files go only into the approved BSE shared-drive folder, and the destination and parent are verified after
-each save.
+each save. One exception, Dot only (Kiko, 17 Dec 2026: "only Dot is allowed to save since it records my personal
+expenses others are not"): Dot may save Kiko's personal-only records (his personal expenses) in his personal Drive;
+no other agent, and never project, company or BSE records.
 <!-- /kiko-rules-pointer -->
 Read `CLAUDE.md` in this repo first. Its rules apply to every AI working here, not only Claude.
 
