@@ -1,4 +1,4 @@
-// Cloud check link for Cue, run by .github/workflows/check.yml (spec specs/cue-cloud-check.md, Kiko ok 27 Oct 2026 08:28Z).
+// Isolated, send-disabled cloud check link for Cue, run by .github/workflows/check.yml (spec specs/cue-cloud-check.md, Kiko ok 27 Oct 2026 08:28Z).
 // Usage: node tools/check.mjs open | close
 // open: makes a new random key for this run and pushes a copy of src/ whose CueCheckKey.gs holds only the key's SHA-256, the
 //   end time, the Canvas test project, the test email pattern and whether it may email anyone (test/checks/config.json), with web-app access ANYONE_ANONYMOUS.
@@ -16,7 +16,8 @@ import { execFileSync } from 'node:child_process';
 
 const mode = process.argv[2];
 if (!['open', 'close'].includes(mode)) { console.error('usage: check.mjs open|close'); process.exit(2); }
-const cfg = JSON.parse(fs.readFileSync('deploy.json', 'utf8'));
+import checkTarget from './check-target.cjs';
+const cfg = checkTarget(JSON.parse(fs.readFileSync('deploy.json', 'utf8')), process.env);
 // The script being checked (CUE_CHECK_SCRIPT, set by the workflow) may bring its own test/checks/<name>.config.json, so each
 // check names its own project and send setting; otherwise test/checks/config.json.
 const SCRIPT = String(process.env.CUE_CHECK_SCRIPT || '');
@@ -45,7 +46,7 @@ const summary = line => { console.log(line); if (process.env.GITHUB_STEP_SUMMARY
 
 const work = project('cue');
 const who = clasp(work, 'show-authorized-user');
-if (String(who.email).toLowerCase() !== cfg.account.toLowerCase()) fail(`the saved sign-in is ${who.email}, deploy.json says ${cfg.account}`);
+if (String(who.email).toLowerCase() !== cfg.account.toLowerCase()) fail(`the saved sign-in is ${who.email}, the isolated check requires ${cfg.account}`);
 // First real run (27 Oct 2026 09:37Z): the list did not show the deployment just made under its description, so close could
 // not find it. Read both shapes clasp may print (flat, or under deploymentConfig), and say what it printed when nothing matches.
 const deps = () => clasp(work, 'list-deployments').map(d => {
@@ -54,7 +55,7 @@ const deps = () => clasp(work, 'list-deployments').map(d => {
     description: String(d.description != null ? d.description : c.description != null ? c.description : '') };
 });
 const named = desc => {
-  const all = deps(), hit = all.find(d => d.deploymentId !== cfg.deploymentId && d.description === desc);
+  const all = deps(), hit = all.find(d => d.description === desc);
   if (!hit) console.log('No "' + desc + '" deployment in: ' + JSON.stringify(all.map(d => [d.deploymentId.slice(0, 12), d.versionNumber, d.description])));
   return hit;
 };
@@ -115,10 +116,10 @@ if (mode === 'open') {
   if (process.env.GITHUB_ACTIONS) console.log('::add-mask::' + key);
   const fp = crypto.createHash('sha256').update(key).digest('hex'), until = Date.now() + RUN_MINUTES * 60e3;
   const desc = CHECK_DESC + ' ' + (process.env.GITHUB_SHA || 'local').slice(0, 7);
-  const v = versionOf(lockedCopy({ fp, until, pid: conf.project_id, mail: conf.mail, send: conf.send === true ? 'on' : 'no' }), desc);
+  const v = versionOf(lockedCopy({ fp, until, pid: conf.project_id, mail: conf.mail, send: 'no' }), desc);
   const id = point(CHECK_DESC, v);
   out('url', 'https://script.google.com/macros/s/' + id + '/exec'); out('key', key);
-  summary(`Cue check link open on Version ${v} until ${new Date(until).toISOString()} (writes only to ${conf.project_id}; ${conf.send === true ? 'may email the test addresses' : 'emails no one'}). Live /exec untouched.`);
+  summary(`Cue check link open on Version ${v} until ${new Date(until).toISOString()} (writes only to ${conf.project_id}; emails no one). Live /exec untouched.`);
 } else {
   const had = named(OFF_DESC);
   let offV = had && had.versionNumber;
