@@ -2,8 +2,8 @@ name: Check Cue
 # Cloud check (spec canvas-integration/specs/cue-cloud-check.md, Kiko ok 27 Oct 2026 08:28Z): a robot browser runs a check
 # script (test/checks/*.check.mjs) against a key-locked "Cue check" link, so a PC check no longer needs Kiko at his PC.
 # tools/check.mjs open makes a one-run key, pushes a check-mode copy as one Apps Script version, points the "Cue check"
-# deployment at it and puts the head back exactly as it was. Writes reach only the Canvas test project in
-# test/checks/config.json; emails go only to addresses matching its mail pattern. Live /exec is never touched.
+# deployment at it on a dedicated test script. The test account must have no access to production.
+# Email sending is disabled. Both open and close reject the production script and account.
 # The link always shuts at the end (tools/check.mjs close), pass or fail, and by itself after 45 minutes.
 # Report: the "cue-check" artifact (report.html with a screenshot per step) and the run summary.
 on:
@@ -24,6 +24,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.ref_protected && inputs.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      CUE_CHECK_SCRIPT_ID: ${{ vars.CUE_CHECK_SCRIPT_ID }}
+      CUE_CHECK_ACCOUNT: ${{ vars.CUE_CHECK_ACCOUNT }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,13 +49,13 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.48.2
           npx playwright install --with-deps chromium
-      - name: Load the saved Google sign-in
+      - name: Load isolated check credentials
         env:
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          CHECK_CREDENTIALS: ${{ secrets.CUE_CHECK_CLASPRC }}
         run: |
-          [ -f .deploy/clasprc.enc ] || { echo "Not connected yet: run Connect Google first"; exit 1; }
+          test -n "$CHECK_CREDENTIALS" || { echo "Missing isolated check credentials"; exit 1; }
           umask 077
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:DEPLOY_KEY -a -in .deploy/clasprc.enc -out ~/.clasprc.json
+          printf '%s' "$CHECK_CREDENTIALS" > ~/.clasprc.json
       - name: Open the check link
         id: open
         env:
@@ -65,7 +68,7 @@ jobs:
           SCRIPT: ${{ inputs.script }}
         run: node test/checks/run.mjs "test/checks/$SCRIPT.check.mjs" check-out
       - name: Shut the check link
-        if: always()
+        if: always() && steps.open.outcome != 'skipped'
         run: node tools/check.mjs close
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
