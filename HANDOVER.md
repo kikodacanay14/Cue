@@ -20,7 +20,7 @@ chat, Claude or Codex, leaves its work so the next chat can pick it up without a
 7. **Where each part lives.**
    - Card status: the Delivery Board card, moved in the same turn its status changes.
    - Tests and runs: the Application QA File in the app's Drive folder.
-   - Files (spec, mockup, plan, report): the app's Drive folder, with the replaced version trashed.
+   - Files (spec, mockup, plan, report): the app's Drive folder, with the replaced version moved to `90 — Archive`.
    - Approved rules: the Decisions tab (see `docs/decisions.md`).
    - Releases: the project's release details on the Projects tab.
    - Anything else the next chat must know: the "Open handover notes" list in this file.
