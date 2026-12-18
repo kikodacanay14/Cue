@@ -1,5 +1,39 @@
 # Instructions for ChatGPT and Codex
 
+<!-- kiko-rules-pointer -->
+## Kiko's rules (read first, every session)
+
+Kiko, 17 Dec 2026: every chat (local, Codex, cloud, project) uses his rules file. Before your first step, read every
+file below in full, in this order, and follow them as if written here. If a file cannot be opened, say which one and
+stop. Do not remove a line without Kiko's yes.
+
+- On Kiko's PC: `C:\Users\kiko\.claude\kiko-rules\` (Claude's global `C:\Users\kiko\.claude\CLAUDE.md` already
+  loads them; Codex reads them from there per `C:\Users\kiko\.codex\AGENTS.md`).
+- In the cloud (no C:\ drive): they are in the CanvasWorkspace repo, `docs/kiko-rules/`
+  (https://github.com/kikodacanay14/CanvasWorkspace/tree/main/docs/kiko-rules). Attach that repo, then read each with
+  `gh api -H 'Accept: application/vnd.github.raw' "repos/kikodacanay14/CanvasWorkspace/contents/docs/kiko-rules/<file>"` (write a space as %20).
+
+- `00-agency-roles.md`
+- `01-task-observer.md`
+- `02-always-on-and-fresh-read.md`
+- `03-skills.md`
+- `04-talking-to-kiko.md`
+- `05-proof-of-done.md`
+- `06-operational-expectations.md`
+- `07-every-turn.md`
+- `08-four-stages.md`
+- `09-features-and-bugs.md`
+- `10-approvals-and-questions.md`
+- `11-platforms-and-messaging.md`
+- `Record Keeping.md`
+
+In particular the hard storage rule (`00-agency-roles.md` top and `Record Keeping.md` DRV-00, Kiko 17 Dec 2026): no
+chat, agent, routine or session saves, creates, uploads, copies or moves any file into Kiko's My Drive; project and
+company files go only into the approved BSE shared-drive folder, and the destination and parent are verified after
+each save. One exception, Dot only (Kiko, 17 Dec 2026: "only Dot is allowed to save since it records my personal
+expenses others are not"): Dot may save Kiko's personal-only records (his personal expenses) in his personal Drive;
+no other agent, and never project, company or BSE records.
+<!-- /kiko-rules-pointer -->
 Read `CLAUDE.md` in this repo first. Its rules apply to every AI working here, not only Claude.
 
 ## New task, feature or build
