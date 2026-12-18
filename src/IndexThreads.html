@@ -363,11 +363,34 @@
   $('snap').onclick = function () { window.postMessage({ cueSnapAsk: 'page' }, '*'); };
   window.postMessage({ cueBubbleAsk: 1 }, '*'); setTimeout(function () { window.postMessage({ cueBubbleAsk: 1 }, '*'); }, 2500);
 
+  var manualBusy = false;
+  function manualIntake(box, t, files) {
+    if (manualBusy) return;
+    if (reading) return tagErr('Wait for the attachment to finish loading.');
+    if (files.length !== 1 || !files[0].data) return tagErr('Attach one original document for Email Intake.');
+    manualBusy = true;
+    var file = files[0];
+    tagErr('');
+    box.readOnly = true;
+    var note = { who:'Cue', text:'Checking Email Intake…', request_id:'', time:'' };
+    outbox.push(note); renderChat();
+    function done() { manualBusy = false; box.readOnly = false; unbox(note); renderChat(); }
+    call('cueSend', [t, [{name:file.name, type:file.type, data:file.data}], 'chat', '', '', ''], function (r) {
+      done();
+      if (!r.route) return tagErr(r.reply);
+      if (box.value.trim() === t && pending.length === 1 && pending[0] === file) {
+        box.value = ''; pending = []; renderFiles();
+      }
+      addLocal('Cue', r.reply);
+    }, function (e) { done(); tagErr(e.message || 'Check Email Intake before retrying with the same file.'); });
+  }
   function sendFrom(box, host, ref) {
     var t = box.value.trim(), withFiles = fileHost === host && pending.length; if (!t && !withFiles) return;
     if (ref && (byId()[ref] || {}).agd) return agentSay(t, !!withFiles, ref, box);   // AGENT-REPLIES-2026-11-14: an agent's thread
     // AGENT-TAG-2026-11-15: "@name" that is no agent stays in the box. A tagged message goes straight to the server, before the
     // batch, expense, upload and learn paths (Codex review on Cue PR #390), so nothing but the agent ever gets it.
+    if (!ref && box === $('box') && !replyTo && !replyQ && /^@manual\s+intake(?=\s|:|$)/i.test(t))
+      return manualIntake(box, t, withFiles ? pending : []);
     if (!ref && box === $('box') && tagMatch(t)) {
       if (!tagCheck(t)) return;
       if (withFiles) return tagErr('Agents can\'t open files. Remove the files, or delete the @ to send them to Cue. Nothing was sent.');
