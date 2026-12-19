@@ -14,7 +14,7 @@ const MSGR_DUE = [
     sign_link: 'https://canvas.blankspaceevent.com/crew?v=sign&t=ggg.hhh', messenger_id: '1003', last_message: '', sent: false }];
 function msgrBox(o = {}) {
   const props = Object.assign({ MSGR_PAGE_TOKEN: 'page-token' }, o.props || {}), log = { bridge: [], fetch: [] };
-  const ctx = { console, JSON, Date, Number, String, Math, Object, Array, isNaN,
+  const ctx = { cueLocked_: fn=>fn(), console, JSON, Date, Number, String, Math, Object, Array, isNaN,
     cueNow_: () => o.now || MSGR_NOW,
     cueBridge_: (s, action, args) => { log.bridge.push([action, args, s && s.id]); if (action === 'msgr_due') return { docs: o.docs || MSGR_DUE };
       if (action === 'msgr_doc_image') { if (o.img instanceof Error) throw o.img; return o.img || { ok: false, why: 'no picture in this test' }; }

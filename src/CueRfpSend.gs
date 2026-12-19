@@ -9,7 +9,7 @@
  * gmail.compose scope Cue already has covers it), and reports it (bridge `rfp_sent`, queue). Canvas then marks the RFP Log row
  * Sent with Kiko's Gmail thread, or Not sent. A follow-up goes as a reply in the RFP's own thread.
  *
- * Sent once: right after Gmail sends an item, a script property records it, so a report that fails is retried on the next tick
+ * Reserve before Gmail submission. Unknown outcomes require review. Retry a saved report
  * without sending again. Staff RFPs never come here: Canvas opens a compose window in their own Gmail (Kiko 27 Oct 11:22Z).
  * A cloud check only reads the outbox and returns what this tick would send.
  */
@@ -40,7 +40,7 @@ function cueRfpRun_() {
   try { out = cueRfpSendTick_() || {}; }
   catch (e) { err = String((e && e.message) || e).split('\n')[0].slice(0, 300); console.error('RFPs from your Gmail: ' + e); }
   finally { P.deleteProperty('CUE_RFPS_RUN'); }
-  return Object.assign({}, out, { row: [started, new Date(cueNow_()).toISOString(), 'RFPs from your Gmail', err ? 'Failed' : 'OK', err, out.sent || 0] });
+  return Object.assign({}, out, { row: [started, new Date(cueNow_()).toISOString(), 'RFPs from your Gmail', err ? 'Failed' : out.note ? 'Review' : 'OK', err || out.note, out.sent || 0] });
 }
 
 /** One run. Returns { sent, failed, reported, note }. */
@@ -52,20 +52,54 @@ function cueRfpSendTick_() {
   const items = (box.items || []).filter(x => x && x.key).slice(0, CUE_RFPS_.max);
   if (globalThis.CUE_CHECK_ON_) return { sent: 0, failed: 0, reported: 0, note: '', would: items.map(x => ({ key: x.key, kind: x.kind, to: x.to, cc: x.cc, subject: x.subject })) };
   const P = PropertiesService.getScriptProperties(), out = { sent: 0, failed: 0, reported: 0, note: '' };
+  const seen = new Set();
   items.forEach(x => {
+    if (seen.has(x.key)) return;
+    seen.add(x.key);
     const mark = 'CUE_RFPS_' + cueSha_(x.key).slice(0, 24);
-    let done = null; try { done = JSON.parse(P.getProperty(mark) || 'null'); } catch (e) { done = null; }
-    if (!done) {
-      try { done = Object.assign({ status: 'Sent' }, cueRfpSendOne_(x, box.logo)); out.sent++; }
-      catch (e) { done = { status: 'Failed', note: cueStr_(String((e && e.message) || e).split('\n')[0], 300) }; out.failed++; }
-      P.setProperty(mark, JSON.stringify(done));
+    const hold = () => {
+      out.note = 'Delivery uncertain for ' + x.key + '. Check Sent and the original draft before taking action. No automatic resend.';
+    };
+    let raw;
+    try { raw = P.getProperty(mark); } catch (e) { return hold(); }
+    let done;
+    if (raw !== null) {
+      try { done = JSON.parse(raw); } catch (e) { return hold(); }
+      if (!done || !['Sent','Failed'].includes(done.status)) return hold();
+      if (done.status === 'Sent' && (typeof done.message_id !== 'string' || !done.message_id.trim())) return hold();
+      if (done.status === 'Failed' && (!done.note || done.message_id)) return hold();
+    } else {
+      let submitting = false;
+      try {
+        const result = cueRfpSendOne_(x, box.logo, draft => {
+          submitting = true;
+          cueLocked_(() => {
+            if (P.getProperty(mark) !== null) throw new Error('Already reserved');
+            const reservation = JSON.stringify({status:'Uncertain', draft, at:cueNow_()});
+            P.setProperty(mark, reservation);
+            if (P.getProperty(mark) !== reservation) throw new Error('Reservation unavailable');
+          });
+        });
+        done = Object.assign({status:'Sent'}, result);
+        out.sent++;
+      } catch (e) {
+        if (submitting) return hold();
+        done = {status:'Failed', note:cueStr_(String(e.message || e).split('\n')[0],300)};
+        out.failed++;
+      }
+      try {
+        cueLocked_(() => {
+          if (!submitting && P.getProperty(mark) !== null) throw new Error('Already reserved');
+          P.setProperty(mark, JSON.stringify(done));
+        });
+      } catch (e) { return hold(); }
     }
     const args = { key: x.key, status: done.status };
     if (done.thread_id) args.thread_id = done.thread_id;
     if (done.message_id) args.message_id = done.message_id;
     if (done.note) args.note = done.note;
     try { cueBridge_(s, 'rfp_sent', args); P.deleteProperty(mark); out.reported++; }
-    catch (e) { out.note = 'Could not tell Canvas yet (tries again in a minute): ' + String((e && e.message) || e).slice(0, 200); }
+    catch (e) { out.note = out.note || 'Could not tell Canvas yet (tries again in a minute): ' + String((e && e.message) || e).slice(0, 200); }
   });
   return out;
 }
@@ -74,7 +108,7 @@ function cueRfpSendTick_() {
  * CUE-WELCOME-FROM-KIKO-2026-10-29 (Kiko 29 Oct 07:50Z "the client welcome make the email come from my inbox"): an item with
  * html (the client welcome) goes as the styled email with its plain text beside it, and logo (the outbox's base64 Canvas logo)
  * rides inline as cid:canvaslogo, so it looks the way it did from info@. */
-function cueRfpSendOne_(x, logo) {
+function cueRfpSendOne_(x, logo, reserve) {
   // CLIENT-QUESTION-2026-11-18: an agent's client question with the client's thread is a reply-all in it (cueRfpReplyAll_).
   const ra = x.kind === 'agentclient' && x.thread_id ? cueRfpReplyAll_(x.thread_id) : null;
   const to = ra ? ra.to : (x.to || []).map(cueEmail_).filter(Boolean), cc = ra ? ra.cc : (x.cc || []).map(cueEmail_).filter(Boolean);
@@ -91,6 +125,7 @@ function cueRfpSendOne_(x, logo) {
   const res = UrlFetchApp.fetch(CUE_GMAIL_ + '/drafts', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: auth, payload: JSON.stringify({ message }) });
   let d = null; try { d = JSON.parse(res.getContentText()); } catch (e) { d = null; }
   if (res.getResponseCode() !== 200 || !d || !d.id) throw new Error('Gmail did not make the draft (HTTP ' + res.getResponseCode() + ')' + cueGoogleWhy_(res));
+  if (reserve) reserve(d.id); // Direct status reports use their own send controls.
   const r2 = UrlFetchApp.fetch(CUE_GMAIL_ + '/drafts/send', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: auth, payload: JSON.stringify({ id: d.id }) });
   let m = null; try { m = JSON.parse(r2.getContentText()); } catch (e) { m = null; }
   if (r2.getResponseCode() !== 200 || !m || !m.id) throw new Error('Gmail did not send it; it is still in your Drafts (HTTP ' + r2.getResponseCode() + ')' + cueGoogleWhy_(r2));
