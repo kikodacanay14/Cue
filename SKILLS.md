@@ -99,3 +99,12 @@ For BSE work, use the relevant skills below. At 08:00 Manila daily and every six
 Daily, review current evidence and establish coverage. Every six hours check changes, missed runs, receipts, board IDs and fix evidence. Report after each run with time, source, owner and next action. Record each skill as checked, blocked, stale or inapplicable with a reason. Missing access or samples never count as passing. Use read-only records and isolated fixtures. Preserve browser restrictions, holds and release approvals. No live probes, deployments or automatic fixes.
 
 Send every finding across all severities, including coverage gaps, via Concord from Record Keeper - Codex to Service Delivery - Codex. Redact sensitive data. Match source, app and stable ID before sending. Reuse request IDs on retries and update existing tickets for changed findings. Distinguish queued, read, logged and verified resolved.
+
+<!-- bse-chat-routing-v1 -->
+## Standing coordination rule for all chats
+
+1. For immediate coordination, use direct Codex delegation (`send_message_to_thread`) when available. Verify the recipient and thread first. Send the task, owner, relevant evidence, expected result and next checkpoint. If direct delegation is unavailable, use Concord and flag any urgent delivery gap.
+2. Use Concord for durable handovers between chats and platforms. Include the current state, decisions, blockers, next action and existing board ID or link. Reuse the request ID on retries. Check for acknowledgment before resending.
+3. Use the Concord Delivery Board as the authoritative record for tracked work. Find the existing card first. Record the accountable owner, priority, original deadline, status and verification evidence. Follow the established board and Service Delivery process. Verify the saved record and preserve the original SLA.
+
+Keep one assignment across channels. A handover references the immediate request without assigning it twice. Distinguish sent, acknowledged, logged and independently verified complete. Coordinate directly without asking Kiko to relay messages. Respect permissions, holds, confidentiality and approval requirements.
