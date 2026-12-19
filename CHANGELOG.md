@@ -1,5 +1,12 @@
 # Changelog
 
+## Cue 1.28.115: Hold uncertain deliveries for review (not deployed)
+
+BSE-M-1392, Dec 19 2026. Kiko requested automatic correction of confirmed defects.
+Reserve queued Gmail sends, intake RFQs and Messenger signing documents before submission.
+Retry only the Canvas report when a valid receipt survives. Retain uncertain reservations for review.
+1,145 isolated tests passed. Production verification remains pending.
+
 ## Cue 1.28.114: Paid request fix and bank change cards (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
 
 Kiko, 15 December 2026: approved the Round 3 agent tools on the card "Approve, build Round 3" (18:09:20Z; CanvasWorkspace ADR-0292,
