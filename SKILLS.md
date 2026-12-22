@@ -1,4 +1,16 @@
 
+<!-- kiko-ticket-routing-20261220 -->
+## Standing rule for all chats · 20 December 2026
+
+This rule overrides earlier instructions to delegate directly, send reminders to other chats or use the Delivery Board for incident intake. It applies to every chat, agent and scheduled job.
+
+- **Assignments go to the Concord Task Board.** Search first. Create one ticket for new work with the owner or receiving team, expected result, priority, due date and relevant evidence. Check My Tasks at a safe checkpoint without interrupting ongoing work.
+- **Bugs, issues and incidents go to Support Desk.** Record the affected system, impact, severity, earliest known time and redacted evidence. Escalate urgent incidents there. Keep the original deadline. If separate follow-up work needs an assignment, link the Task Board ticket to the Support Desk record.
+- **Follow up on the ticket.** Match the source and existing ID before filing. Verify the saved ID and status. Record material changes, acceptance and resolution evidence there. Never count a queued submission as a verified ticket.
+- Do not interrupt other chats through MCP, direct Codex delegation, relays, repeated messages or requests for acknowledgment. Keep handovers and release records linked to the ticket. If a board is unavailable, retain the evidence and tell Kiko which filing is blocked. Do not switch to direct messaging.
+<!-- /kiko-ticket-routing-20261220 -->
+
+
 
 <!-- skill-plan-30 -->
 # Choose skills by job
