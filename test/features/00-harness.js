@@ -490,7 +490,9 @@ function sandbox(o = {}) {
       const m = (req.method || 'get').toLowerCase(), fileId = (u.split('?')[0].match(/files\/([^/]+)$/) || [])[1];
       if (m === 'post' && u.indexOf('/upload/') >= 0) { const id = 'f' + (++drive.n); drive.files[id] = Buffer.from(req.payload); drive.type[id] = req.contentType; return resp(200, { id }); }
       if (m === 'post') return resp(200, { id: 'folder-1' });
-      if (m === 'patch') { drive.meta[fileId] = JSON.parse(req.payload); drive.parent[fileId] = u.split('addParents=')[1]; return resp(200, { id: fileId }); }
+      if (m === 'patch') { const p = JSON.parse(req.payload); if (p.trashed && o.trashFails) return resp(403, {});
+        drive.meta[fileId] = Object.assign({}, drive.meta[fileId], p); if (u.indexOf('addParents=') >= 0) drive.parent[fileId] = u.split('addParents=')[1];
+        return resp(200, { id: fileId, trashed: !!drive.meta[fileId].trashed }); }
       if (u.indexOf('alt=media') >= 0) { const b = drive.files[fileId]; return b ? { getResponseCode: () => 200, getContent: () => Array.from(b), getContentText: () => b.toString('utf8') } : resp(404, {}); }
       if (drive.files[fileId]) return resp(200, { id: fileId, name: (drive.meta[fileId] || {}).name, mimeType: drive.type[fileId], size: String(drive.files[fileId].length), parents: [drive.parent[fileId]] });
       if (/^f\d+$/.test(fileId || '') || fileId === 'not-ours') return resp(404, {});

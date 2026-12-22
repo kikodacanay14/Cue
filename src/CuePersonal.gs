@@ -15,14 +15,25 @@
 // personal words still never fall into the BSE expense path; the reply sends Kiko to Dot. The code below is kept, switched off.
 // var, not const: the old tests (18-personal-expense.js) switch it back on in their sandbox to keep the dormant code covered.
 var CUE_PE_OFF_ = true;
-const CUE_PE_OFF_MSG_ = 'Cue no longer records personal expenses. Send this to Dot, who keeps your personal records. Cue saved nothing: no file, no row.';
-/** The personal-expense route while it is off: Kiko's line and one reply, nothing saved, no AI call, files not uploaded. */
+const CUE_PE_DOT_ = 'Cue no longer records personal expenses. Send this to Dot, who keeps your personal records. ';
+const CUE_PE_OFF_MSG_ = CUE_PE_DOT_ + 'Cue saved nothing: no file, no row.';
+/** The personal-expense route while it is off: Kiko's line and one reply, nothing saved, no AI call. The page does not upload the files of a
+ * personal message (IndexThreads.html personalOff). Files it uploaded before the words were known (a batch, a thread) go to Drive's trash. */
 function cuePersonalOff_(t, files, ref) {
-  const names = (files || []).map(f => f && f.name).filter(String);
+  const names = (files || []).map(f => f && f.name).filter(String), left = [];
   const line = String(t || '').trim() + (names.length ? '\n📎 ' + names.join(', ') : '');
+  const up = (files || []).filter(f => f && f.id), folder = up.length ? cueProp_('CUE_UPLOADS_FOLDER', '') : '';
+  up.forEach(f => {
+    try {
+      cueFileKnown_(f.id, folder);   // only a file Cue itself put in Cue uploads
+      if (!cueDrive_('patch', CUE_DRIVE_ + '/' + encodeURIComponent(String(f.id)) + '?fields=id,trashed', { contentType: 'application/json', payload: JSON.stringify({ trashed: true }) }).trashed) throw new Error('not trashed');
+    } catch (e) { left.push(cueStr_(f.name || 'one file', 120)); }
+  });
+  const reply = !up.length ? CUE_PE_OFF_MSG_ : left.length ? CUE_PE_DOT_ + 'No row was saved, but Cue could not remove ' + left.join(', ') + ' from Cue uploads in your Drive. Please delete it there.'
+    : CUE_PE_DOT_ + 'No row was saved, and the ' + (up.length === 1 ? 'file' : up.length + ' files') + ' Cue had uploaded went to your Drive trash.';
   cueChat_('Kiko', line, ref || '');
-  cueChat_('Cue', CUE_PE_OFF_MSG_, ref || '');
-  return { chat: true, task: ref || '', reply: CUE_PE_OFF_MSG_, personal_off: true };
+  cueChat_('Cue', reply, ref || '');
+  return { chat: true, task: ref || '', reply, personal_off: true };
 }
 
 const CUE_PE_SHEET_ = '1w1W1KOwsDBXynNv9-_AFhvEyxqdyffgT4PVBGGSI_rQ', CUE_PE_TAB_ = 'Personal Expense 2';

@@ -1,5 +1,15 @@
 # Changelog
 
+## Cue 1.28.119: A personal receipt stays out of Drive (not deployed)
+
+QA found on PR #559 (Dec 23 2026, 3:14 AM Manila): with a receipt attached, the page put the file in Kiko's own Drive ("Cue uploads")
+first, and Cue then answered "Cue saved nothing". Kiko's rule: only Dot saves his personal records.
+- Main chat, also with "more coming": the page no longer uploads the file of a personal message. Cue sends Kiko to Dot; nothing is saved.
+- Files already uploaded before the personal words were known (a batch, a message in a thread) go to the Drive trash, and the reply says
+  so. If one cannot be removed, the reply names it. Only files Cue itself uploaded are touched.
+- Cue's chat instructions no longer say that Cue records personal expenses.
+Tests: 4 new (PO4 to PO7, test/features/18-personal-off.js), run through the page's own send code. Undo: revert this commit; PR #559 stays.
+
 ## Cue 1.28.115: Hold uncertain deliveries for review (not deployed)
 
 BSE-M-1392, Dec 19 2026. Kiko requested automatic correction of confirmed defects.
