@@ -1,6 +1,6 @@
 ---
-name: stories-and-rules
-description: Use inside scope-then-design to break an approved ask into Epics and User Stories on the Feature Board, and to pull every business rule out of them into the Rules register as Waiting for Kiko before anything is built.
+name: "stories-and-rules"
+description: "Use inside scope-then-design to break an approved ask into Epics and User Stories on the Feature Board, and to pull every business rule out of them into the Rules register as Waiting for Kiko before anything is built."
 ---
 
 # Stories and rules
@@ -10,7 +10,7 @@ and confirm process and business rules before building.
 
 ## Where things live
 
-- **Stories**: the Feature Board (https://claude.ai/artifact/VDVXsxnpX36S91w8PXEauP), mirrored in `work-board.md`. One
+- **Stories**: the Feature Board (https://github.com/kikodacanay14/CanvasWorkspace/blob/main/docs/delivery-board.md), mirrored in `work-board.md`. One
   card is one User Story; its Epic is the card's `area` field (`work-board.md`, "Feature Board fields"). Never start a
   second tracker.
 - **Rules**: `docs/system-reference/` in CanvasWorkspace. A rule is locked only when its status is **Approved** there
@@ -50,6 +50,9 @@ A rule is any block, guard, check, refusal, "can't" or "must first" condition, l
 3. Ask Kiko about the open rules in one batch with `ask-kiko`, one card per rule, at most four cards at a time. Group
    rules by page so he answers related ones together.
 4. Record each answer in the register with the date and his words: Approved, Kiko said remove, or changed wording.
+   Before writing a card's rules field, check every clause: it quotes Kiko or cites an Approved register row. A clause
+   that does neither (including wording you added to his, such as "only after Kiko approves" for his "Request for
+   approval") goes in as Waiting for Kiko (observation 0029).
 5. A story whose rules are not all Approved stays in "For Scope Definition and Design". It never moves to
    "For Development".
 
