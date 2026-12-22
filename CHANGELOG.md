@@ -1,5 +1,16 @@
 # Changelog
 
+## Cue 1.28.116: Ask GPT with a model OpenAI still runs (not deployed)
+
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Bug, P2.
+OpenAI shut down `gpt-5-mini`, Cue's default GPT model. Every GPT call has failed since 12 December with
+`HTTP 404 The model gpt-5-mini has been deprecated` (AI Runs tab): bid search, daily personal spending, prospect follow-ups, the
+weekday records reviews, Ask Cue on GPT and the ChatGPT Account Manager daily note. The key itself was accepted.
+- The model is now `gpt-6.1-terra`, OpenAI's listed replacement. A saved `OPENAI_MODEL` that still names `gpt-5-mini` is passed over.
+- Its price (US$1 in, US$5 out per million tokens) is in the AI usage and cost table. At the 12 Nov to 11 Dec token counts that is
+  about US$5 a month, up from about US$1.60, before web searches.
+Tests: 1,147/1,147 (2 new, test/features/99-gpt-model-retired.js). No live GPT call has been made with the new model yet.
+
 ## Cue 1.28.115: Hold uncertain deliveries for review (not deployed)
 
 BSE-M-1392, Dec 19 2026. Kiko requested automatic correction of confirmed defects.

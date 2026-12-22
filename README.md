@@ -109,7 +109,7 @@ Team inbox: the Inbox page was removed in 1.28.64. Role chats (`src/CueInboxRole
    - `ZAD_SECRET`: the same bridge secret Canvas uses.
    - `CUE_BRIDGE_URL`: the Client app's `/exec` address.
    - Optional:
-     - `OPENAI_MODEL` (default `gpt-5-mini`; confirm the name in the OpenAI console)
+     - `OPENAI_MODEL` (default `gpt-6.1-terra`; `gpt-5-mini` was shut down by OpenAI in December 2026 and is passed over if still saved)
      - `OPENAI_PRICE` (for example `0.25,2` to log GPT cost)
      - `CUE_CLAUDE_MODEL` (default `claude-sonnet-5-5`)
      - `CUE_CLAUDE_EFFORT` (default `medium`)
