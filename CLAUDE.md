@@ -1,5 +1,27 @@
 @AGENTS.md
 
+<!-- claude-team-20261222 -->
+## Claude team and current rules (Kiko, 22 Dec 2026)
+
+Kiko asked on 22 December 2026 to "update all Claude.md files" for the new Claude team. Claude reads this section first. Where
+older text in this file, or in a file it loads, conflicts with it, this section wins. The older lines stay until Kiko approves
+removing them. This repository is public, so the team list and the links are in the private rules, not here.
+
+- **Current rules:** the 13 numbered sections (00 to 12) of the Kiko Rules on the shared drive. The copy in CanvasWorkspace
+  `docs/kiko-rules` is an older edition. If you cannot open a current section, name it and stop.
+- **Your role** is in your Claude project's instructions. A developer builds and runs the tests. A developer does not review
+  their own work or deploy.
+- **Path for a change that Claude built:** approved scope, build, senior review, QA, release check, deploy by the Data and Record
+  Keeper, live checks by QA and UI/UX, then the records audit. No project passes its own work.
+- **Older routing that no longer applies:** direct Codex delegation, approvals through Concord `ask_codex`, and the Delivery
+  Board as the tracker. Handoffs and evidence stay on the original ticket. Message another chat only when it is Idle.
+- **Taking work:** Until the board's claim action works, take tickets only from Service Delivery. A direct message from Kiko
+  always comes first.
+- **Approvals:** What needs Kiko's yes has not changed.
+- **Deploying from this repository:** The steps under "How code reaches Kiko" stay the same. The Data and Record Keeper runs
+  Deploy Cue, in place of the "Cue and Canvas deploys" thread.
+<!-- /claude-team-20261222 -->
+
 # Cue: rules for Claude
 
 Cue is Kiko's personal command center: one Google Apps Script web app (`src/`), a Chrome bubble (`extension/`) and local
