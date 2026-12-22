@@ -295,7 +295,7 @@ function cueTeachApprove_(id, edits) {
       const sh = cueTeachTab_(), used = {};
       keep.filter(f => f.cmd).forEach(f => cueRouteSave_(f.phrase, f.cmd));   // phrasings from chats go to the hidden Routing examples tab
       keep.filter(f => !f.cmd).forEach(f => {
-        const row = [true, f.topic, f.text, !!f.always, at, id], n = sh.getLastRow();
+        const row = [true, f.topic, f.text, !!f.always, at, id].map(cueLiteralCell_), n = sh.getLastRow();
         if (f.replaces >= 2 && f.replaces <= n && !used[f.replaces]) { used[f.replaces] = 1; sh.getRange(f.replaces, 1, 1, row.length).setValues([row]); f.saved_row = f.replaces; }
         else { sh.appendRow(row); f.saved_row = sh.getLastRow(); }
       });
@@ -421,7 +421,7 @@ function cueLearnNow_(rule, where) {
   if (at >= 0 && cueStyleOn_(rows[at][0])) return '';
   let row;
   if (at >= 0) { row = at + 2; sh.getRange(row, 1).setValues([[true]]); }   // switched off before: back on, and asked again
-  else { sh.appendRow([true, 'rules', text, true, new Date(cueNow_()), where || 'chat']); row = sh.getLastRow(); }
+  else { sh.appendRow([true, 'rules', text, true, new Date(cueNow_()), where || 'chat'].map(cueLiteralCell_)); row = sh.getLastRow(); }
   cueTeachReset_();
   return cueAskOpen_({ type: 'learned', row, text }, 'Learned: "' + text + '" It applies from your next message.', ['keep', 'undo'], where);
 }
@@ -547,15 +547,15 @@ function cueMyRuleSave(o) {
       if (CUE_TEACH_SECRET_RE_.test(text)) throw new Error('That looks like a password or key. Cue does not save those.');
       const n = sh.getLastRow();
       if (n > 1 && sh.getRange(2, 3, n - 1, 1).getValues().some(r => cueName_(r[0]) === cueName_(text))) throw new Error('That rule is already in the list.');
-      sh.appendRow([true, 'rules', text, true, new Date(cueNow_()), 'Kiko']);
+      sh.appendRow([true, 'rules', cueLiteralCell_(text), true, new Date(cueNow_()), 'Kiko']);
       return;
     }
     if (o.voice != null) {   // the Personality box: one row, made on the first save
       const text = clean(o.voice), n = sh.getLastRow();
       if (text.length < 8) throw new Error('Describe the voice in a few words.');
       const at = n > 1 ? sh.getRange(2, 2, n - 1, 1).getValues().map(r => String(r[0] || '').trim()).lastIndexOf(CUE_VOICE_TOPIC_) : -1;
-      if (at >= 0) sh.getRange(at + 2, 1, 1, 3).setValues([[o.on !== false, CUE_VOICE_TOPIC_, text]]);
-      else sh.appendRow([o.on !== false, CUE_VOICE_TOPIC_, text, false, new Date(cueNow_()), 'Kiko']);
+      if (at >= 0) sh.getRange(at + 2, 1, 1, 3).setValues([[o.on !== false, CUE_VOICE_TOPIC_, cueLiteralCell_(text)]]);
+      else sh.appendRow([o.on !== false, CUE_VOICE_TOPIC_, cueLiteralCell_(text), false, new Date(cueNow_()), 'Kiko']);
       return;
     }
     const row = Number(o.row);
@@ -565,7 +565,7 @@ function cueMyRuleSave(o) {
       const text = clean(o.text);
       if (text.length < 8) throw new Error('Write the rule in a few words.');
       if (CUE_TEACH_SECRET_RE_.test(text)) throw new Error('That looks like a password or key. Cue does not save those.');
-      sh.getRange(row, 3).setValues([[text]]);
+      sh.getRange(row, 3).setValues([[cueLiteralCell_(text)]]);
     }
     if (o.on != null) sh.getRange(row, 1).setValues([[!!o.on]]);
   });

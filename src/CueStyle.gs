@@ -188,7 +188,7 @@ function cueStyleApprove_(id, edits) {
     if (!keep.length) throw new Error('Tick at least one line, or close this.');
     const sh = cueStyleSheet_(true), n = Math.max(0, sh.getLastRow() - 1);
     G.previous = n ? sh.getRange(2, 1, n, 4).getValues().map(r => r.map(v => String(v))) : [];
-    const rows = keep.map(x => [true, x.audience, x.kind, x.text]);
+    const rows = keep.map(x => [true, x.audience, x.kind, cueLiteralCell_(x.text)]);
     while (rows.length < n) rows.push(['', '', '', '']);   // blank out the old guide's leftover rows
     sh.getRange(2, 1, rows.length, 4).setValues(rows);
     s.status = 'Done'; s.stage = 'Done'; s.approved_at = new Date(cueNow_()).toISOString(); s.ready_at = cueNow_();

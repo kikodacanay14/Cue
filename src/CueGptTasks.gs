@@ -499,7 +499,7 @@ function cueGtSeenAdd_(s, list) {
   if (!list.length) return;
   try { const ss = SpreadsheetApp.openById(cueProp_('CUE_SHEET_ID', '')); let sh = ss.getSheetByName(CUE_GT_SEEN_TAB_);
     if (!sh) { sh = ss.insertSheet(CUE_GT_SEEN_TAB_); sh.appendRow(['Shown', 'Task', 'Finding', 'Title', 'Company', 'Request']); sh.setFrozenRows(1); }
-    list.forEach(f => sh.appendRow([new Date(cueNow_()), s.gt.key, f.id, f.title, f.company, s.id])); }
+    list.forEach(f => sh.appendRow([new Date(cueNow_()), s.gt.key, f.id, f.title, f.company, s.id].map(cueLiteralCell_))); }
   catch (e) { s.notes.push('The "' + CUE_GT_SEEN_TAB_ + '" tab could not be written, so these may show again: ' + cueStr_(e.message, 160)); }
 }
 

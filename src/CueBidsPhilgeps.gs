@@ -121,7 +121,7 @@ function cueBidsPg_(s, save) {
     const rows = [];
     part.forEach((q, i) => { const r = res[i]; const row = r && r.getResponseCode() === 200 ? cueBidsPgAbstract_(r.getContentText(), q[0], CUE_PG_.cats[q[1]].name) : null;
       if (row) { rows.push(row); store.by[q[0]] = row; } else P.failed = (P.failed || 0) + 1; });
-    if (rows.length) store.sh.getRange(store.sh.getLastRow() + 1, 1, rows.length, CUE_PG_HEAD_.length).setValues(rows);
+    if (rows.length) store.sh.getRange(store.sh.getLastRow() + 1, 1, rows.length, CUE_PG_HEAD_.length).setValues(rows.map(r => r.map(cueLiteralCell_)));
     P.queue = P.queue.slice(part.length); save();
     if (P.queue.length) Utilities.sleep(CUE_PG_.pause_ms);
   }
