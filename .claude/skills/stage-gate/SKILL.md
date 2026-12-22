@@ -1,6 +1,6 @@
 ---
-name: stage-gate
-description: Use at the end of every scope-then-design phase, before moving to the next one — checks the phase's output for completeness and accuracy, stops on big problems, notes small ones, and records the result.
+name: "stage-gate"
+description: "Use at the end of every scope-then-design phase, before moving to the next one — checks the phase's output for completeness and accuracy, stops on big problems, notes small ones, and records the result."
 ---
 
 # Stage gate
