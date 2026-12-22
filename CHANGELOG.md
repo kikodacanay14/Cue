@@ -1,5 +1,17 @@
 # Changelog
 
+## Cue 1.28.120: Batch files stay in the page until "done" (not deployed)
+
+Senior review of PR #570 (Dec 23 2026, Manila; ticket CUE-PERSONAL-EXP-DOT-261223) found four ways a personal receipt still reached Kiko's
+Drive or a task: an open batch, a Reply, a thread, and a trash step that could hit a file a saved task uses.
+- "More coming" uploads nothing. The page keeps the files; Cue holds only each one's name and size. They upload at "done", unless the
+  words are personal. After a page reload Cue says which files are gone, sends nothing and gives the text back.
+- A personal message with files is refused first, also with Reply, in a thread and while an intake card waits there. Nothing is uploaded.
+- A batch with personal and business files: nothing is uploaded or trashed. Files not called personal go back in the box to send again.
+- Trash: only one file, uploaded by Cue in the last day, that no saved task uses. In every other case the reply names the file.
+- If an upload fails at "done", the text and all files go back in the box; a second try uploads only what is missing.
+Tests: 12 new (PB1 to PB12, test/features/18-personal-page.js), PO6 and PO7 updated. Undo: revert this commit; PR #570 stays.
+
 ## Cue 1.28.119: A personal receipt stays out of Drive (not deployed)
 
 QA found on PR #559 (Dec 23 2026, 3:14 AM Manila): with a receipt attached, the page put the file in Kiko's own Drive ("Cue uploads")

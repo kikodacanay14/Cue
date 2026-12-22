@@ -268,6 +268,8 @@ function cueSendWith_(text, files, mode, ref, forced, reply, mid) {
   // AGENT-REPLIES-2026-11-14 (Kiko's card 14 Nov 15:36:53Z "No, all goes to the agent"): in an agent's thread every line goes to that
   // agent and nothing else runs (no word checks, no GPT call, no intake). CueAgentDrafts.gs cueAgdSay_.
   if (ref && ((cueLoad_(ref) || {}).s || {}).kind === 'agentdraft') return cueAgdSay_(ref, text, has, !!reply, mid);
+  // PERSONAL-HELD-2026-12-23: a personal receipt is refused before a Reply, a waiting intake card or any other route can keep it.
+  if (has && CUE_PE_OFF_ && cuePersonalFiles_(text, mode, exactReply)) return cuePersonalOff_(String(text || ''), files, exactReply ? '' : ref, exactReply);
   if (exactReply && has) return cueExactReplyFiles_(replyTask, text, files);
   // Slash intent inside a selected reply is content for that exact target, not a new intake command.
   if (exactReply && /^\s*\//.test(String(text || ''))) {

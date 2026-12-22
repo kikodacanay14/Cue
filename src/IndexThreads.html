@@ -397,7 +397,7 @@
       return send(t, [], '', '', undefined, box, true);
     }
     if (withFiles && reading) return addLocal('Cue', 'Still reading the attachments. Send again in a moment.');
-    var files = withFiles ? pending.map(function (f) { return { id: f.id, name: f.name, type: f.type, data: f.data }; }) : [];
+    var files = withFiles ? pending.map(attached) : [];
     if (!ref && box === $('box') && replyTo) return send(t, files, '', ref, undefined, box); // CUE-106: explicit reply wins over intake/batch interpretation.
     if (/^\//.test(t)) {
       if (files.length && !/^\/(?:intake|expense)(?=\s|$)/i.test(t))
@@ -414,11 +414,20 @@
     send(t, files, '', ref, undefined, box);
   }
   // Image batches (Kiko 22 Oct 03:03Z, specs/image-batches.md): "more coming" or the More coming chip holds the files and text of
-  // several messages for one task; "done" or Done sends them as one message. Cue keeps the held list (state.batches), so a reload
-  // keeps it. This page also keeps the photos themselves, because an expense needs them and not their Drive copies.
+  // several messages for one task; "done" or Done sends them as one message. Cue keeps the held list (state.batches).
+  // PERSONAL-HELD-2026-12-23: only this page has the files until Done, so a receipt never reaches Drive before Kiko says it is personal.
+  // A reload loses them; batchGone says which, and Done then gives the text back instead of sending without them.
   var BATCH_RE = /\b(?:more (?:coming|to come|(?:images|photos|pics|files|screenshots) (?:coming|to come))|(?:sending|send|i'?ll send|i am sending|i'?m sending) (?:them |it |the |my )?(?:images |photos |pics |files |screenshots )?in batch(?:es)?|batch mode)\b[.,!]*/i;
   var BCANCEL_RE = /^\s*cancel(?: the)?(?: batch)?\s*[.!]*\s*$/i;
-  var braw = {};   // box -> the photos as attached, for an expense
+  var braw = {};   // box -> the files as attached, each with the key Cue holds for it
+  function attached(f) { return { id: f.id, name: f.name, type: f.type, data: f.data, size: f.size }; }
+  function heldKey() { var s = ''; while (s.length < 20) s += Math.random().toString(36).slice(2); return s.slice(0, 20); }
+  function heldRaw(key, k) { return (braw[key] || []).filter(function (f) { return f.key === k; })[0]; }
+  function goneText(names) { return names.join(', ') + (names.length === 1 ? ' is' : ' are') + ' no longer in this page (it was reloaded, or the batch started on another screen). '; }
+  function batchGone(ref) {
+    var b = batchOf(ref), gone = ((b && b.held) || []).filter(function (h) { return !heldRaw(bkey(ref), h.key); });
+    return gone.length ? goneText(gone.map(function (h) { return h.name; })) : '';
+  }
   function bkey(ref) { return /^cue-[0-9A-Za-z-]{6,40}$/.test(ref || '') ? ref : 'main'; }
   function batchOf(ref) { return (state.batches || {})[bkey(ref)]; }
   // "done", "that's all", "go": null if it is not one. Text after "done" ("done, this is for the Unilever launch") is the instruction.
@@ -428,33 +437,31 @@
     return m ? m[1].trim() : null;
   }
   function batchSend(t, files, ref, box, host, thenDone) {
-    if (!thenDone && (files.length || !batchOf(ref)) && personalOff(t, '', ref)) return send(t, files, '', ref, undefined, box);   // never held in Drive
+    if (!batchOf(ref) && personalOff(t, '')) return send(t, files, '', ref, undefined, box);   // refused at once: no batch to start
     var key = bkey(ref), rest = t.replace(BATCH_RE, ' ').replace(/^[\s,.;:!-]+|[\s,;:-]+$/g, '');
     var mine = { who: 'Kiko', text: [t, files.length ? '📎 ' + files.map(function (f) { return f.name; }).join(', ') : ''].filter(Boolean).join('\n'), request_id: ref || '', time: new Date().toISOString(), box: box };
     outbox.push(mine); box.value = ''; if (files.length) pending = []; renderFiles(); renderChat();
-    var ids = [], i = 0, note = { who: 'Cue', text: '', request_id: ref || '', time: '' };
-    if (files.length) outbox.push(note);
-    var fail = function (e) { unbox(note, mine); back(mine, t); if (files.length && !pending.length) { hostFiles(host); pending = files; renderFiles(); } alertErr(e, ref); };
-    (function next() {
-      if (i < files.length) {
-        note.text = 'Uploading ' + (i + 1) + ' of ' + files.length + ': ' + files[i].name + '…'; renderChat();
-        return call('cueUpload', [files[i]], function (r) { ids.push({ id: r.id }); i++; next(); }, fail);
-      }
-      unbox(note);
-      call('cueBatchAdd', [ref || '', rest, ids], function (v) { state.batches = v; braw[key] = (braw[key] || []).concat(files); renderBatch(); if (thenDone) batchDone(ref, ''); }, fail);
-    })();
+    var had = batchOf(ref) ? braw[key] || [] : [], own = personalOff(t, '');   // own: Kiko called this message's files personal
+    var add = files.map(function (f) { var x = attached(f); if (!x.id) { x.key = heldKey(); x.own = own; } return x; });
+    braw[key] = had.concat(add.filter(function (f) { return f.key; }));
+    call('cueBatchAdd', [ref || '', rest, add.map(function (f) { return f.id ? { id: f.id } : { key: f.key, name: f.name, type: f.type, size: f.size }; })],
+      function (v) { state.batches = v; renderBatch(); if (thenDone) batchDone(ref, ''); },
+      function (e) { braw[key] = had; unbox(mine); back(mine, t); if (files.length && !pending.length) { hostFiles(host); pending = files; renderFiles(); } alertErr(e, ref); });
   }
   function batchDone(ref, extra) {
-    var key = bkey(ref);
+    var key = bkey(ref), keep = { box: ref ? $('tbox') : $('box'), host: ref ? 'tfiles' : 'files' };
     call('cueBatchTake', [ref || '', extra || ''], function (r) {
       state.batches = r.batches; renderBatch();
       if (r.ask) return addLocal('Cue', 'What should I do with these ' + r.count + ' files? Type it and send.', ref);
-      var raw = braw[key]; delete braw[key];
-      if (isExpense(r.text)) {
-        if (raw && raw.length === r.files.length) return send(r.text, raw, '', ref);
-        return addLocal('Cue', 'This looks like an expense, but the page was reloaded, so the receipts are not in this page any more. Attach them again with the expense.', ref);
-      }
-      send(r.text, r.files, '', ref);
+      var gone = [], files = [];
+      r.files.forEach(function (f) { var x = f.id ? f : heldRaw(key, f.key); if (x) files.push(x); else gone.push(f.name); });
+      delete braw[key];
+      files.sort(function (a, b) { return (b.id ? 1 : 0) - (a.id ? 1 : 0); });   // the ones already in Drive first, as after an upload
+      var again = function (why) { back({ keep: keep, retryFiles: files }, r.text); addLocal('Cue', why, ref); };
+      if (gone.length) return again(goneText(gone) + 'Nothing was sent. Attach ' + (gone.length === 1 ? 'it' : 'them') + ' again, then send.');
+      if (isExpense(r.text) && files.length && files[0].id)
+        return again('This looks like an expense, but some receipts came from an older page. Remove them, attach them again, then send.');
+      send(r.text, files, '', ref, undefined, null, false, keep);
     }, function (e) { alertErr(e, ref); });
   }
   function batchCancel(ref) {
@@ -471,7 +478,8 @@
       var b = batchOf(k[2]), n = b ? b.count + ' file' + (b.count === 1 ? '' : 's') : '';
       chip.hidden = !!b || !(fileHost === k[3] && pending.length);
       bar.hidden = !b; if (!b) return;
-      setHtml(bar, '<span>' + (b.asked ? 'What should I do with these ' + n + '? Type it and send.'
+      var gone = batchGone(k[2]);
+      setHtml(bar, '<span>' + (gone ? esc(gone) + 'Tap Cancel, then attach ' + (gone.indexOf(' are ') > 0 ? 'them' : 'it') + ' again.' : b.asked ? 'What should I do with these ' + n + '? Type it and send.'
         : 'Holding ' + n + ' from ' + b.msgs + ' message' + (b.msgs === 1 ? '' : 's') + ' for one task' + (b.mb ? ' (' + b.mb + ' MB)' : '') + '. Send more, or say done.')
         + '</span><button class="btn" data-batch="done">Done</button><button class="btn ghost" data-batch="cancel">Cancel</button>');
     });
@@ -481,7 +489,7 @@
     $(k[0]).onclick = function (e) { var a = e.target.getAttribute && e.target.getAttribute('data-batch'); if (a === 'done') batchDone(ref(), ''); else if (a === 'cancel') batchCancel(ref()); };
     $(k[1]).onclick = function () {
       if (reading) return addLocal('Cue', 'Still reading the attachments. Tap again in a moment.');
-      var files = fileHost === k[3] ? pending.map(function (f) { return { id: f.id, name: f.name, type: f.type, data: f.data }; }) : [];
+      var files = fileHost === k[3] ? pending.map(attached) : [];
       if (files.length) return batchSend($(k[2]).value.trim(), files, ref(), $(k[2]), k[3]);
       call('cueBatchStart', [ref()], function (v) { state.batches = v; renderBatch(); }, function (e) { alertErr(e, ref()); });
     };
@@ -503,13 +511,13 @@
   var lastTalk = '';
   $('chip-intake').onclick = function () { $('chip-intake').hidden = true; send(lastTalk, [], 'intake'); };
   // box: the text box this came from (the chat's, the thread's or a card's), cleared now and given the text back if sending fails.
-  function send(t, files, mode, ref, mine, box, tagged) {
+  function send(t, files, mode, ref, mine, box, tagged, keep) {
     $('chip-intake').hidden = true;
     if (mine === undefined) {   // first pass: show Kiko's line now, clear the box and the reply bar, and let Kiko keep typing
       ref = ref || '';
       var rp = !tagged && !ref && box === $('box') ? replyTo : ''; // Keep target until confirmed; upload and retry use this snapshot.
       if (!rp && replyQ && box === $('box')) { t = withQuote(replyQ, t); setReply(''); }   // CUE-MSG-MENU-2026-11-18: the quoted message goes first
-      mine = { who: 'Kiko', text: t + (files.length ? '\n📎 ' + files.map(function (f) { return f.name; }).join(', ') : ''), request_id: rp ? '\u21a9' + rp : ref, time: '', box: box, sent: Date.now(), reply: rp, retryFiles: files.slice() };
+      mine = { who: 'Kiko', text: t + (files.length ? '\n📎 ' + files.map(function (f) { return f.name; }).join(', ') : ''), request_id: rp ? '\u21a9' + rp : ref, time: '', box: box, sent: Date.now(), reply: rp, retryFiles: files.slice(), keep: keep };
       outbox.push(mine); if (box) box.value = ''; if (files.length) pending = []; renderFiles(); renderChat();
     }
     if (!mine.reply) {
@@ -517,14 +525,15 @@
       if (!tagged && /^\s*\/expense(?=\s|$)/i.test(t) && files.length && !files[0].id) return expense(t.replace(/^\s*\/expense\s*/i, '') || 'Record this expense', files, ref, mine);
       if (!tagged && mode !== 'intake' && isExpense(t) && !/^\s*\//.test(t) && !(files[0] && files[0].id)) return expense(t, files, ref, mine);
     }
-    if (files.length && !files[0].id) {
-      if (mine.reply || !personalOff(t, mode, ref)) return upload(t, files, mode, ref, mine);
-      files = files.map(function (f) { return { name: f.name, type: f.type }; });   // names only: Cue refuses it, so nothing goes to Drive
+    if (files.some(function (f) { return !f.id; })) {
+      if (!personalOff(t, mode, mine.reply)) return upload(t, files, mode, ref, mine);
+      files = files.map(function (f) { return f.id ? { id: f.id, name: f.name, type: f.type } : { name: f.name, type: f.type }; });   // names only: Cue refuses it, so nothing goes to Drive
     }
     var dots = { who: 'Cue', text: '…', request_id: ref, time: '' }; outbox.push(dots); renderChat();
     var mid = agmMid(mine && mine.box, t);   // AGENT-REPLIES-2026-11-14: used only when this goes to an agent (a Reply in the main chat)
     call('cueSend', [t, files, mode, ref, (mine && mine.reply) || '', mid], function (r) {
       if (mine.reply && replyTo === mine.reply && !(r && r.agent_message === false)) setReply('');
+      if (keep && r && r.personal_off) notPersonal(mine, ref);
       if (mine.reply && r && r.agent_message === false) { unbox(mine, dots); back(mine, t); restoreReply(mine); }
       agmKeep(mine && mine.box, t, mid, r);
       var swap = function () { unbox(mine, dots); };   // the server's chat has Kiko's line now; swap on the same render
@@ -699,13 +708,26 @@
     }).filter(function (c) { return /Kiko: /.test(c.text); });
     return { source: claude ? 'Claude' : 'ChatGPT', total: list.length, chats: chats };
   }
-  // PERSONAL-OFF-2026-12-23: the main-chat messages the server answers with "send this to Dot". Same words as CUE_PE_RE_ and
-  // CUE_ADD_PROJECT_RE_ on the server (test PO4 keeps them the same), so the page never uploads a personal receipt first.
+  // PERSONAL-OFF-2026-12-23: the messages with files that the server answers with "send this to Dot" (cuePersonalFiles_), in the main chat, a
+  // thread or a Reply. Same words as CUE_PE_RE_ and CUE_ADD_PROJECT_RE_ on the server (test PO4), so a personal receipt is never uploaded.
   var PE_RE = /\bpersonal\b[^.\n]{0,40}\b(expenses?|gastos|purchases?|spend|spent|payments?|receipts?|paid|bayad)\b|\b(record|save|log|add)\b[^.\n]{0,40}\bpersonal\b|\bpersonal (na )?gastos\b/i,
     ADDP_RE = /^(?:please\s+)?(?:add|new|create|start)\s+(?:a\s+)?(?:new\s+)?project\b(?!\s+intake)\s*[:,-]?/i;
-  function personalOff(t, mode, ref) { return !ref && !mode && PE_RE.test(t) && !/^\s*\//.test(t) && !ADDP_RE.test(t.trim()); }
+  function personalOff(t, mode, reply) { return !mode && PE_RE.test(t) && (!!reply || !/^\s*\//.test(t)) && !ADDP_RE.test(t.trim()); }
   function isExpense(t) { return EXP_RE.test(t) && !memPaste(t) && !CV_SAY.test(t) && !/\bpersonal\b/i.test(t); }
-  function back(mine, t) { var b = mine && mine.box; if (b && !b.value) b.value = t; }
+  function back(mine, t) {
+    if (mine && mine.keep) {   // a batch: its text came from several messages and its files are only here, so both go back in the box
+      var k = mine.keep; if (t) k.box.value = k.box.value ? t + '\n\n' + k.box.value : t;
+      hostFiles(k.host); pending = (mine.retryFiles || []).concat(pending); return renderFiles();
+    }
+    var b = mine && mine.box; if (b && !b.value) b.value = t;
+  }
+  // A batch Cue refused as personal can hold business files too. Those Kiko did not call personal in their own message go back in the box.
+  function notPersonal(mine, ref) {
+    var all = mine.retryFiles || [], rest = all.filter(function (f) { return !f.id && !f.own; });
+    if (all.length < 2 || !rest.length) return;
+    back({ keep: mine.keep, retryFiles: rest }, '');
+    addLocal('Cue', rest.map(function (f) { return f.name; }).join(', ') + (rest.length === 1 ? ' is' : ' are') + ' back in the box, not uploaded. Remove any personal file, then send the business ones again.', ref);
+  }
   // An expense: Kiko's line and its files in one call. The files are kept in this page for Approve; nothing is uploaded to Drive.
   function expense(t, files, ref, mine) {
     var bad = files.filter(function (f) { return !/^(image\/(png|jpeg|webp|gif)|application\/pdf)$/.test(f.type); });
@@ -725,10 +747,11 @@
     var ids = [], i = 0, note = { who: 'Cue', text: '', request_id: ref, time: '' };
     outbox.push(note);
     (function next() {
-      if (i === files.length) { if (mine.reply) mine.retryFiles = ids.slice(); unbox(note); return send(t, ids, mode, ref, mine); }
+      if (files[i] && files[i].id) { ids.push(files[i]); i++; return next(); }   // already uploaded by an earlier try
+      if (i === files.length) { if (mine.reply || mine.keep) mine.retryFiles = ids.slice(); unbox(note); return send(t, ids, mode, ref, mine, undefined, false, mine.keep); }
       note.text = 'Uploading ' + (i + 1) + ' of ' + files.length + ': ' + files[i].name + '…'; renderChat();
-      call('cueUpload', [files[i]], function (r) { ids.push({ id: r.id, name: files[i].name, type: files[i].type }); i++; next(); },
-        function (e) { unbox(note, mine); back(mine, t); restoreReply(mine); alertErr({ message: files[i].name + ' did not upload: ' + ((e && e.message) || e) }); });
+      call('cueUpload', [files[i]], function (r) { ids.push({ id: r.id, name: files[i].name, type: files[i].type, size: files[i].size }); i++; next(); },
+        function (e) { unbox(note, mine); if (mine.keep) mine.retryFiles = ids.concat(files.slice(i)); back(mine, t); restoreReply(mine); alertErr({ message: files[i].name + ' did not upload: ' + ((e && e.message) || e) }); });
     })();
   }
   // Enter sends; Shift+Enter makes a new line (pasted inquiries keep their lines). Not while an IME is composing.

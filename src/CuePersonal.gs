@@ -17,21 +17,34 @@
 var CUE_PE_OFF_ = true;
 const CUE_PE_DOT_ = 'Cue no longer records personal expenses. Send this to Dot, who keeps your personal records. ';
 const CUE_PE_OFF_MSG_ = CUE_PE_DOT_ + 'Cue saved nothing: no file, no row.';
-/** The personal-expense route while it is off: Kiko's line and one reply, nothing saved, no AI call. The page does not upload the files of a
- * personal message (IndexThreads.html personalOff). Files it uploaded before the words were known (a batch, a thread) go to Drive's trash. */
-function cuePersonalOff_(t, files, ref) {
-  const names = (files || []).map(f => f && f.name).filter(String), left = [];
-  const line = String(t || '').trim() + (names.length ? '\n📎 ' + names.join(', ') : '');
-  const up = (files || []).filter(f => f && f.id), folder = up.length ? cueProp_('CUE_UPLOADS_FOLDER', '') : '';
-  up.forEach(f => {
+/** A message with files that Kiko calls personal, whatever thread or Reply it is in. The page asks the same question before it uploads
+ * anything (IndexThreads.html personalOff), so the file stays with Kiko. A slash command and "add project ..." keep their own meaning. */
+function cuePersonalFiles_(t, mode, reply) {
+  t = String(t || '');
+  return !mode && CUE_PE_RE_.test(t) && (!!reply || !/^\s*\//.test(t)) && !CUE_ADD_PROJECT_RE_.test(t.trim());
+}
+/** The personal-expense route while it is off: Kiko's line and one reply, nothing saved, no AI call. quote = the task a Reply was on.
+ * Only a page opened before PERSONAL-HELD-2026-12-23, or a retry, can send a file that is already in Drive. One such file goes to the
+ * Drive trash, if Cue uploaded it in the last day and no saved task uses it. With more than one Cue cannot tell which are personal, so it
+ * trashes none. The reply always says where each file is. */
+function cuePersonalOff_(t, files, ref, quote) {
+  const names = (files || []).map(f => f && f.name).filter(String), up = (files || []).filter(f => f && f.id), say = [];
+  const line = String(t || '').trim() + (names.length ? '\n📎 ' + names.join(', ') : ''), name = f => cueStr_(f.name || 'one file', 120);
+  if (up.length > 1) say.push('Cue had already uploaded these files, and cannot tell which of ' + up.map(name).join(', ') + ' are personal. They are in Cue uploads in your Drive. Please delete the personal ones there.');
+  else if (up.length) {
+    const f = up[0], url = CUE_DRIVE_ + '/' + encodeURIComponent(String(f.id));
     try {
-      cueFileKnown_(f.id, folder);   // only a file Cue itself put in Cue uploads
-      if (!cueDrive_('patch', CUE_DRIVE_ + '/' + encodeURIComponent(String(f.id)) + '?fields=id,trashed', { contentType: 'application/json', payload: JSON.stringify({ trashed: true }) }).trashed) throw new Error('not trashed');
-    } catch (e) { left.push(cueStr_(f.name || 'one file', 120)); }
-  });
-  const reply = !up.length ? CUE_PE_OFF_MSG_ : left.length ? CUE_PE_DOT_ + 'No row was saved, but Cue could not remove ' + left.join(', ') + ' from Cue uploads in your Drive. Please delete it there.'
-    : CUE_PE_DOT_ + 'No row was saved, and the ' + (up.length === 1 ? 'file' : up.length + ' files') + ' Cue had uploaded went to your Drive trash.';
-  cueChat_('Kiko', line, ref || '');
+      cueFileKnown_(f.id, cueProp_('CUE_UPLOADS_FOLDER', ''));   // only a file Cue itself put in Cue uploads
+      if (cueRows_(cueSheet_('Requests')).some(r => r.slice(10, 10 + CUE_CELLS_).join('').indexOf('"' + f.id + '"') >= 0)) say.push(name(f) + ' stays in your Drive because a saved task uses it.');
+      else {
+        if (!(cueNow_() - Date.parse(cueDrive_('get', url + '?fields=createdTime').createdTime) < 864e5)) throw new Error('not uploaded just now');
+        if (!cueDrive_('patch', url + '?fields=id,trashed', { contentType: 'application/json', payload: JSON.stringify({ trashed: true }) }).trashed) throw new Error('not trashed');
+        say.push('Cue had already uploaded ' + name(f) + '; it is now in your Drive trash.');
+      }
+    } catch (e) { say.push('Cue could not remove ' + name(f) + ' from Cue uploads in your Drive. Please delete it there.'); }
+  }
+  const reply = up.length ? CUE_PE_DOT_ + 'No row was saved. ' + say.join(' ') : CUE_PE_OFF_MSG_;
+  cueChat_('Kiko', line, quote ? '↩' + quote : ref || '');
   cueChat_('Cue', reply, ref || '');
   return { chat: true, task: ref || '', reply, personal_off: true };
 }
