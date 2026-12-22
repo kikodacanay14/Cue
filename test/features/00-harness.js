@@ -139,7 +139,7 @@ function sandbox(o = {}) {
        // the one-card intake tests below run with the switch off; PH tests turn it on
     ...(o.agent ? { CUE_CHAT_PROVIDER: "Claude" } : {}), ...(o.props || {}) };   // the CE award kind is taken out below except in its own tests (A1 to A9), like the RFQ kind
   const tabs = { Requests: sheetMock(), Chat: sheetMock(), 'AI Runs': sheetMock(), 'Triage log': sheetMock(), 'Triage rules': sheetMock() }; Object.keys(tabs).forEach(k => tabs[k].appendRow(['header']));
-  const log = { gpt: [], claude: [], bridge: [], gmail: [], batches: [] }, drive = { n: 0, files: {}, meta: {}, parent: {}, type: {} };
+  const log = { gpt: [], claude: [], bridge: [], gmail: [], batches: [] }, drive = { n: 0, files: {}, meta: {}, parent: {}, type: {}, made: {} };
   let now = Date.parse('2026-10-21T03:00:00Z');
   const step = o.step == null ? 5000 : o.step;
   const route = req => {
@@ -488,13 +488,13 @@ function sandbox(o = {}) {
     if (u.indexOf('www.googleapis.com') >= 0) {
       log.drive = log.drive || []; log.drive.push((req.method || 'get') + ' ' + u.split('?')[0].replace(/^.*googleapis\.com/, ''));
       const m = (req.method || 'get').toLowerCase(), fileId = (u.split('?')[0].match(/files\/([^/]+)$/) || [])[1];
-      if (m === 'post' && u.indexOf('/upload/') >= 0) { const id = 'f' + (++drive.n); drive.files[id] = Buffer.from(req.payload); drive.type[id] = req.contentType; return resp(200, { id }); }
+      if (m === 'post' && u.indexOf('/upload/') >= 0) { const id = 'f' + (++drive.n); drive.files[id] = Buffer.from(req.payload); drive.type[id] = req.contentType; drive.made[id] = now; return resp(200, { id }); }
       if (m === 'post') return resp(200, { id: 'folder-1' });
       if (m === 'patch') { const p = JSON.parse(req.payload); if (p.trashed && o.trashFails) return resp(403, {});
         drive.meta[fileId] = Object.assign({}, drive.meta[fileId], p); if (u.indexOf('addParents=') >= 0) drive.parent[fileId] = u.split('addParents=')[1];
         return resp(200, { id: fileId, trashed: !!drive.meta[fileId].trashed }); }
       if (u.indexOf('alt=media') >= 0) { const b = drive.files[fileId]; return b ? { getResponseCode: () => 200, getContent: () => Array.from(b), getContentText: () => b.toString('utf8') } : resp(404, {}); }
-      if (drive.files[fileId]) return resp(200, { id: fileId, name: (drive.meta[fileId] || {}).name, mimeType: drive.type[fileId], size: String(drive.files[fileId].length), parents: [drive.parent[fileId]] });
+      if (drive.files[fileId]) return resp(200, { id: fileId, name: (drive.meta[fileId] || {}).name, mimeType: drive.type[fileId], size: String(drive.files[fileId].length), parents: [drive.parent[fileId]], createdTime: new Date(drive.made[fileId]).toISOString() });
       if (/^f\d+$/.test(fileId || '') || fileId === 'not-ours') return resp(404, {});
       return resp(200, { id: fileId, trashed: !!(o.folderTrashed) });
     }
