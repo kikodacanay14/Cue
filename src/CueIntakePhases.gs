@@ -462,7 +462,6 @@ function cuePhSuppliers_(p, ed) {
 /** Phase 4: one RFQ. act = send | draft | cancel; edit = {subject, body, to} from the card. Done when none is open. */
 function cuePhRfq_(id, i, act, edit) {
   if (['send', 'draft', 'cancel'].indexOf(act) < 0) throw new Error('Unknown RFQ action.');
-  const P = PropertiesService.getScriptProperties(), guard = 'CUE_RFQ_PENDING_' + id + ':' + Number(i);
   const L = cueLocked_(() => {
     const L = cueLoad_(id);
     if (!L) throw new Error('No such request.');
@@ -470,7 +469,6 @@ function cuePhRfq_(id, i, act, edit) {
     const q = (L.s.proposal.rfqs || [])[Number(i)];
     if (!q) throw new Error('There is no such RFQ.');
     if (q.state !== 'open' && !(q.state === 'draft' && act === 'send')) throw new Error('That RFQ is already ' + (q.state === 'sent' ? 'sent' : q.state === 'draft' ? 'in your Drafts' : 'cancelled') + '.');
-    if (q.delivery_pending || P.getProperty(guard)) throw new Error('RFQ delivery uncertain. Check Gmail Sent before taking any further action.');
     if (q.busy_until > cueNow_()) throw new Error('Cue is already doing that RFQ.');
     q.busy_until = cueNow_() + 120000; cueSave_(L.sh, L.row, L.s);
     return L;
@@ -485,27 +483,10 @@ function cuePhRfq_(id, i, act, edit) {
     if (act === 'send' && !cueEmail_(sup.email)) throw new Error('Add ' + (sup.name || 'the supplier') + '\'s email first, or save it as a draft.');
     if (act !== 'cancel') {
       if (!q.draft_id) q.draft_id = cueGmailDraft_(sup.email, q.subject, q.body);
-      if (act === 'send') {
-        // Keep the reservation on the original RFQ even after its short busy lease expires.
-        cueLocked_(() => {
-          const current = cueLoad_(id).s.proposal.rfqs[Number(i)];
-          if (P.getProperty(guard) || current.delivery_pending || current.state !== q.state || current.busy_until !== q.busy_until)
-            throw new Error('RFQ changed. Reopen it before continuing.');
-          q.delivery_pending = true;
-          q.error = 'RFQ delivery uncertain. Check Gmail Sent before taking any further action.';
-          P.setProperty(guard, String(q.draft_id));
-          cueSave_(L.sh, L.row, s);
-        });
-        q.sent_id = cueGmailSend_(q.draft_id);
-        q.sent_at = new Date(cueNow_()).toISOString();
-        delete q.delivery_pending;
-      }
+      if (act === 'send') { q.sent_id = cueGmailSend_(q.draft_id); q.sent_at = new Date(cueNow_()).toISOString(); }
     }
     q.state = act === 'send' ? 'sent' : act === 'draft' ? 'draft' : 'cancelled'; q.error = '';
-  } catch (e) {
-    if (q.delivery_pending) throw new Error(q.error);
-    if (/^RFQ changed/.test(e.message)) throw e;
-    q.error = cueStr_((e && e.message) || e, 300); delete q.busy_until; cueSave_(L.sh, L.row, s); throw e; }
+  } catch (e) { q.error = cueStr_((e && e.message) || e, 300); delete q.busy_until; cueSave_(L.sh, L.row, s); throw e; }
   delete q.busy_until;
   try {   // Canvas's record of it; a failure here never undoes the email
     cueBridge_(s, 'intake_log_rfqs', { request_id: s.id, rfqs: [{ supplier: cueStr_(sup.name || 'Supplier', 200), email: cueStr_(sup.email, 200), keys: q.keys.slice(0, 40),
@@ -515,7 +496,6 @@ function cuePhRfq_(id, i, act, edit) {
   cueChat_('Cue', 'RFQ to ' + (sup.name || 'the supplier') + ': ' + (q.state === 'sent' ? 'sent from your Gmail' : q.state === 'draft' ? 'saved in your Gmail Drafts' : 'cancelled') + '.', s.id);
   if (!s.proposal.rfqs.some(x => x.state === 'open')) cuePhDone_(s, '');
   cueSave_(L.sh, L.row, s);
-  if (act === 'send') { SpreadsheetApp.flush(); P.deleteProperty(guard); }
   return s;
 }
 

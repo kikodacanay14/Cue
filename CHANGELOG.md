@@ -1,11 +1,14 @@
 # Changelog
 
-## Cue 1.28.115: Hold uncertain deliveries for review (not deployed)
+## Cue 1.28.118: Take "Hold uncertain deliveries" out of this release (not deployed)
 
-BSE-M-1392, Dec 19 2026. Kiko requested automatic correction of confirmed defects.
-Reserve queued Gmail sends, intake RFQs and Messenger signing documents before submission.
-Retry only the Canvas report when a valid receipt survives. Retain uncertain reservations for review.
-1,145 isolated tests passed. Production verification remains pending.
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Code review of the six changes
+waiting to go live failed #563 (1.28.115, BSE-M-1392), so this puts back the code from before it and lets the other changes ship.
+- The review found that a refused supplier request stays stuck, a crew member can get the same Messenger text every 15 minutes, a
+  refused payment request is not reported to Canvas, and ten held items block every later one.
+- #563 never went live, so nothing changes for anyone using Cue today. BSE-M-1392 stays open: a send that fails halfway can still go
+  out twice, as it can now. The corrected version comes after this release.
+Tests: 1,134/1,134 (the ones #563 added or changed go back with it).
 
 ## Cue 1.28.114: Paid request fix and bank change cards (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
 

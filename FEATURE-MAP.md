@@ -248,7 +248,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueStr_` | `CueText.gs` | 65 |
 | `cueSheet_` | `Cue.gs` | 47 |
 | `cueChat_` | `Cue.gs` | 46 |
-| `cueLocked_` | `Cue.gs` | 46 |
+| `cueLocked_` | `Cue.gs` | 45 |
 | `cueBridge_` | `CueBridge.gs` | 43 |
 | `cueOwner_` | `Cue.gs` | 39 |
 | `cueProp_` | `Cue.gs` | 38 |

@@ -42,23 +42,15 @@ test('RS3 Canvas not answering the report: the next tick tells Canvas again and 
   assert.ok(!Object.keys(t.props).some(k => /^CUE_RFPS_/.test(k)), 'the sent mark is cleared once Canvas has it');
 });
 
-test('RS4 uncertain Gmail outcome stays held while invalid addresses fail before submission', () => {
-  const t = sandbox({rfpBox:[RFP_ITEM(), RFP_ITEM({key:'rfp:RFP26-048-08-01:lights:mabc1231',to:[]})],sendFail:true});
-  const r=t.ctx.cueRfpSendTick_();
-  assert.match(r.note,/uncertain/);
-  t.ctx.cueRfpSendTick_();
-  deq(t.log.rfpSent.map(a=>a.status),['Failed']);
-  assert.strictEqual(t.log.sent.length,1);
-});
-test('BSE-M-1392 storage failure after acceptance never resends or reports a false failure',()=>{
-  const t=sandbox({rfpBox:[RFP_ITEM()]});
-  const p=t.ctx.PropertiesService.getScriptProperties(), save=p.setProperty;
-  p.setProperty=(k,v)=>{if(v.includes('"Sent"')) throw Error('storage unavailable');save(k,v);};
-  t.ctx.PropertiesService.getScriptProperties=()=>p;
-  assert.match(t.ctx.cueRfpSendTick_().note,/uncertain/);
-  p.setProperty=save;
-  assert.match(t.ctx.cueRfpSendTick_().note,/uncertain/);
-  deq([t.log.sent.length,(t.log.rfpSent||[]).length],[1,0]);
+test('RS4 Gmail can\'t send, or there is no supplier email: Canvas is told Failed with the reason, so the scope card says Not sent', () => {
+  const t = sandbox({ rfpBox: [RFP_ITEM(), RFP_ITEM({ key: 'rfp:RFP26-048-08-01:lights:mabc1231', supplier: 'Lights', to: ['not an email'] })], sendFail: true });
+  const r = t.ctx.cueRfpSendTick_();
+  deq([r.sent, r.failed, r.reported], [0, 2, 2]);
+  deq(t.log.rfpSent.map(a => a.status), ['Failed', 'Failed']);
+  assert.ok(/still in your Drafts/.test(t.log.rfpSent[0].note));
+  assert.ok(/No supplier email/.test(t.log.rfpSent[1].note));
+  const u = sandbox({ rfpBoxFail: true }), q = u.ctx.cueRfpSendTick_();
+  assert.ok(/Could not read the RFP Outbox/.test(q.note)); assert.ok(!u.log.gmail.length);
 });
 
 test('RS5 Kiko 08:33Z "i need the rfp sending faster": it runs from its own 1-minute trigger, not the 5-minute resume; a cloud check only reads', () => {
