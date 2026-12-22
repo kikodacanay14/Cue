@@ -428,6 +428,7 @@
     return m ? m[1].trim() : null;
   }
   function batchSend(t, files, ref, box, host, thenDone) {
+    if (!thenDone && (files.length || !batchOf(ref)) && personalOff(t, '', ref)) return send(t, files, '', ref, undefined, box);   // never held in Drive
     var key = bkey(ref), rest = t.replace(BATCH_RE, ' ').replace(/^[\s,.;:!-]+|[\s,;:-]+$/g, '');
     var mine = { who: 'Kiko', text: [t, files.length ? '📎 ' + files.map(function (f) { return f.name; }).join(', ') : ''].filter(Boolean).join('\n'), request_id: ref || '', time: new Date().toISOString(), box: box };
     outbox.push(mine); box.value = ''; if (files.length) pending = []; renderFiles(); renderChat();
@@ -516,7 +517,10 @@
       if (!tagged && /^\s*\/expense(?=\s|$)/i.test(t) && files.length && !files[0].id) return expense(t.replace(/^\s*\/expense\s*/i, '') || 'Record this expense', files, ref, mine);
       if (!tagged && mode !== 'intake' && isExpense(t) && !/^\s*\//.test(t) && !(files[0] && files[0].id)) return expense(t, files, ref, mine);
     }
-    if (files.length && !files[0].id) return upload(t, files, mode, ref, mine);
+    if (files.length && !files[0].id) {
+      if (mine.reply || !personalOff(t, mode, ref)) return upload(t, files, mode, ref, mine);
+      files = files.map(function (f) { return { name: f.name, type: f.type }; });   // names only: Cue refuses it, so nothing goes to Drive
+    }
     var dots = { who: 'Cue', text: '…', request_id: ref, time: '' }; outbox.push(dots); renderChat();
     var mid = agmMid(mine && mine.box, t);   // AGENT-REPLIES-2026-11-14: used only when this goes to an agent (a Reply in the main chat)
     call('cueSend', [t, files, mode, ref, (mine && mine.reply) || '', mid], function (r) {
@@ -695,6 +699,11 @@
     }).filter(function (c) { return /Kiko: /.test(c.text); });
     return { source: claude ? 'Claude' : 'ChatGPT', total: list.length, chats: chats };
   }
+  // PERSONAL-OFF-2026-12-23: the main-chat messages the server answers with "send this to Dot". Same words as CUE_PE_RE_ and
+  // CUE_ADD_PROJECT_RE_ on the server (test PO4 keeps them the same), so the page never uploads a personal receipt first.
+  var PE_RE = /\bpersonal\b[^.\n]{0,40}\b(expenses?|gastos|purchases?|spend|spent|payments?|receipts?|paid|bayad)\b|\b(record|save|log|add)\b[^.\n]{0,40}\bpersonal\b|\bpersonal (na )?gastos\b/i,
+    ADDP_RE = /^(?:please\s+)?(?:add|new|create|start)\s+(?:a\s+)?(?:new\s+)?project\b(?!\s+intake)\s*[:,-]?/i;
+  function personalOff(t, mode, ref) { return !ref && !mode && PE_RE.test(t) && !/^\s*\//.test(t) && !ADDP_RE.test(t.trim()); }
   function isExpense(t) { return EXP_RE.test(t) && !memPaste(t) && !CV_SAY.test(t) && !/\bpersonal\b/i.test(t); }
   function back(mine, t) { var b = mine && mine.box; if (b && !b.value) b.value = t; }
   // An expense: Kiko's line and its files in one call. The files are kept in this page for Approve; nothing is uploaded to Drive.
