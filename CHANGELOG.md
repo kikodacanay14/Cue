@@ -1,5 +1,19 @@
 # Changelog
 
+## Cue 1.28.119: The Email card asks when the person or the email thread is unclear (not deployed)
+
+Ticket BSE-M-1388, scope approval apr-pnd-1388-scope-261223 (Kiko, 23 December 2026), rules CUE-007.2 and CUE-026.2.
+[ASSUMPTION: version 1.28.119 is the next free number; the Release Manager sets the final number with the other waiting builds.]
+- When two contacts fit a name, the name is spelled a little differently, or Cue cannot look the person up, Send stays off. The card
+  lists the people it found (name, email, company) and Kiko picks one, or types the address in To himself.
+- A reply goes into an email thread only when Cue is sure which one. If Kiko's words point to one of several threads, Cue uses it.
+  Otherwise the card lists them (subject, date, who wrote last) with "Send as a new email", and Send stays off until he picks.
+- While Send is off, a line under the buttons says what is missing. "Try again" re-checks after a lookup fails. Older cards are
+  checked again when they open. Picking keeps the text Kiko already edited. Changing the person clears the old thread.
+- Cue checks again on the server when Send is tapped, so a forced send while unclear is refused and nothing is sent.
+- "Save to Gmail drafts" still works while unclear. Replies from New mail, agent drafts, RFQs and follow-ups are unchanged.
+Tests: 1,154/1,154 (20 new in test/features/86-unclear-recipient.js).
+
 ## Cue 1.28.118: Take "Hold uncertain deliveries" out of this release (not deployed)
 
 Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Code review of the six changes

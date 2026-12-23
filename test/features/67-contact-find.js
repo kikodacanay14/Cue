@@ -50,8 +50,11 @@ test('CF5 the AMI Group miss (30 Oct 11:30 Manila): "email Rommel Siena and Arch
   const t = ctSandbox({ talk: mailAsk({ job: 'new', to: 'Rommel Siena and Archie', audience: 'client', about: 'Follow up the eight AMI Group projects', project: '' }) });
   const v = t.ctx.cueRun(t.ctx.cueSend('email Rommel Siena and Archie about the AMI projects', [], '').request_id);
   assert.strictEqual(v.status, 'Needs you', v.error);
-  assert.strictEqual(v.mail.draft.to, 'rommel.siena@amigroup.com.ph, archie.cruz@amigroup.com.ph');
+  // BSE-M-1388: two Archies fit, so only Rommel is in To until Kiko picks one; Send stays off till then
+  assert.strictEqual(v.mail.draft.to, 'rommel.siena@amigroup.com.ph'); assert.ok(!v.mail.gate.ok && /choose who: Archie/.test(v.mail.gate.why), v.mail.gate.why);
   assert.ok(v.notes.some(n => /Rommel Siena: rommel\.siena@amigroup\.com\.ph \(from Canvas P0 Contacts/.test(n) && /Archie: archie\.cruz@amigroup\.com\.ph \(from your Gmail/.test(n)), v.notes.join('|'));
+  const p = t.ctx.cueMailPick(v.id, { person: 1, email: 'archie.cruz@amigroup.com.ph' }, {});
+  assert.strictEqual(p.mail.draft.to, 'rommel.siena@amigroup.com.ph, archie.cruz@amigroup.com.ph'); assert.ok(p.mail.gate.ok, p.mail.gate.why);
   const d = t.ctx.cueApprove(v.id, { send: false }); assert.strictEqual(d.status, 'Done');
   assert.ok(/^To: rommel\.siena@amigroup\.com\.ph, archie\.cruz@amigroup\.com\.ph\r$/m.test(t.log.gmail[0]), 'both in the draft\'s To');
   assert.throws(() => { const x = ctSandbox({ talk: mailAsk({ job: 'new', to: 'Zed Unknown' }) }); const w = x.ctx.cueRun(x.ctx.cueSend('email Zed Unknown', [], '').request_id);

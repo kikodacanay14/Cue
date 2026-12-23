@@ -2128,14 +2128,56 @@
       + (D.sent ? ' · <span class="tag good">sent</span>' : D.made ? ' · <span class="tag warn">in Drafts</span>' : '') + '</div>';
     (r.notes || []).concat(M.note ? [M.note] : []).forEach(function (x) { h += '<div class="small muted" style="margin-top:4px">' + esc(x) + '</div>'; });
     if (M.error) h += '<div class="err">' + esc(M.error) + '</div>';
-    if (waiting) h += '<div class="small" style="margin-top:8px">To <input data-mail-to="' + esc(r.id) + '" value="' + esc(D.to) + '" placeholder="their email address" aria-label="To" style="width:100%"></div>'
+    var G = M.gate || { ok: true, why: '' }, unclear = waiting && !G.ok;
+    var typedOk = unclear && !G.recheck && (!rp || (M.th || {}).ok !== false || !M.th);   // only the person is unclear: a typed To is Kiko's choice   // BSE-M-1388 (CUE-007.2, CUE-026.2, CUE-D07): Send stays off until the person and the email are clear
+    if (waiting) {
+      var W = (M.who || []), mid = esc(r.id);
+      if (W.length && W.every(function (p) { return p.ok; }) && W[0].name) h += '<div class="small" style="margin-top:8px">To ' + esc(W.map(function (p) { return p.name + (p.company ? ', ' + p.company : ''); }).join('; ')) + '</div>';
+      W.forEach(function (p, i) {
+        if (p.ok) return;
+        if (p.why === 'failed') { h += '<div class="small muted" style="margin-top:8px">' + esc(p.reason || ('Cue could not look up ' + p.name + '.')) + '</div>'; return; }
+        if (!(p.choices || []).length) return;
+        h += '<fieldset class="pick"><legend>Who is ' + esc(p.name) + '?</legend>' + (p.why === 'loose' ? '<div class="small muted pk">The name is spelled a little differently. Confirm it is this person.</div>' : '');
+        p.choices.forEach(function (c) { h += '<label class="opt"><input type="radio" name="mw-' + mid + '-' + i + '" data-mail-pick="' + mid + '" data-person="' + i + '" value="' + esc(c.email) + '"><span><span class="nm">' + esc(c.name || p.name) + '</span><span class="dt">' + esc([c.email, c.company].filter(Boolean).join(' · ')) + '</span></span></label>'; });
+        h += '</fieldset>';
+      });
+      var TH = M.th || {};
+      if (!TH.ok && TH.why === 'failed') h += '<div class="small muted" style="margin-top:8px">' + esc(TH.reason || 'Cue could not check Gmail for the email to reply to.') + '</div>';
+      else if (!TH.ok && (TH.why === 'many' || TH.why === 'none')) {
+        h += '<fieldset class="pick"><legend>' + (TH.why === 'none' ? 'Cue found no email with this person.' : 'Which email is this a reply to?') + '</legend>';
+        (TH.choices || []).forEach(function (c) { h += '<label class="opt"><input type="radio" name="mt-' + mid + '" data-mail-pick="' + mid + '" data-thread="' + esc(c.id) + '"><span><span class="nm">' + esc(c.subject || '(no subject)') + '</span><span class="dt">' + esc(c.date + ' · last from ' + c.from) + '</span></span></label>'; });
+        h += '<label class="opt"><input type="radio" name="mt-' + mid + '" data-mail-pick="' + mid + '" data-thread="new"><span><span class="nm">Send as a new email</span></span></label></fieldset>';
+      }
+      h += '<div class="small" style="margin-top:8px">To <input data-mail-to="' + esc(r.id) + '" value="' + esc(D.to) + '" placeholder="their email address" aria-label="To" style="width:100%"></div>'
       + '<div class="small" style="margin-top:6px">Subject <input data-mail-subject="' + esc(r.id) + '" value="' + esc(D.subject) + '" aria-label="Subject" style="width:100%"' + (T ? ' disabled' : '') + '></div>'
       + '<textarea class="mail" data-mail-body="' + esc(r.id) + '" aria-label="Email text">' + esc(D.body) + '</textarea>';
+    }
     else h += '<div class="small" style="margin-top:8px"><b>To</b> ' + esc(D.to || '(blank)') + ' · <b>Subject</b> ' + esc(D.subject) + '</div><pre style="margin-top:8px">' + esc(D.body) + '</pre>';
-    if (r.status === 'Needs you') h += '<div class="actions"><button class="btn" data-act="mail-send" data-id="' + esc(r.id) + '">' + (D.made ? 'Send it now' : rp ? 'Send reply' : 'Approve and send') + '</button>'
-      + (D.made ? '' : '<button class="btn ghost" data-act="mail-draft" data-id="' + esc(r.id) + '">Save to Gmail drafts</button><button class="btn bad" data-act="reject" data-id="' + esc(r.id) + '">Close</button>') + '</div>';
+    if (r.status === 'Needs you') h += '<div class="actions"><button class="btn" data-act="mail-send" data-id="' + esc(r.id) + '"' + (unclear ? ' disabled aria-describedby="mail-why-' + esc(r.id) + '"' : '') + '>' + (D.made ? 'Send it now' : rp ? 'Send reply' : 'Approve and send') + '</button>'
+      + (D.made ? '' : '<button class="btn ghost" data-act="mail-draft" data-id="' + esc(r.id) + '">Save to Gmail drafts</button><button class="btn bad" data-act="reject" data-id="' + esc(r.id) + '">Close</button>') + '</div>'
+      + (unclear ? '<div class="why" id="mail-why-' + esc(r.id) + '"' + (typedOk ? ' data-typed-ok' : '') + '>' + esc(G.why) + '</div>'
+        + (/look up|check Gmail|checks who/.test(G.why) ? '<div class="actions"><button class="btn ghost" data-act="mail-recheck" data-id="' + esc(r.id) + '">Try again</button></div>' : '') : '');
+    if (unclear && G.recheck && !mailRechecked[r.id]) { mailRechecked[r.id] = 1; setTimeout(function () { mailPick(r.id, { retry: true }); }, 0); }   // a card made before BSE-M-1388: check it once when it opens
     return h + metricLine(r) + '</div>';
   }
+  // BSE-M-1388: a pick or a recheck goes to the server with the text Kiko already edited, so his edits stay
+  var mailRechecked = {};
+  function mailPick(id, pick) {
+    var q = function (k) { var x = document.querySelector('[data-mail-' + k + '="' + id + '"]'); return x ? x.value : undefined; };
+    var ed = { body: q('body'), subject: q('subject') };
+    call('cueMailPick', [id, pick, ed], function () { refresh(); }, function (e) { alertErr(e, id); refresh(); });
+  }
+  document.addEventListener('change', function (e) {
+    var x = e.target; if (!x || !x.getAttribute || !x.hasAttribute('data-mail-pick')) return;
+    var id = x.getAttribute('data-mail-pick'), th = x.getAttribute('data-thread');
+    mailPick(id, th != null ? { thread: th } : { person: +x.getAttribute('data-person'), email: x.value });
+  });
+  document.addEventListener('input', function (e) {   // typing an address in To is Kiko choosing the person: Send turns on (the server checks again)
+    var x = e.target; if (!x || !x.getAttribute || !x.hasAttribute('data-mail-to')) return;
+    var id = x.getAttribute('data-mail-to'), b = document.querySelector('button[data-act="mail-send"][data-id="' + id + '"]'), w = document.getElementById('mail-why-' + id);
+    if (!b || !w || !w.hasAttribute('data-typed-ok')) return;
+    var typed = x.value.trim() && x.value !== x.defaultValue; b.disabled = !typed; w.hidden = !!typed;
+  });
   // Kiko 14:26Z: Canvas has a project that looks the same (name, account and event date). Cue asks before doing anything.
   function sameCardHtml(r) {
     var waiting = r.status === 'Needs you', h = '<div class="card"><b>Is this the same project?</b>'
@@ -3025,6 +3067,7 @@
             b.disabled = true; running[id] = 1; schedule(); call('cueApprove', [id, { send: sk, to: sto }], done, fail);
           });
         }
+        if (act === 'mail-recheck') { b.disabled = true; return mailPick(id, { retry: true }); }
         if (act === 'mail-send' || act === 'mail-draft') {
           var mv = function (k) { var x = scope.querySelector('[data-mail-' + k + '="' + id + '"]'); return x ? x.value : null; };
           var ed = { to: mv('to'), subject: mv('subject'), body: mv('body'), send: act === 'mail-send' };

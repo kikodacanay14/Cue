@@ -29,7 +29,8 @@ test('M2 with a style guide: the draft call carries the supplier guide and its s
 test('M3 no thread and no address: a new email with To blank; send needs an address, Save to drafts works; Close saves nothing', () => {
   const t = mailRun({ e: { to: 'Nobody Here', job: 'reply' } }), M = t.v.mail;
   assert.strictEqual(t.v.status, 'Needs you'); assert.strictEqual(M.thread, null); assert.strictEqual(M.draft.to, '');
-  assert.ok(t.v.notes.some(n => /no email thread/.test(n)) && t.v.notes.some(n => /email address/.test(n)));
+  assert.ok(t.v.notes.some(n => /email address/.test(n)) && !t.v.notes.some(n => /so this is a new email/.test(n)), t.v.notes.join('|'));
+  assert.ok(!M.gate.ok && /Send is off until (you type Nobody Here's email address in To|Cue can look up Nobody Here)/.test(M.gate.why), M.gate.why);   // BSE-M-1388
   assert.throws(() => t.ctx.cueApprove(t.id, { send: true }), /email address in To/);
   const d = t.ctx.cueApprove(t.id, { to: '', subject: 'Hello\nBcc: x@y.z', body: 'Hi', send: false }); assert.strictEqual(d.status, 'Done');
   assert.strictEqual(t.log.gmail.length, 1); assert.ok(!/^Bcc:/m.test(t.log.gmail[0]) && !t.log.sent, 'no header injection, nothing sent');

@@ -953,6 +953,8 @@ function cueSupplierSaved(id, edits) { cueOwner_(); return cueView_(cueSupplierS
 function cueCancelIntake(id, pid) { cueOwner_(); return cueView_(cuePhCancel_(id, pid || '')); }
 function cueRescan(id, note) { cueOwner_(); return cueView_(cuePhRescan_(id, note)); }
 function cueRfqPick(id, sel) { cueOwner_(); return cueView_(cuePhPickSave_(id, sel || {})); }
+/** BSE-M-1388: the Email card's choices (who, which email, try again). Nothing is drafted or sent here. */
+function cueMailPick(id, pick, edits) { cueOwner_(); return cueView_(cueMailPick_(String(id || ''), pick || {}, edits || {})); }
 function cueRfq(id, i, act, edit) { cueOwner_(); return cueView_(cuePhRfq_(id, i, act, edit || null)); 
 }
 /** Kiko says the project Canvas matched is not this one: run the request as a new project intake (costing and RFQs). */

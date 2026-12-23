@@ -3,8 +3,8 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 89 server files, 1775 top-level names, 45 task kinds, 36 word checks before the
-chat call, 19 background jobs in the 5-minute trigger, 121 page-to-server functions, 99 bridge actions in the Canvas bridge copy.
+Counts: 89 server files, 1784 top-level names, 45 task kinds, 36 word checks before the
+chat call, 19 background jobs in the 5-minute trigger, 122 page-to-server functions, 99 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
 
@@ -198,7 +198,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueJobs.gs` | `number` | Job Runs | 0 | 0 | 6 | 19 |
 | `CueLive.gs` |  |  | 0 | 0 | 2 | 2 |
 | `CueLookup.gs` | `description`, `from`, `number` |  | 0 | 0 | 2 | 5 |
-| `CueMail.gs` | `subject` | Requests | 1 | 0 | 2 | 6 |
+| `CueMail.gs` | `from`, `subject` | Requests | 1 | 0 | 2 | 6 |
 | `CueMailAlerts.gs` | `from`, `subject` |  | 0 | 0 | 2 | 6 |
 | `CueMailChat.gs` | `phone` | Requests | 0 | 1 | 3 | 9 |
 | `CueMailTypes.gs` |  | Triage rules, Triage types | 0 | 0 | 4 | 4 |
@@ -304,13 +304,12 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueStyleBody_` | `CueStyle.gs` | 5 |
 | `cueStyleSignOff_` | `CueStyle.gs` | 5 |
 | `cueTaskName_` | `Cue.gs` | 5 |
-| `cueTerm_` | `CueText.gs` | 5 |
 
 ## 6. What the page calls
 
 Server functions `Index.html` calls, by the file that holds them.
 
-- `Cue.gs`: `cueApprove`, `cueAsNew`, `cueCancelIntake`, `cueCloseTask`, `cueDrafts`, `cueFixAccess`, `cueFolders`, `cueReject`, `cueReopen`, `cueRescan`, `cueRetry`, `cueRfq`, `cueRfqPick`, `cueRun`, `cueSameAnswer`, `cueSeen`, `cueSend`, `cueState`, `cueStreamPrefsSave`, `cueSupplierCanvas`, `cueSupplierSaved`
+- `Cue.gs`: `cueApprove`, `cueAsNew`, `cueCancelIntake`, `cueCloseTask`, `cueDrafts`, `cueFixAccess`, `cueFolders`, `cueMailPick`, `cueReject`, `cueReopen`, `cueRescan`, `cueRetry`, `cueRfq`, `cueRfqPick`, `cueRun`, `cueSameAnswer`, `cueSeen`, `cueSend`, `cueState`, `cueStreamPrefsSave`, `cueSupplierCanvas`, `cueSupplierSaved`
 - `CueAccred.gs`: `cueAcDone`
 - `CueAdmin.gs`: `cueAdminChasers`, `cueAdminLog`, `cueAdminRelnotes`, `cueAdminTriage`, `cueAdminTriageDel`
 - `CueAdminCanvas.gs`: `cueAdminCanvasChaseSend`, `cueAdminCanvasChasers`, `cueAdminSnBoard`, `cueAdminSnItems`, `cueAdminSnPrepare`, `cueAdminSnSend`
