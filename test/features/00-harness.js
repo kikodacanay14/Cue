@@ -542,6 +542,17 @@ function sandbox(o = {}) {
     if (u.indexOf('gmail.googleapis.com/gmail/v1/users/me/history?') >= 0) { (log.history = log.history || []).push(u);   // New mail: what changed since startHistoryId
       if (o.historyGone) return resp(404, { error: { code: 404, message: 'Requested entity was not found.' } });
       const h = typeof o.history === 'function' ? o.history(u) : o.history || {}; return resp(200, Object.assign({ historyId: o.historyId || '500' }, h)); }
+    // BSE-M-1385: a Cue draft's state. Drafts are there unless o.draftGone names them; { sent: true, ms } means Kiko sent it from
+    // Gmail (its message 'm-<draft id>' is then SENT). o.draftGetFail answers 500.
+    if (/gmail\/v1\/users\/me\/drafts\/[^/?]+\?format=minimal/.test(u) && (req.method || 'get') === 'get') {
+      const id = decodeURIComponent(u.split('/drafts/')[1].split('?')[0]); (log.draftGet = log.draftGet || []).push(id);
+      if (o.draftGetFail) return resp(500, {});
+      return (o.draftGone || {})[id] ? resp(404, { error: { code: 404 } }) : resp(200, { id, message: { id: 'm-' + id } });
+    }
+    if (/gmail\/v1\/users\/me\/messages\/m-[^/?]+\?format=minimal/.test(u)) {
+      const id = decodeURIComponent(u.split('/messages/m-')[1].split('?')[0]), g = (o.draftGone || {})[id];
+      return g && g.sent ? resp(200, { id: 'm-' + id, labelIds: ['SENT'], internalDate: String(g.ms) }) : resp(404, { error: { code: 404 } });
+    }
     if (u.indexOf('gmail.googleapis.com') >= 0 && (req.method || 'get') === 'get') { const r = inboxRoute(o.inbox || [], u, log); if (r) return r; }   // an empty inbox unless a test gives one
     if (o.award && u.indexOf('gmail.googleapis.com/gmail/v1/users/me/threads/') >= 0) {   // CE award chasers: thread headers (their own thread format)
       const id = decodeURIComponent(u.split('/threads/')[1].split('?')[0]), th = (o.threads || {})[id];
@@ -579,6 +590,7 @@ function sandbox(o = {}) {
     }
     if (u.indexOf('/drafts/send') >= 0) {
       log.sent = log.sent || []; log.sent.push(JSON.parse(req.payload).id);
+      if (o.sendCode && log.sent.length === 1) return resp(o.sendCode, { error: { code: o.sendCode, message: o.sendWhy || 'Bad request' } });
       return (o.sendFail && log.sent.length === 1) ? resp(500, {}) : resp(200, { id: 'sent' + log.sent.length + 'abcdef', threadId: 'thr' + log.sent.length + 'abcdef' });
     }
     if (u.indexOf('gmail.googleapis.com') >= 0) {

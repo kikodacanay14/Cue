@@ -1,5 +1,20 @@
 # Changelog
 
+## Cue 1.28.120: A chaser counts only when the email really went out (not deployed)
+
+BSE-M-1385. Scope approved by Kiko on 23 December 2026, 1:44 PM Manila (apr-pnd-1385-scope-261223, draft 5).
+- Only an email with a sent receipt adds 1 to a line's chase count and moves its next date. Making, keeping, editing, deleting or
+  cancelling a draft changes neither, so Drafts only and Cancel no longer count.
+- A draft Kiko sends from Gmail is counted once, on the day Gmail says it was sent. A line whose draft was not sent stays
+  due and reuses that draft ("in Drafts", "Draft already in your Gmail, not sent yet. Not counted until it goes out.", Open draft in
+  Gmail).
+- When Gmail gives no clear answer, the line is not counted and never sent again: a red Check Gmail label, a note with the time it
+  was tried and Open Gmail Sent. A clear Gmail refusal is shown as failed with Gmail's reason, is not counted and is not resent.
+- Payment chasers go from the info@ mailbox through Canvas: their lines say so, have no Gmail buttons, and count only on Canvas's
+  sent receipt.
+- Saved counts and dates are not changed. Card buttons are 44 px high on phones.
+Tests: 1,150/1,150 (new file test/features/92-count-only-sent.js; S4, S7 and A8 updated to the new rule).
+
 ## Cue 1.28.118: Take "Hold uncertain deliveries" out of this release (not deployed)
 
 Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Code review of the six changes

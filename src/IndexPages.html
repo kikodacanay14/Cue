@@ -87,8 +87,8 @@
     kinds.forEach(function (k, ki) {
       h += '<details class="sec" data-swfold="' + esc(r.id + '|' + k) + '"' + swFold(r.id + '|' + k, ki === 0) + '><summary>' + esc(k) + ' (' + by[k].length + ')</summary>';
       by[k].forEach(function (it) {
-        var dim = it.removed ? ';opacity:.5' : '', state = it.sent ? '<span class="tag good">sent</span>' : it.made ? '<span class="tag warn">in Drafts</span>' : '';
-        var fk = r.id + '|' + it.key, tick = waiting && !it.no_email && !it.removed && !it.tap;
+        var dim = it.removed ? ';opacity:.5' : '', state = it.sent ? '<span class="tag good">sent</span>' : it.unsure ? '<span class="tag crit">Check Gmail</span>' : it.failed && it.error ? '<span class="tag crit">failed</span>' : it.made ? '<span class="tag warn">in Drafts</span>' : '';   // BSE-M-1385
+        var fk = r.id + '|' + it.key, tick = waiting && !it.no_email && !it.removed && !it.tap && !it.unsure;
         // Folded: the line's name, its tags and a short note (the who for chasers without one). The tick stays on the row.
         h += '<details class="card swl" style="margin:8px 0 0;background:var(--input)' + dim + '" data-swfold="' + esc(fk) + '"' + swFold(fk, false) + '><summary>'
           + (tick ? '<input type="checkbox" data-sk="' + esc(r.id) + '" value="' + esc(it.key) + '"' + (it.selected ? ' checked' : '') + ' aria-label="Include ' + esc(it.project || it.who || 'this line') + ' in the send">' : it.removed ? '<span>–</span>' : it.sent || it.made ? '<span>✓</span>' : '')
@@ -102,7 +102,15 @@
           + (it.removed ? ' · ' + (it.kind === 'inbox' ? (it.removed === 'mute' ? 'sender muted' : 'done') : it.removed === 'mute' ? 'stopped chasing' : 'skipped today') : '')).replace(/^ · /, '') + '</span></span></div>';
         if ((it.skipped || []).length) h += '<details><summary class="small">' + esc(it.summary || it.skipped.length + ' skipped') + '</summary><ul class="small" style="margin:6px 0 0;padding-left:18px">'
           + it.skipped.map(function (x) { return '<li><b>' + esc(x.who || x.sender) + '</b> ' + esc(x.subject) + ' <span class="muted">' + esc(x.why) + '</span></li>'; }).join('') + '</ul></details>';
-        if (it.task_id) h += '<div class="actions"><button class="btn ghost" data-open-task="' + esc(it.task_id) + '">Open task</button></div>';
+        // BSE-M-1385: a draft already in Gmail keeps its own words; a send with no clear answer is not counted and never sent again.
+        var lnk = function (href, t) { return '<a class="btn ghost" href="' + esc(href) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">' + t + '</a>'; };
+        if (it.unsure) h += '<div class="small" style="margin-top:6px">Tried to send at ' + esc(new Date(new Date(it.unsure).getTime() + 8 * 3600000).toISOString().replace('T', ' ').slice(0, 16)) + ' but got no clear answer. Not counted. Cue won\'t send it again.'
+            + (it.mailbox ? ' Check the ' + esc(it.mailbox) + ' mailbox\'s Sent folder.' : '') + '</div>' + (it.mailbox ? '' : '<div class="actions swst">' + lnk('https://mail.google.com/mail/u/0/#sent', 'Open Gmail Sent') + '</div>');
+        else if (it.reused && !it.sent) h += '<div class="small" style="margin-top:6px">Draft already in your Gmail, not sent yet. Not counted until it goes out.</div>'
+            + '<div class="actions swst">' + lnk('https://mail.google.com/mail/u/0/#drafts' + (it.draft_msg ? '?compose=' + encodeURIComponent(it.draft_msg) : ''), 'Open draft in Gmail') + '</div>';
+        else if (it.mailbox && !it.no_email) h += '<div class="small muted" style="margin-top:6px">Goes from the ' + esc(it.mailbox) + ' mailbox, not your Gmail.</div>';
+        if (it.unsure || (it.reused && !it.sent)) {}
+        else if (it.task_id) h += '<div class="actions"><button class="btn ghost" data-open-task="' + esc(it.task_id) + '">Open task</button></div>';
         else if (!it.no_email) h += (it.tap ? tapLive && !it.sent : waiting) && !it.removed ? '<textarea class="mail" data-sb="' + esc(r.id) + '" data-k="' + esc(it.key) + '" aria-label="Email to ' + esc(it.who) + '">' + esc(it.body) + '</textarea>'
             + (it.tap ? '<div class="small muted" style="margin-top:4px">' + (it.picked ? (it.tailored ? 'Tailored to their latest email. ' : '') + 'Goes only when you press Send.' : 'Sends from your Gmail, in the CE thread, only when you tap Send follow-up.') + '</div>' : '')
           : '<details><summary class="small">Email</summary><pre style="margin-top:8px">' + esc(it.body) + '</pre></details>';
