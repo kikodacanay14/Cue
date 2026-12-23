@@ -816,4 +816,16 @@
     body.cue-stream #msgs > .msg :is(td,th), body.cue-stream #tmsgs > .msg :is(td,th) { word-break:normal; overflow-wrap:normal; min-width:7ch; }
     #stream-tools { gap:4px; }
   }
+  /* BSE-M-1388: choices on the Email card when the person or the email thread is unclear (mockups 23 Dec 2026) */
+  .pick { border:0; margin:10px 0 0; padding:0; min-width:0; }
+  .pick legend { font:700 14px/1.4 var(--font); color:var(--text); padding:0; }
+  .pick .pk { margin:2px 0 0; }
+  .pick .opt { display:flex; gap:10px; align-items:center; min-height:44px; box-sizing:border-box; padding:8px 12px; margin-top:6px; border:1px solid var(--line2); border-radius:6px; background:var(--input); cursor:pointer; }
+  .pick .opt input { width:18px; height:18px; margin:0; flex:none; accent-color:var(--act); }
+  .pick .opt:has(input:checked) { border-color:var(--act); background:var(--soft); }
+  .pick .opt .nm { display:block; font-size:14px; font-weight:700; color:var(--text); }
+  .pick .opt .dt { display:block; font-size:13px; font-weight:400; color:var(--muted); overflow-wrap:anywhere; }
+  .why { font-size:13px; color:var(--muted); margin-top:8px; text-align:right; }
+  .why[hidden] { display:none; }
+  @media (max-width:640px) { .card .actions .btn { min-height:44px; padding:0 16px; font-size:14px; } }
 </style>
