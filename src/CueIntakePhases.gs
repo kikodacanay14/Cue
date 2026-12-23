@@ -475,7 +475,17 @@ function cuePhRfq_(id, i, act, edit) {
     q.busy_until = cueNow_() + 120000; cueSave_(L.sh, L.row, L.s);
     return L;
   });
-  const s = L.s, q = s.proposal.rfqs[Number(i)], sup = (q.suppliers || [])[0] || {};
+  const s = L.s, q = s.proposal.rfqs[Number(i)], sup = (q.suppliers || [])[0] || {}, name = x => cueName_(((x.suppliers || [])[0] || {}).name);
+  // BSE-M-1392 (QA FAIL 23 Dec 2026, two RFQs sent within 2 seconds): every save after the first reads the intake again under the lock
+  // and puts back only this RFQ, so another RFQ's result, a Reject or a Close saved meanwhile stays. A redraft can move the list, hence the name.
+  const keep = more => cueLocked_(() => {
+    const N = cueLoad_(id), list = N.s.proposal.rfqs, mine = x => !!x && name(x) === name(q);
+    const at = mine(list[Number(i)]) ? Number(i) : list.findIndex(mine);
+    if (at < 0) list.push(q); else list[at] = q;
+    if (more) more(N.s);
+    cueSave_(N.sh, N.row, N.s);
+    return N.s;
+  });
   try {
     if (edit) {
       if (edit.subject != null) q.subject = cueStr_(String(edit.subject).replace(/[\r\n]+/g, ' '), 200).trim() || q.subject;
@@ -488,13 +498,14 @@ function cuePhRfq_(id, i, act, edit) {
       if (act === 'send') {
         // Keep the reservation on the original RFQ even after its short busy lease expires.
         cueLocked_(() => {
-          const current = cueLoad_(id).s.proposal.rfqs[Number(i)];
+          const N = cueLoad_(id), current = N.s.proposal.rfqs[Number(i)] || {};
           if (P.getProperty(guard) || current.delivery_pending || current.state !== q.state || current.busy_until !== q.busy_until)
             throw new Error('RFQ changed. Reopen it before continuing.');
           q.delivery_pending = true;
           q.error = 'RFQ delivery uncertain. Check Gmail Sent before taking any further action.';
           P.setProperty(guard, String(q.draft_id));
-          cueSave_(L.sh, L.row, s);
+          N.s.proposal.rfqs[Number(i)] = q;
+          cueSave_(N.sh, N.row, N.s);
         });
         q.sent_id = cueGmailSend_(q.draft_id);
         q.sent_at = new Date(cueNow_()).toISOString();
@@ -507,20 +518,23 @@ function cuePhRfq_(id, i, act, edit) {
     if (/^RFQ changed/.test(e.message)) throw e;
     const refused = !!q.delivery_pending;   // BSE-M-1392: Gmail clearly refused, so nothing went and the RFQ can be sent again
     delete q.delivery_pending;
-    q.error = cueStr_((e && e.message) || e, 300); delete q.busy_until; cueSave_(L.sh, L.row, s);
+    q.error = cueStr_((e && e.message) || e, 300); delete q.busy_until; keep();
     if (refused) P.deleteProperty(guard);
     throw e; }
   delete q.busy_until;
+  let note = '';
   try {   // Canvas's record of it; a failure here never undoes the email
     cueBridge_(s, 'intake_log_rfqs', { request_id: s.id, rfqs: [{ supplier: cueStr_(sup.name || 'Supplier', 200), email: cueStr_(sup.email, 200), keys: q.keys.slice(0, 40),
       subject: cueStr_(q.subject, 200), state: q.state, gmail_id: cueStr_(q.sent_id || q.draft_id || '', 100) }] });
     q.logged = true;
-  } catch (e) { q.logged = false; s.notes.push('Canvas did not record the RFQ to ' + (sup.name || 'a supplier') + ': ' + cueStr_((e && e.message) || e, 200)); }
+  } catch (e) { q.logged = false; note = 'Canvas did not record the RFQ to ' + (sup.name || 'a supplier') + ': ' + cueStr_((e && e.message) || e, 200); }
   cueChat_('Cue', 'RFQ to ' + (sup.name || 'the supplier') + ': ' + (q.state === 'sent' ? 'sent from your Gmail' : q.state === 'draft' ? 'saved in your Gmail Drafts' : 'cancelled') + '.', s.id);
-  if (!s.proposal.rfqs.some(x => x.state === 'open')) cuePhDone_(s, '');
-  cueSave_(L.sh, L.row, s);
-  if (act === 'send') { SpreadsheetApp.flush(); P.deleteProperty(guard); }
-  return s;
+  const now = keep(n => {
+    if (note) n.notes.push(note);
+    if (n.status === 'Needs you' && !n.proposal.rfqs.some(x => x.state === 'open')) cuePhDone_(n, '');
+  });
+  if (act === 'send') P.deleteProperty(guard);   // keep() flushed the sheet
+  return now;
 }
 
 /** Rescan (phase 2): Claude reads the requirements again, with Kiko's note when there is one. Same card, nothing written. */

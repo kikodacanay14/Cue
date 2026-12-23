@@ -1,5 +1,15 @@
 # Changelog
 
+## Cue BSE-M-1392: two RFQs sent together no longer undo each other (not deployed)
+
+BSE-M-1392, 23 December 2026. Kiko: "Fix Cue double-send now". Goes on top of the block below (#572), which failed QA on this one point:
+two RFQs of one intake sent within about 2 seconds both went out, but the second showed as open again and could be emailed twice.
+- Cause: each RFQ button saved the whole intake from the copy it read when it was tapped, over whatever another button had saved since.
+- Now each save reads the intake again and changes only its own RFQ. This covers Send, Save as draft and Cancel, and refused and
+  unclear sends. An intake rejected or closed during a send also stays that way.
+- Live Version 337 has the same fault until this is released.
+Tests: `node test/cue.test.js` 1,168 passed (9 new in test/features/99-rfq-overlap.js, all failing before the change). Synthetic data only.
+
 ## Cue BSE-M-1392: hold only unclear sends, never block the queue, alert once (not deployed)
 
 BSE-M-1392, 23 December 2026. Brings the hold for unclear deliveries back on top of 1.28.118 (live Version 337), with the
