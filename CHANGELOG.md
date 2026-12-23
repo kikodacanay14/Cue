@@ -1,11 +1,37 @@
 # Changelog
 
-## Cue 1.28.115: Hold uncertain deliveries for review (not deployed)
+## Cue 1.28.118: Take "Hold uncertain deliveries" out of this release (not deployed)
 
-BSE-M-1392, Dec 19 2026. Kiko requested automatic correction of confirmed defects.
-Reserve queued Gmail sends, intake RFQs and Messenger signing documents before submission.
-Retry only the Canvas report when a valid receipt survives. Retain uncertain reservations for review.
-1,145 isolated tests passed. Production verification remains pending.
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Code review of the six changes
+waiting to go live failed #563 (1.28.115, BSE-M-1392), so this puts back the code from before it and lets the other changes ship.
+- The review found that a refused supplier request stays stuck, a crew member can get the same Messenger text every 15 minutes, a
+  refused payment request is not reported to Canvas, and ten held items block every later one.
+- #563 never went live, so nothing changes for anyone using Cue today. BSE-M-1392 stays open: a send that fails halfway can still go
+  out twice, as it can now. The corrected version comes after this release.
+Tests: 1,134/1,134 (the ones #563 added or changed go back with it).
+
+## Cue 1.28.117: Keep outside text out of formulas, and say what manual intake needs (not deployed)
+
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Follow-up to #555 and #561, which
+ship in the same release.
+- #555 made text that starts with `=`, `+`, `-` or `@` stay text in the request, chat, email, Messenger and bid logs. The same rule now
+  covers the other tabs that hold text from people, websites or AI: Request more details on a bid, PhilGEPS notices, Prospects,
+  ChatGPT findings, the team inbox tabs, Canvas edits (so Undo puts back the exact old value), Flagged, Chase log, Memory and Style.
+- #561: `@manual intake` uses that same rule for the file name and note (it only covered `=`). The README names its two settings.
+- `@manual intake` needs a live test before anyone relies on it. The receipts spreadsheet holds two tries from 1 December: Gmail refused
+  one with `HTTP 403 insufficientPermissions` and the other was never confirmed.
+Tests: 1,149/1,149 (4 new, test/features/99-literal-cells.js and 99-manual-intake.js). Not yet checked in a real spreadsheet.
+
+## Cue 1.28.116: Ask GPT with a model OpenAI still runs (not deployed)
+
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Bug, P2.
+OpenAI shut down `gpt-5-mini`, Cue's default GPT model. Every GPT call has failed since 12 December with
+`HTTP 404 The model gpt-5-mini has been deprecated` (AI Runs tab): bid search, daily personal spending, prospect follow-ups, the
+weekday records reviews, Ask Cue on GPT and the ChatGPT Account Manager daily note. The key itself was accepted.
+- The model is now `gpt-6.1-terra`, OpenAI's listed replacement. A saved `OPENAI_MODEL` that still names `gpt-5-mini` is passed over.
+- Its price (US$1 in, US$5 out per million tokens) is in the AI usage and cost table. At the 12 Nov to 11 Dec token counts that is
+  about US$5 a month, up from about US$1.60, before web searches.
+Tests: 1,147/1,147 (2 new, test/features/99-gpt-model-retired.js). No live GPT call has been made with the new model yet.
 
 ## Cue 1.28.114: Paid request fix and bank change cards (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
 

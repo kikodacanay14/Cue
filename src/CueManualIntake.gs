@@ -41,9 +41,8 @@ function cueLiveManualIntake_(p) {
       if (row[7] !== p.digest) throw new Error('Existing manual intake has a different original document.');
       return {sheet, state:row[0], result:row[5], messageId:row[6]};
     }
-    const literal = s => s.startsWith('=') ? "'" + s : s;
     sheet.getRange('G1:H1').setNumberFormat('@');
-    sheet.getRange('A1:H1').setValues([['prepared',literal(p.name),literal(p.mime),p.bytes.length,literal(p.note),'','',p.digest]]);
+    sheet.getRange('A1:H1').setValues([['prepared',cueLiteralCell_(p.name),p.mime,p.bytes.length,cueLiteralCell_(p.note),'','',p.digest]]);
     SpreadsheetApp.flush();
     return {sheet, state:'prepared'};
   });
