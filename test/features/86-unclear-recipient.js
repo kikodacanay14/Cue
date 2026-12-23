@@ -106,3 +106,13 @@ test('UR14 the card at 375, 768 and 1280 px: choice rows at least 44 px, card bu
   assert.ok(/\.pick \.opt \{[^}]*min-height:44px/.test(css), 'choice rows'); assert.ok(/@media \(max-width:640px\) \{ \.card \.actions \.btn \{ min-height:44px/.test(css), 'phone buttons');
   assert.ok(/\.why \{[^}]*font-size:13px/.test(css));
 });
+test('UR21 with main\'s Gmail refusal rule (BSE-M-1392): the unclear-send block still holds, and a clear send that Gmail refuses can be sent once more', () => {
+  const t = urRun('Archie', { job: 'new' }, { sendFail: 403 });
+  assert.throws(() => t.ctx.cueApprove(t.id, { send: true }), /Type their email address in To first/);
+  urNothing(t);
+  t.ctx.cueMailPick(t.id, { person: 0, email: 'archie@other.example' }, {});
+  const r = t.ctx.cueApprove(t.id, { to: 'archie@other.example', send: true });
+  assert.strictEqual(r.status, 'Needs you'); assert.ok(/HTTP 403/.test(r.mail.error), r.mail.error); assert.strictEqual(t.log.sent.length, 1);
+  const d = t.ctx.cueApprove(t.id, { to: 'archie@other.example', send: true });
+  assert.strictEqual(d.status, 'Done'); deq(t.log.sent, [t.log.sent[0], t.log.sent[0]], 'the same draft, sent once after the refusal');
+});
