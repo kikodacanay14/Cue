@@ -1,5 +1,16 @@
 # Changelog
 
+## Cue BSE-M-1392 correction: report clear refusals, never repeat a Messenger line (not deployed)
+
+BSE-M-1392, 23 Dec 2026. Corrects the 1.28.115 hold after the senior review (23 Dec 2:23 AM Manila) and the QA fail (6:02 AM
+Manila): "The corrected fix must hold only unclear results, report clear refusals, and not repeat a text that already went."
+- Gmail sends (queued RFPs and intake RFQs): a 4xx answer (except 408) means Gmail refused and sent nothing. The RFP is reported
+  to Canvas as Failed with Gmail's reason; the RFQ shows the reason and can be sent again. 5xx, timeouts and a reply without a
+  message id stay held for review, as before.
+- Messenger signing papers: when the line went but Meta refused both the picture and the button card, Cue remembers the line.
+  Later ticks send only the button card, under the paper's name, so the crew member never gets the same line twice.
+Tests: 1151/1151 (6 new, test/features/99-delivery-refusal.js). Not deployed; production verification pending.
+
 ## Cue 1.28.115: Hold uncertain deliveries for review (not deployed)
 
 BSE-M-1392, Dec 19 2026. Kiko requested automatic correction of confirmed defects.

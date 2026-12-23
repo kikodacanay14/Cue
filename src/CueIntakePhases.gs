@@ -503,9 +503,13 @@ function cuePhRfq_(id, i, act, edit) {
     }
     q.state = act === 'send' ? 'sent' : act === 'draft' ? 'draft' : 'cancelled'; q.error = '';
   } catch (e) {
-    if (q.delivery_pending) throw new Error(q.error);
+    if (q.delivery_pending && !(e && e.refused)) throw new Error(q.error);
     if (/^RFQ changed/.test(e.message)) throw e;
-    q.error = cueStr_((e && e.message) || e, 300); delete q.busy_until; cueSave_(L.sh, L.row, s); throw e; }
+    const refused = !!q.delivery_pending;   // BSE-M-1392: Gmail clearly refused, so nothing went and the RFQ can be sent again
+    delete q.delivery_pending;
+    q.error = cueStr_((e && e.message) || e, 300); delete q.busy_until; cueSave_(L.sh, L.row, s);
+    if (refused) P.deleteProperty(guard);
+    throw e; }
   delete q.busy_until;
   try {   // Canvas's record of it; a failure here never undoes the email
     cueBridge_(s, 'intake_log_rfqs', { request_id: s.id, rfqs: [{ supplier: cueStr_(sup.name || 'Supplier', 200), email: cueStr_(sup.email, 200), keys: q.keys.slice(0, 40),

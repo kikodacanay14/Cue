@@ -30,8 +30,11 @@ function cueMsgrDocLine_(d) {
   const first = String(d.name || '').trim().split(/\s+/)[0] || 'Hi';
   return first + ', your ' + d.doc + ' for ' + String(d.project || 'your event').trim() + ' is ready to sign. The link works for 30 days. It\'s also in your email.';
 }
-function cueMsgrDocSend_(s, d) {
+function cueMsgrDocSend_(s, d, lineSent) {
   const btn = [['View and sign ' + d.doc, d.sign_link]];
+  /* BSE-M-1392 (QA FAIL 23 Dec 2026: "not repeat a text that already went"): an earlier tick sent the line but Meta refused
+   * the picture and the button card, so only the button goes now, under the paper's name. [ASSUMPTION: title-only text.] */
+  if (lineSent) return cueMsgrSend_(d.messenger_id, CUE_MSGR_.doc[d.doc] || d.doc, btn);
   const card = () => cueMsgrSend_(d.messenger_id, (CUE_MSGR_.doc[d.doc] || d.doc) + '\n' + cueMsgrDocLine_(d), btn);
   let id = '';
   try {
@@ -44,7 +47,11 @@ function cueMsgrDocSend_(s, d) {
   const token = PropertiesService.getScriptProperties().getProperty('MSGR_PAGE_TOKEN');
   const m = cueMsgrPost_(token, d.messenger_id, { attachment: { type: 'template', payload: { template_type: 'media',
     elements: [{ media_type: 'image', attachment_id: id, buttons: [{ type: 'web_url', url: d.sign_link, title: btn[0][0] }] }] } } });
-  if (!m.ok) return m.rejected ? card() : m;   // the line went; the button must too
+  if (!m.ok) {   // the line went; the button must too
+    if (!m.rejected) return m;
+    const c = card();
+    return c.ok || !c.rejected ? c : Object.assign({}, c, { line_sent: true });
+  }
   return r;
 }
 /** Uploads one picture to Meta for a message; returns its attachment id, or '' when Meta did not take it. */
@@ -186,7 +193,7 @@ function cueMsgrRun_(now) {
     const k = d.doc + ':' + d.id + (d.now_at ? ':' + d.now_at : '');
     if (seen.has(k)) return;
     seen.add(k);
-    if (d.sent && !d.now_at) { if (held(k)) P.deleteProperty('CUE_MSGR_SENT_' + k); return; }
+    if (d.sent && !d.now_at) { if (held(k)) P.deleteProperty('CUE_MSGR_SENT_' + k); P.deleteProperty('CUE_MSGR_LINE_' + k); return; }
     const pending = 'CUE_MSGR_PENDING_' + k;
     const receipt = held(k);
     if (receipt != null) {
@@ -206,9 +213,10 @@ function cueMsgrRun_(now) {
       if (P.getProperty(pending) !== String(now)) review();
     });
     let r;
-    try { r = cueMsgrDocSend_(s, d); } catch (e) { review(); }
+    try { r = cueMsgrDocSend_(s, d, P.getProperty('CUE_MSGR_LINE_' + k) != null); } catch (e) { review(); }
     if (!r.ok && !r.rejected) review();
-    if (r.ok) P.setProperty('CUE_MSGR_SENT_' + k, String(cueNow_()));
+    if (r.line_sent) P.setProperty('CUE_MSGR_LINE_' + k, String(cueNow_()));   // BSE-M-1392
+    if (r.ok) { P.setProperty('CUE_MSGR_SENT_' + k, String(cueNow_())); P.deleteProperty('CUE_MSGR_LINE_' + k); }
     P.deleteProperty(pending);
     if (!r.ok && L.cue && /outside of allowed window/i.test(r.error)) { P.setProperty('CUE_MSGR_OUT_' + k, String(L.at)); out.skipped.push({ id: d.id, why: 'outside Meta\'s window' }); return; }
     if (!r.ok) { out.failed.push({ id: d.id, why: r.error }); return; }

@@ -83,7 +83,7 @@ function cueRfpSendTick_() {
         done = Object.assign({status:'Sent'}, result);
         out.sent++;
       } catch (e) {
-        if (submitting) return hold();
+        if (submitting && !e.refused) return hold();   // BSE-M-1392: a clear Gmail refusal is reported as Failed
         done = {status:'Failed', note:cueStr_(String(e.message || e).split('\n')[0],300)};
         out.failed++;
       }
@@ -128,7 +128,7 @@ function cueRfpSendOne_(x, logo, reserve) {
   if (reserve) reserve(d.id); // Direct status reports use their own send controls.
   const r2 = UrlFetchApp.fetch(CUE_GMAIL_ + '/drafts/send', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: auth, payload: JSON.stringify({ id: d.id }) });
   let m = null; try { m = JSON.parse(r2.getContentText()); } catch (e) { m = null; }
-  if (r2.getResponseCode() !== 200 || !m || !m.id) throw new Error('Gmail did not send it; it is still in your Drafts (HTTP ' + r2.getResponseCode() + ')' + cueGoogleWhy_(r2));
+  if (r2.getResponseCode() !== 200 || !m || !m.id) throw cueGmailSendError_(r2);
   return { thread_id: String(m.threadId || x.thread_id || ''), message_id: String(m.id) };
 }
 
