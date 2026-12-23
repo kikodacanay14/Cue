@@ -8,7 +8,13 @@ two RFQs of one intake sent within about 2 seconds both went out, but the second
 - Now each save reads the intake again and changes only its own RFQ. This covers Send, Save as draft and Cancel, and refused and
   unclear sends. An intake rejected or closed during a send also stays that way.
 - Live Version 337 has the same fault until this is released.
-Tests: `node test/cue.test.js` 1,168 passed (9 new in test/features/99-rfq-overlap.js, all failing before the change). Synthetic data only.
+- Redraft (QA on f42a2fa, same day): a note in the thread that redrafts the RFQs dropped the hold on an RFQ with no clear answer from
+  Gmail, so it could be emailed again. A held RFQ now stays held, with its warning, wherever it is in the list and after a failed redraft
+  and Retry. Sent RFQs are kept the same way. The reservation is named by supplier instead of list position.
+- A send that has not left yet stops when the intake has moved on (a redraft note, Reject or Close); a send that finishes during a
+  redraft stays sent.
+Tests: `node test/cue.test.js` 1,177 passed (9 new in test/features/99-rfq-overlap.js and 9 in 99-rfq-redraft-hold.js, each failing
+before its change). Synthetic data only.
 
 ## Cue BSE-M-1392: hold only unclear sends, never block the queue, alert once (not deployed)
 
