@@ -873,11 +873,11 @@ function cueBidsRowUpdate_(it) {
     const f = cueBidsSheet_().getSheetByName(CUE_BIDS_TABS_.findings); if (!f) return;
     cueBidsColR_(f);
     cueBidsRows_(null).filter(r => r.key === it.key && cueBidsSameOrg_(r.agency, it.agency)).forEach(r => {
-      if (it.abc) f.getRange(r.row, 7, 1, 1).setValues([[it.abc]]);
+      if (it.abc) f.getRange(r.row, 7, 1, 1).setValues([[cueLiteralCell_(it.abc)]]);
       if (it.deadline) f.getRange(r.row, 9, 1, 1).setValues([[cueLiteralCell_(it.deadline)]]);
-      if (it.summary) f.getRange(r.row, 11, 1, 1).setValues([[it.summary]]);
+      if (it.summary) f.getRange(r.row, 11, 1, 1).setValues([[cueLiteralCell_(it.summary)]]);
       if (it.documents.length) f.getRange(r.row, 14, 1, 1).setValues([[cueLiteralCell_(it.documents.map(cueBidsDocLine_).join('; '))]]);
-      if (it.posted) f.getRange(r.row, 18, 1, 1).setValues([[it.posted]]);
+      if (it.posted) f.getRange(r.row, 18, 1, 1).setValues([[cueLiteralCell_(it.posted)]]);
     });
   } catch (e) { console.warn('Bid sheet update: ' + e); }
 }
@@ -1235,7 +1235,7 @@ function cueBidsClarifyCancel(id, key) {
 function cueBidsNote_(it, line) {
   try {
     const f = cueBidsSheet_().getSheetByName(CUE_BIDS_TABS_.findings); if (!f) return;
-    cueBidsRows_(null).filter(r => r.key === it.key && cueBidsSameOrg_(r.agency, it.agency)).forEach(r => f.getRange(r.row, 15, 1, 1).setValues([[(r.notes ? r.notes + '. ' : '') + line]]));
+    cueBidsRows_(null).filter(r => r.key === it.key && cueBidsSameOrg_(r.agency, it.agency)).forEach(r => f.getRange(r.row, 15, 1, 1).setValues([[cueLiteralCell_((r.notes ? r.notes + '. ' : '') + line)]]));
   } catch (e) { console.warn('Bid sheet note: ' + e); }
 }
 

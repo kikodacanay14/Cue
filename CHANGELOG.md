@@ -10,6 +10,18 @@ waiting to go live failed #563 (1.28.115, BSE-M-1392), so this puts back the cod
   out twice, as it can now. The corrected version comes after this release.
 Tests: 1,134/1,134 (the ones #563 added or changed go back with it).
 
+## Cue 1.28.117: Keep outside text out of formulas, and say what manual intake needs (not deployed)
+
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Follow-up to #555 and #561, which
+ship in the same release.
+- #555 made text that starts with `=`, `+`, `-` or `@` stay text in the request, chat, email, Messenger and bid logs. The same rule now
+  covers the other tabs that hold text from people, websites or AI: Request more details on a bid, PhilGEPS notices, Prospects,
+  ChatGPT findings, the team inbox tabs, Canvas edits (so Undo puts back the exact old value), Flagged, Chase log, Memory and Style.
+- #561: `@manual intake` uses that same rule for the file name and note (it only covered `=`). The README names its two settings.
+- `@manual intake` needs a live test before anyone relies on it. The receipts spreadsheet holds two tries from 1 December: Gmail refused
+  one with `HTTP 403 insufficientPermissions` and the other was never confirmed.
+Tests: 1,149/1,149 (4 new, test/features/99-literal-cells.js and 99-manual-intake.js). Not yet checked in a real spreadsheet.
+
 ## Cue 1.28.114: Paid request fix and bank change cards (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
 
 Kiko, 15 December 2026: approved the Round 3 agent tools on the card "Approve, build Round 3" (18:09:20Z; CanvasWorkspace ADR-0292,

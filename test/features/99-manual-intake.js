@@ -1,7 +1,7 @@
 function manualFixture() {
   const {ctx:c} = sandbox(), file = {name:'clipboard.png',type:'image/png',data:'YWJj'};
   const row = [], id = 'abcdef1234567890', owner = 'kiko@example.com';
-  const state = {calls:0, row, send:()=>c.cueSend('@manual intake: test',[file],'chat')};
+  const state = {ctx:c, calls:0, row, send:()=>c.cueSend('@manual intake: test',[file],'chat')};
   c.PropertiesService.getScriptProperties = ()=>({getProperty:k=>k==='MANUAL_INTAKE_BOOK'?'fixture':owner});
   const sheet = {getRange:key=>{
     const i = key.charCodeAt(0)-65;
@@ -67,4 +67,19 @@ test('Manual intake General skips tag rejection, keeps the draft on failure and 
   calls[0][3](Error('403'));
   assert.strictEqual(ui.pending[0],file);assert.strictEqual(box.value,'@manual intake: test');
   assert.strictEqual(box.readOnly,false);
+});
+test('Manual intake stops before any write or Gmail call when its settings are missing or name another mailbox',()=>{
+  for (const props of [{}, {MANUAL_INTAKE_BOOK:'fixture'}, {MANUAL_INTAKE_MAILBOX:'kiko@example.com'},
+    {MANUAL_INTAKE_BOOK:'fixture',MANUAL_INTAKE_MAILBOX:'other@example.com'}]) {
+    const f=manualFixture();
+    f.ctx.PropertiesService.getScriptProperties=()=>({getProperty:k=>props[k]||null});
+    assert.throws(f.send,/not connected for this account/);
+    assert.strictEqual(f.calls,0);assert.strictEqual(f.row.length,0);
+  }
+});
+test('Manual intake saves a file name or note that looks like a formula as text',()=>{
+  const f=manualFixture(), file={name:'+quote.png',type:'image/png',data:'YWJj'};
+  f.code=403;
+  assert.throws(()=>f.ctx.cueSend('@manual intake: -2 sets',[file],'chat'),/403/);
+  assert.strictEqual(f.row[1],"'+quote.png");assert.strictEqual(f.row[4],"'-2 sets");
 });
