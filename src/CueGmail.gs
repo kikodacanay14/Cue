@@ -15,11 +15,18 @@ function cueGmail_(path) {
 function cueOwnDomain_() { try { return String(Session.getEffectiveUser().getEmail()).toLowerCase().split('@')[1] || ''; } catch (e) { return ''; } }
 
 /** Sends a draft Cue made (gmail.compose covers drafts.send). Returns the sent message id. Only after Kiko's Approve and send. */
+/* BSE-M-1392 (QA FAIL 23 Dec 2026: "hold only unclear results, report clear refusals"): Gmail answered 4xx (except 408
+ * timeout), so it refused and sent nothing. 5xx, a timeout or a 200 without a message id stay unclear. */
+function cueGmailRefused_(code) { return code >= 400 && code < 500 && code !== 408; }
+function cueGmailSendError_(res) {
+  const code = res.getResponseCode();
+  return Object.assign(new Error('Gmail did not send it; it is still in your Drafts (HTTP ' + code + ')' + cueGoogleWhy_(res)), { refused: cueGmailRefused_(code) });
+}
 function cueGmailSend_(draftId) {
   const res = UrlFetchApp.fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts/send', { method: 'post', contentType: 'application/json',
     muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ id: draftId }) });
   let o = null; try { o = JSON.parse(res.getContentText()); } catch (e) { o = null; }
-  if (res.getResponseCode() !== 200 || !o || !o.id) throw new Error('Gmail did not send it; it is still in your Drafts (HTTP ' + res.getResponseCode() + ')' + cueGoogleWhy_(res));
+  if (res.getResponseCode() !== 200 || !o || !o.id) throw cueGmailSendError_(res);
   return o.id;
 }
 
