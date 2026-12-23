@@ -32,7 +32,7 @@ test('S3 batch: one Canvas read, one ChatGPT call for all lines, threads kept, N
   assert.ok(/GPT nudge for Sonic Pro about Acme Party/.test(b.batch.items[1].body)); assert.ok(!t.log.sent && !t.log.replies && !t.log.gmail.length, 'nothing sent or drafted');
   assert.ok(t.tabs.Chat.rows.some(r => r[3] === '>' + b.id && /^Your morning chaser batch is ready for your OK: 3 RFQ chasers/.test(r[2])));
 });
-test('S4 approved before 9:00: drafts now, sent at 9:00 PH by the resume trigger, then not chased again for `every` days', () => {
+test('S4 approved before 9:00: drafts now, sent at 9:00 PH by the resume trigger, then not chased again for `every` days (BSE-M-1385: a draft is not a chase)', () => {
   const t = sweepBox(); t.ctx.cueSweep(); const id = batchOf(t).id; t.at('2026-10-21', 7, 40);
   const v = t.ctx.cueApprove(id, { send: true, bodies: { 'rfq:bbbbbbbbbbbbbbbb': 'Edited by Kiko' } });
   assert.strictEqual(v.status, 'Scheduled'); assert.ok(!t.log.sent, 'not sent before 9');
@@ -41,9 +41,11 @@ test('S4 approved before 9:00: drafts now, sent at 9:00 PH by the resume trigger
   t.at('2026-10-21', 8, 59); t.ctx.cueResume(); assert.ok(!t.log.sent);
   t.at('2026-10-21', 9, 0); t.ctx.cueResume(); assert.strictEqual(t.log.sent.length, 2, 'the two with email go out; no-email stays a draft');
   const b = batchOf(t); assert.strictEqual(b.status, 'Done'); deq(b.batch.items.map(i => i.sent), [true, true, false]);
-  deq(chase(t).map(r => [r[0], r[5], r[6], r[8]]).sort(), [['rfq:aaaaaaaaaaaaaaaa', 1, '2026-10-24', 'sent'], ['rfq:bbbbbbbbbbbbbbbb', 1, '2026-10-24', 'sent'], ['rfq:cccccccccccccccc', 1, '2026-10-24', 'draft']]);
-  t.at('2026-10-22', 7, 0); t.ctx.cueSweep(); assert.ok(t.tabs.Chat.rows.some(r => /nothing to chase today/.test(r[2])), 'inside the 3-day window');
-  t.at('2026-10-24', 7, 0); t.ctx.cueSweep(); const n = batchOf(t); assert.strictEqual(n.batch.items.length, 3); deq(n.batch.items.map(i => i.times), [1, 1, 1]);
+  const rows = chase(t).map(r => [r[0], r[5], r[6], r[8]]).sort();
+  deq(rows.slice(0, 2), [['rfq:aaaaaaaaaaaaaaaa', 1, '2026-10-24', 'sent'], ['rfq:bbbbbbbbbbbbbbbb', 1, '2026-10-24', 'sent']]);
+  assert.strictEqual(rows[2][0], 'rfq:cccccccccccccccc'); assert.ok(!rows[2][1] && !rows[2][2] && /^draft draft-\d+ m-draft-\d+$/.test(rows[2][3]), 'the no-email draft is not counted: ' + rows[2]);
+  t.at('2026-10-22', 7, 0); t.ctx.cueSweep(); let n = batchOf(t); deq(n.batch.items.map(i => [i.who, !!i.reused]), [['No Mail Co', true]], 'only the unsent draft is still due, and it is reused');
+  t.at('2026-10-24', 7, 0); t.ctx.cueSweep(); n = batchOf(t); assert.strictEqual(n.batch.items.length, 3); deq(n.batch.items.map(i => i.times), [1, 1, 0]);
 });
 test('S5 approved after 9:00 sends at once; a kind with sendAllowed false (payments) is drafts only even on Approve and send', () => {
   const t = sweepBox({}, { sendAllowed: false }); t.at('2026-10-21', 10, 0); t.ctx.cueSweep();
@@ -70,8 +72,9 @@ test('S7 chased the max times: Cue stops and flags it to Kiko once (Kiko 07:31Z)
   const t = sweepBox(); t.at('2026-10-21', 10, 0);
   for (const d of ['2026-10-21', '2026-10-24']) { t.at(d, 10, 0); t.ctx.cueSweep(); t.ctx.cueApprove(batchOf(t).id, { send: true }); }
   t.at('2026-10-27', 7, 0); t.ctx.cueSweep(); const b = batchOf(t);
-  assert.strictEqual(b.batch.items.length, 0); assert.strictEqual(b.batch.stopped.length, 3); assert.strictEqual(b.batch.stopped[0].times, 2);
-  t.at('2026-10-28', 7, 0); t.ctx.cueSweep(); assert.ok(t.tabs.Chat.rows.some(r => /nothing to chase today/.test(r[2])), 'flagged once');
+  // BSE-M-1385: the no-email line was only ever a draft, so it is not counted and stays due (its draft reused).
+  deq(b.batch.items.map(i => [i.who, !!i.reused]), [['No Mail Co', true]]); assert.strictEqual(b.batch.stopped.length, 2); assert.strictEqual(b.batch.stopped[0].times, 2);
+  t.at('2026-10-28', 7, 0); t.ctx.cueSweep(); assert.strictEqual(batchOf(t).batch.stopped.length, 0, 'flagged once');
 });
 test('S8 Skip today brings a line back tomorrow; Stop chasing keeps it out', () => {
   const t = sweepBox(); t.ctx.cueSweep(); const id = batchOf(t).id;

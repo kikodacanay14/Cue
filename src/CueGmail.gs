@@ -23,11 +23,31 @@ function cueGmailSendError_(res) {
   return Object.assign(new Error('Gmail did not send it; it is still in your Drafts (HTTP ' + code + ')' + cueGoogleWhy_(res)), { refused: cueGmailRefused_(code) });
 }
 function cueGmailSend_(draftId) {
-  const res = UrlFetchApp.fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts/send', { method: 'post', contentType: 'application/json',
-    muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ id: draftId }) });
+  let res;
+  // BSE-M-1385 (scope approved 23 Dec 2026): an error says whether Gmail clearly refused (HTTP 4xx) or left it unclear (no answer,
+  // HTTP 5xx, or 200 without a message id); err.unsure marks the unclear ones, so the sweep neither counts nor resends them.
+  try { res = UrlFetchApp.fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts/send', { method: 'post', contentType: 'application/json',
+    muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ id: draftId }) }); }
+  catch (e) { const u = new Error('Gmail gave no answer (' + String((e && e.message) || e).slice(0, 200) + ')'); u.unsure = true; throw u; }
   let o = null; try { o = JSON.parse(res.getContentText()); } catch (e) { o = null; }
-  if (res.getResponseCode() !== 200 || !o || !o.id) throw cueGmailSendError_(res);
+  // BSE-M-1385 + BSE-M-1392: one error builder; err.refused (main) is a clear Gmail refusal, err.unsure is everything else.
+  if (res.getResponseCode() !== 200 || !o || !o.id) { const u = cueGmailSendError_(res); u.unsure = !u.refused; throw u; }
   return o.id;
+}
+/** BSE-M-1385: the message id inside a Cue draft (kept after Kiko sends the draft from Gmail), or '' when Gmail does not say. */
+function cueGmailDraftMsg_(draftId) {
+  try { const o = cueGmail_('/drafts/' + encodeURIComponent(draftId) + '?format=minimal'); return String((o.message || {}).id || ''); } catch (e) { return ''; }
+}
+/** BSE-M-1385: where a Cue draft stands. { state: 'draft' } still in Drafts; { state: 'sent', day } sent from Gmail on that PH day;
+ * { state: 'gone' } deleted without being sent; { state: 'unknown' } Gmail did not answer clearly. */
+function cueGmailDraftState_(draftId, msgId) {
+  const get = path => { try { const r = UrlFetchApp.fetch(CUE_GMAIL_ + path, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+    let o = null; try { o = JSON.parse(r.getContentText() || '{}'); } catch (e) { o = null; } return { code: r.getResponseCode(), o: o || {} }; } catch (e) { return { code: 0, o: {} }; } };
+  if (draftId) { const d = get('/drafts/' + encodeURIComponent(draftId) + '?format=minimal'); if (d.code === 200) return { state: 'draft' }; if (d.code !== 404) return { state: 'unknown' }; }
+  if (!msgId) return { state: draftId ? 'gone' : 'unknown' };
+  const m = get('/messages/' + encodeURIComponent(msgId) + '?format=minimal');
+  if (m.code === 200 && (m.o.labelIds || []).indexOf('SENT') >= 0) return { state: 'sent', day: cuePh_(Number(m.o.internalDate) || cueNow_()).day };
+  return m.code === 200 || m.code === 404 ? { state: 'gone' } : { state: 'unknown' };
 }
 
 /** One reply draft in thread f, with attachments. Multipart upload, so big attachments fit (Gmail allows 35 MB). */

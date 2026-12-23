@@ -288,9 +288,11 @@ function cueSweepRun_(s, save) {
   const log = cueChaseLog_(), keep = [], stopped = [], seen = {};
   found.forEach(it => {
     if (seen[it.key]) return; seen[it.key] = 1;
-    const k = cueKinds_().filter(x => x.kind === it.kind)[0], L = log[it.key], rule = cueRuleFor_(rules, k);
+    const k = cueKinds_().filter(x => x.kind === it.kind)[0], rule = cueRuleFor_(rules, k);
+    let L = log[it.key];
     if (k.chase === false) { keep.push(Object.assign({}, it, { times: 0 })); return; }   // e.g. inbox triage: no repeat window, no log
     if (L && L.muted) return;
+    if (L && /^(draft|unsure) \S/.test(String(L.note || ''))) { cueSwReconcile_(log, it, k, rule); L = log[it.key]; }   // BSE-M-1385
     if (L && L.next && L.next > today) return;
     if (L && rule.max > 0 && L.times >= rule.max) {   // Kiko 07:31Z: stop at the max and flag it to Kiko, once
       if (L.note !== 'stopped') { stopped.push(Object.assign({}, it, { times: L.times })); cueChaseWrite_(log, it, { note: 'stopped' }); }
@@ -311,7 +313,7 @@ function cueSweepRun_(s, save) {
     const k = cueKinds_().filter(x => x.kind === it.kind)[0];
     it.label = k.label; it.no_email = !!(k.noEmail || it.no_email || it.needs_draft === false);
     it.send_ok = !k.noEmail && k.sendAllowed !== false && (!!cueEmail_(it.to) || typeof k.send === 'function');
-    it.selected = !it.no_email && !it.tap;   // a tap line (it.tap) is not in the 9:00 send: it goes only when Kiko taps its Send follow-up
+    it.selected = !it.no_email && !it.tap && !it.unsure;   // BSE-M-1385: a Check Gmail line is never sent again. A tap line (it.tap) is not in the 9:00 send: it goes only when Kiko taps its Send follow-up
   });
   stopped.forEach(it => { const k = cueKinds_().filter(x => x.kind === it.kind)[0]; it.label = k.label; });
   s.batch = { items, stopped, over, built: new Date(cueNow_()).toISOString() };
@@ -345,7 +347,7 @@ const CUE_SW_SYSTEM_ = 'You write short, polite follow-up emails for Kiko of BSE
 function cueSweepDraft_(s, items) {
   const kindOf = it => cueKinds_().filter(x => x.kind === it.kind)[0];
   const tpl = it => { const k = kindOf(it); try { return k.template ? k.template(it) || {} : {}; } catch (e) { return {}; } };
-  const ask = items.filter(it => kindOf(it).draftBrief && !kindOf(it).noEmail && !it.no_email && it.needs_draft !== false);
+  const ask = items.filter(it => kindOf(it).draftBrief && !kindOf(it).noEmail && !it.no_email && it.needs_draft !== false && !it.reused && !it.unsure);
   const groups = [];
   for (let i = 0; i < ask.length; i += CUE_SWEEP_.perCall) groups.push(ask.slice(i, i + CUE_SWEEP_.perCall));
   const res = groups.length ? cueAiAll_(s, groups.slice(0, 2).map((g, n) => cueGpt_({ step: 'chasers' + (groups.length > 1 ? ' ' + (n + 1) : ''), name: 'chasers',
@@ -355,6 +357,7 @@ function cueSweepDraft_(s, items) {
   const got = {};
   res.forEach(r => { if (r.ok) (r.data.drafts || []).forEach(d => { got[String(d.key)] = d; }); else s.notes.push('ChatGPT could not draft (' + r.error + '); templates used.'); });
   items.forEach(it => {
+    if (it.reused || it.unsure) return;   // BSE-M-1385: a draft already in Gmail (or a send to check) keeps its own words
     let d = got[it.key];
     const t = tpl(it), k = kindOf(it);
     // A kind's check (payments: every BI number and the balance, exactly) can turn down ChatGPT's words; its template is used.
@@ -400,23 +403,26 @@ function cueSweepApprove_(id, edits) {
   if (first) {
     b.send = !!(edits && edits.send); b.approved_at = new Date(cueNow_()).toISOString();
     b.items.forEach(it => {
-      if (it.no_email || it.removed || it.tap) { it.selected = false; return; }
+      if (it.no_email || it.removed || it.tap || it.unsure) { it.selected = false; return; }
       it.selected = skip.indexOf(it.key) < 0 && (!(edits && edits.only) || edits.only.indexOf(it.key) >= 0);   // only: the 8 AM update's reply names exactly these
       if (it.selected && typeof bodies[it.key] === 'string' && bodies[it.key].trim()) { it.body = cueStr_(bodies[it.key], 6000); it.html = ''; }   // Kiko's own words go as he typed them
     });
   }
   const log = cueChaseLog_(), today = cuePh_(cueNow_()).day, rules = cueRules_();
-  b.items.filter(it => it.selected && !it.draft_id && !(it.sent_id || it.sent_at)).forEach(it => {
+  b.items.filter(it => it.selected && !it.draft_id && !it.unsure && !(it.sent_id || it.sent_at)).forEach(it => {
     const k = cueKinds_().filter(x => x.kind === it.kind)[0];
     try {
       if (typeof k.send === 'function' && b.send && it.send_ok) return;   // the kind sends through Canvas at send time; no Gmail draft
       it.draft_id = typeof k.draft === 'function' ? String(k.draft(it, s) || '') : it.thread_id ? cueGmailReply_({ to: it.to, subject: it.thread_subject || it.subject, message_id: it.message_id || '', thread_id: it.thread_id }, it.body, [], it.html)
         : cueGmailDraft_(it.to, it.subject, it.body, it.html);
       it.error = '';
-      if (!(b.send && it.send_ok)) cueChaseWrite_(log, it, { last: today, times: (it.times || 0) + 1, next: cueNextDue_(cueRuleFor_(rules, k), today, it), note: 'draft' });
+      // BSE-M-1385 (scope approved 23 Dec 2026): a draft is not a chase. The Chase log keeps the draft's ids so the next sweep can
+      // reuse it or count it once Kiko sends it from Gmail; the count and the next date move only on a sent receipt.
+      if (k.mailbox) cueChaseWrite_(log, it, { note: 'draft' });
+      else { it.draft_msg = cueGmailDraftMsg_(it.draft_id); cueChaseWrite_(log, it, { note: ('draft ' + it.draft_id + ' ' + it.draft_msg).trim() }); }
     } catch (e) { it.error = String((e && e.message) || e).slice(0, 300); }
   });
-  const toSend = b.items.filter(it => it.selected && b.send && it.send_ok && !it.sent_id);
+  const toSend = b.items.filter(it => it.selected && b.send && it.send_ok && !it.sent_id && !it.unsure);
   const ph = cuePh_(cueNow_());
   const sendHour = rules.general.send;   // Kiko 07:28Z: 09:00 PH unless changed on the Chaser rules card
   if (toSend.length && ph.hour < sendHour && !b.send_at && !(edits && edits.now)) b.send_at = cuePhAt_(ph.day, sendHour);   // now: a reply to the 8 AM update sends at once (spec J2)
@@ -432,28 +438,58 @@ function cueSweepApprove_(id, edits) {
 }
 const cueSweepBad_ = s => s.batch.items.some(it => it.selected && it.error);
 
+/** BSE-M-1385: sends one line and records the outcome. Counted only on a sent receipt; a clear refusal is failed (shown with the
+ * reason, not counted, not resent by itself); no clear answer is Check Gmail (not counted, never sent again by Cue). */
+function cueSwSend_(it, k, s, log, today, rules) {
+  let r;
+  try {
+    if (typeof k.send === 'function') r = k.send(it, s);
+    else { if (!it.draft_id) throw new Error('The draft was not made.'); r = cueGmailSend_(it.draft_id); }
+  } catch (e) {
+    if (e && e.unsure) {
+      it.unsure = new Date(cueNow_()).toISOString(); it.error = '';
+      cueChaseWrite_(log, it, { note: ('unsure ' + it.unsure + ' ' + (k.mailbox ? '' : (it.draft_id || '') + ' ' + (it.draft_msg || ''))).trim() });
+    } else { it.error = String((e && e.message) || e).slice(0, 300); it.failed = true; }
+    return;
+  }
+  if (!r) { it.unsure = new Date(cueNow_()).toISOString(); it.error = ''; cueChaseWrite_(log, it, { note: 'unsure ' + it.unsure }); return; }   // no receipt
+  it.sent_id = String(r); it.sent_at = new Date(cueNow_()).toISOString(); it.error = ''; it.failed = false;
+  if (r === 'signed') { cueChaseWrite_(log, it, { note: 'signed' }); return; }   // nothing went out: the doc was already signed
+  try { cuePlogChaser_(it, s); } catch (e) { console.error('Project log (chaser): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
+  cueChaseWrite_(log, it, { last: today, times: (it.times || 0) + 1, next: cueNextDue_(cueRuleFor_(rules, k), today, it), note: 'sent' });
+}
+
+/** BSE-M-1385: at the sweep, where an earlier draft or unclear send stands. Sent from Gmail: counted once, on its sent day. Still a
+ * draft: reused (no second draft). Deleted unsent: forgotten, so a new draft is made. Unclear: an unclear send stays Check Gmail. */
+function cueSwReconcile_(log, it, k, rule) {
+  const L = log[it.key], p = String(L.note).split(' '), unsure = p[0] === 'unsure', at = unsure ? p[1] : '', did = p[unsure ? 2 : 1] || '', mid = p[unsure ? 3 : 2] || '';
+  if (!did && !mid) { if (unsure) it.unsure = at; return; }
+  const st = cueGmailDraftState_(did, mid);
+  if (st.state === 'sent') { cueChaseWrite_(log, it, { last: st.day, times: (L.times || 0) + 1, next: cueNextDue_(rule, st.day, it), note: 'sent from Gmail' }); return; }
+  if (st.state === 'draft' || (st.state === 'unknown' && !unsure)) {
+    if (unsure) cueChaseWrite_(log, it, { note: ('draft ' + did + ' ' + mid).trim() });
+    Object.assign(it, { draft_id: did, draft_msg: mid, reused: true }); return;
+  }
+  if (unsure) { it.unsure = at; return; }
+  cueChaseWrite_(log, it, { note: '' });
+}
+
 /** Sends the approved emails that are due to go (Kiko pressed Approve and send). */
 function cueSweepSend_(s) {
   const b = s.batch, log = cueChaseLog_(), today = cuePh_(cueNow_()).day, rules = cueRules_();
-  b.items.filter(it => it.selected && b.send && it.send_ok && !it.sent_id).forEach(it => {
-    const k = cueKinds_().filter(x => x.kind === it.kind)[0];
-    try {
-      if (typeof k.send === 'function') it.sent_id = String(k.send(it, s) || 'sent');
-      else { if (!it.draft_id) throw new Error('The draft was not made.'); it.sent_id = cueGmailSend_(it.draft_id); }
-      it.sent_at = new Date(cueNow_()).toISOString(); it.error = '';
-      try { cuePlogChaser_(it, s); } catch (e) { console.error('Project log (chaser): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
-      cueChaseWrite_(log, it, { last: today, times: (it.times || 0) + 1, next: cueNextDue_(cueRuleFor_(rules, k), today, it), note: 'sent' });
-    } catch (e) { it.error = String((e && e.message) || e).slice(0, 300); }
+  b.items.filter(it => it.selected && b.send && it.send_ok && !it.sent_id && !it.unsure).forEach(it => {
+    cueSwSend_(it, cueKinds_().filter(x => x.kind === it.kind)[0], s, log, today, rules);
   });
   s.status = cueSweepBad_(s) ? 'Done, drafts incomplete' : 'Done';
 }
 function cueSweepDoneLine_(s) {
-  const b = s.batch, sel = b.items.filter(it => it.selected), sent = sel.filter(it => it.sent_id), drafts = sel.filter(it => it.draft_id && !it.sent_id), bad = sel.filter(it => it.error);
+  const b = s.batch, sel = b.items.filter(it => it.selected), sent = sel.filter(it => it.sent_id), drafts = sel.filter(it => it.draft_id && !it.sent_id && !it.unsure), bad = sel.filter(it => it.error), check = sel.filter(it => it.unsure);
   const out = [];
   if (sent.length) out.push(sent.length + ' email' + (sent.length === 1 ? '' : 's') + ' sent');
   const hooked = it => typeof (cueKinds_().filter(x => x.kind === it.kind)[0] || {}).draft === 'function';
   if (drafts.filter(it => !hooked(it)).length) out.push(drafts.filter(it => !hooked(it)).length + ' in your Gmail Drafts');
   if (drafts.filter(hooked).length) out.push(drafts.filter(hooked).length + ' in info@\'s Drafts');
+  if (check.length) out.push(check.length + ' to check in Gmail (not counted)');   // BSE-M-1385
   if (bad.length) out.push(bad.length + ' did not go through (tap Retry)');
   const line = 'The morning chaser batch is done: ' + (out.join(', ') || 'nothing was sent') + '.';   // CUE-PLAIN-STATUS-2026-11-18
   if (bad.length || !cueK0On_()) cueChat_('Cue', line, '>' + s.id);   // CUE-K0-2026-10-31 (R2): only a failure reaches the main chat
@@ -466,11 +502,7 @@ function cueSweepCancel(id) {
   const s = cueLocked_(() => {
     const L = cueLoad_(id);
     if (!L || L.s.kind !== 'sweep' || L.s.status !== 'Scheduled') throw new Error('Only a batch waiting for 9:00 can be cancelled.');
-    const log = cueChaseLog_(), today = cuePh_(cueNow_()).day, rules = cueRules_();
-    L.s.batch.items.filter(it => it.selected && it.draft_id && !it.sent_id).forEach(it => {
-      const k = cueKinds_().filter(x => x.kind === it.kind)[0];
-      cueChaseWrite_(log, it, { last: today, times: (it.times || 0) + 1, next: cueNextDue_(cueRuleFor_(rules, k), today, it), note: 'draft' });
-    });
+    // BSE-M-1385: cancelling counts nothing; each draft's ids were logged when it was made.
     L.s.batch.cancelled_at = new Date(cueNow_()).toISOString(); L.s.batch.send = false; L.s.status = 'Done'; cueSave_(L.sh, L.row, L.s); return L.s;
   });
   cueChat_('Cue', 'Cancelled. Nothing was sent.' + (s.batch.items.some(it => it.selected && it.draft_id) ? ' The drafts made for it are still in Drafts.' : ''), s.id);
@@ -509,25 +541,19 @@ function cueSweepSendOne(id, key, body) {
     if (!L || L.s.kind !== 'sweep') throw new Error('No such batch.');
     const it = (L.s.batch.items || []).filter(x => x.key === key)[0];
     if (!it || !it.tap) throw new Error('That line has no Send follow-up.');
-    if (it.sent_id) return L.s;
+    if (it.sent_id || it.unsure) return L.s;   // BSE-M-1385: a Check Gmail line is never sent again
     if (!cueEmail_(it.to) && typeof (cueKinds_().filter(x => x.kind === it.kind)[0] || {}).send !== 'function') throw new Error('This line has no email address. Send it from Gmail instead.');
     if (typeof body === 'string' && body.trim() && body.trim() !== String(it.body || '').trim()) { it.body = cueStr_(body, 6000); it.html = ''; }   // Kiko's own words go as he typed them
     const k = cueKinds_().filter(x => x.kind === it.kind)[0], today = cuePh_(cueNow_()).day;
     try {
       // CUE-THREE-TOUCH-2026-11-01: a kind that sends through Canvas (payment, signature) or with its own checks (accreditation) uses its own send.
-      if (typeof k.send === 'function') it.sent_id = String(k.send(it, L.s) || 'sent');
-      else {
-        if (!it.draft_id) it.draft_id = it.thread_id ? cueGmailReply_({ to: it.to, subject: it.thread_subject || it.subject, message_id: it.message_id || '', thread_id: it.thread_id }, it.body, [], it.html)
-          : cueGmailDraft_(it.to, it.subject, it.body, it.html);
-        it.sent_id = cueGmailSend_(it.draft_id);
-      }
-      it.sent_at = new Date(cueNow_()).toISOString(); it.error = '';
-      try { cuePlogChaser_(it, L.s); } catch (e) { console.error('Project log (chaser): ' + e); }
-      cueChaseWrite_(cueChaseLog_(), it, { last: today, times: (it.times || 0) + 1, next: cueNextDue_(cueRuleFor_(cueRules_(), k), today, it), note: 'sent' });
+      if (typeof k.send !== 'function' && !it.draft_id) { it.draft_id = it.thread_id ? cueGmailReply_({ to: it.to, subject: it.thread_subject || it.subject, message_id: it.message_id || '', thread_id: it.thread_id }, it.body, [], it.html)
+          : cueGmailDraft_(it.to, it.subject, it.body, it.html); it.draft_msg = cueGmailDraftMsg_(it.draft_id); }
+      cueSwSend_(it, k, L.s, cueChaseLog_(), today, cueRules_());
     } catch (e) { it.error = String((e && e.message) || e).slice(0, 300); }
     cueSave_(L.sh, L.row, L.s); return L.s;
   });
-  if (!s.batch.items.filter(x => x.key === key)[0].error) { const it = s.batch.items.filter(x => x.key === key)[0], k = cueKinds_().filter(x => x.kind === it.kind)[0] || {};
+  if (!s.batch.items.filter(x => x.key === key)[0].error && s.batch.items.filter(x => x.key === key)[0].sent_id) { const it = s.batch.items.filter(x => x.key === key)[0], k = cueKinds_().filter(x => x.kind === it.kind)[0] || {};
     cueChat_('Cue', 'Sent the follow-up for ' + (it.project || 'that line') + (typeof k.send === 'function' ? '.' : ' from your Gmail.'), s.id); }
   return cueView_(s);
 }

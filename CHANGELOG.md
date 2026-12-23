@@ -1,5 +1,20 @@
 # Changelog
 
+## Cue 1.28.120: A chaser counts only when the email really went out (not deployed)
+
+BSE-M-1385. Scope approved by Kiko on 23 December 2026, 1:44 PM Manila (apr-pnd-1385-scope-261223, draft 5).
+- Only an email with a sent receipt adds 1 to a line's chase count and moves its next date. Making, keeping, editing, deleting or
+  cancelling a draft changes neither, so Drafts only and Cancel no longer count.
+- A draft Kiko sends from Gmail is counted once, on the day Gmail says it was sent. A line whose draft was not sent stays
+  due and reuses that draft ("in Drafts", "Draft already in your Gmail, not sent yet. Not counted until it goes out.", Open draft in
+  Gmail).
+- When Gmail gives no clear answer, the line is not counted and never sent again: a red Check Gmail label, a note with the time it
+  was tried and Open Gmail Sent. A clear Gmail refusal is shown as failed with Gmail's reason, is not counted and is not resent.
+- Payment chasers go from the info@ mailbox through Canvas: their lines say so, have no Gmail buttons, and count only on Canvas's
+  sent receipt.
+- Saved counts and dates are not changed. Every button on the Chasers card is 44 px high on phones, 30 px from 641 px up.
+Tests: 1,187/1,187 after merging main with #574 (new file test/features/92-count-only-sent.js; S4, S7 and A8 updated to the new rule).
+
 ## Cue BSE-M-1392: two RFQs sent together no longer undo each other (not deployed)
 
 BSE-M-1392, 23 December 2026. Kiko: "Fix Cue double-send now". Goes on top of the block below (#572), which failed QA on this one point:
