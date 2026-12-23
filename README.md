@@ -169,3 +169,16 @@ Claude and Codex chats follow `AGENTS.md` ("BSE development instructions", Kiko,
 - App files (specs, mockups, plans, the Application QA File) live in the app's folder on the BSE Apps & Systems shared
   Drive.
 - After every release, update the project's release details on the Delivery Board's Projects tab.
+
+## Delivery recovery (BSE-M-1392)
+
+If an RFP, RFQ or Messenger signing document shows uncertain delivery, keep the original request on hold.
+Do not requeue it, clear its reservation, send a second draft or request a fresh signing link.
+Compare the exact recipient, original document or draft, time and provider message ID with the Canvas record.
+A valid saved RFP or Messenger receipt allows the scheduled job to retry reporting without another delivery.
+If evidence is missing or conflicts, leave the hold intact and escalate on the existing incident.
+A missing draft alone does not establish delivery. RFQ review requires checking the saved intake and Sent record.
+Keep recipient details out of tickets. Record only redacted evidence and verification time.
+
+For rollback, suspend affected dispatches under the incident procedure before restoring the prior verified
+build. Preserve all outstanding reservations. Older builds may ignore them. Reconcile held records before resuming.

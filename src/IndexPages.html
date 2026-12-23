@@ -77,7 +77,7 @@
     var taps = b.items.filter(function (it) { return it.tap && !it.removed; }).length;
     // Send follow-up (it.tap) works until the batch is closed, also after Approve and send.
     var tapLive = waiting || again || r.status === 'Scheduled' || r.status === 'Done';
-    var h = '<div class="card' + (waiting || again ? ' need' : '') + '"><div class="label" style="margin-top:0">Chasers</div><b style="font-size:17px;color:var(--white)">' + esc(r.day) + '</b>'
+    var h = '<div class="card sweep' + (waiting || again ? ' need' : '') + '"><div class="label" style="margin-top:0">Chasers</div><b style="font-size:17px;color:var(--white)">' + esc(r.day) + '</b>'
       + '<div class="small muted">' + b.items.length + ' line' + (b.items.length === 1 ? '' : 's') + (b.over ? ', ' + b.over + ' more wait for tomorrow' : '') + '.'
         // SWEEP-COPY-2026-11-03 (PC check 3 Nov: the header said "each email goes only when you press Send" while the footer said
         // Approve and send sends the ticked ones at 9:00). Each part now names only the way this card really sends.

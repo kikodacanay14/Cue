@@ -816,7 +816,7 @@
     body.cue-stream #msgs > .msg :is(td,th), body.cue-stream #tmsgs > .msg :is(td,th) { word-break:normal; overflow-wrap:normal; min-width:7ch; }
     #stream-tools { gap:4px; }
   }
-/* BSE-M-1385: the sweep line buttons (Open draft in Gmail, Open Gmail Sent) are 44 px on phones, 30 px from 641 px up. */
-@media (max-width:640px) { .card .swst .btn { min-height:44px; padding:0 16px; font-size:14px; } }
+/* BSE-M-1385 (acceptance 13): every button on the Chasers card is 44 px high on phones, 30 px from 641 px up. */
+@media (max-width:640px) { .card.sweep .btn { min-height:44px; padding:0 16px; font-size:14px; } }
 
 </style>

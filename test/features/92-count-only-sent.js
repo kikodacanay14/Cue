@@ -116,6 +116,11 @@ test('CS10-13 the card: in-Drafts line and Open draft, Check Gmail label (not a 
   const d = line('payment:d'); assert.ok(/Check the info@ mailbox's Sent folder\./.test(d) && !/mail\.google\.com/.test(d), 'info@: names the mailbox, no Gmail buttons');
   const e = line('payment:e'); assert.ok(/Goes from the info@ mailbox, not your Gmail\./.test(e) && !/mail\.google\.com/.test(e));
   const css = fs.readFileSync(require('path').join(__dirname, '..', 'src', 'IndexStyle.html'), 'utf8');
-  assert.ok(/@media \(max-width:640px\) \{ \.card \.swst \.btn \{ min-height:44px;/.test(css), '44 px on phones');
+  assert.ok(/@media \(max-width:640px\) \{ \.card\.sweep \.btn \{ min-height:44px;/.test(css), '44 px on phones, every button on the card');
   assert.ok(/\.card \.actions \.btn, \.card > \.btn \{ min-height:30px;/.test(css), '30 px from 641 px up');
+  // Acceptance 13 covers every button on the card, not only the two new links: the phone rule is keyed to the card's own class,
+  // and every card button (Skip today, Stop chasing, Approve and send, Drafts only, Close without sending) carries .btn inside it.
+  assert.ok(h.startsWith('<div class="card sweep need">'), 'the Chasers card carries the sweep class');
+  ['Skip today', 'Stop chasing', 'Approve and send', 'Drafts only', 'Close without sending'].forEach(t =>
+    assert.ok(new RegExp('<button class="btn[^"]*"[^>]*>' + t + '</button>').test(h), t + ' is a .btn on the card'));
 });

@@ -591,7 +591,7 @@ function sandbox(o = {}) {
     if (u.indexOf('/drafts/send') >= 0) {
       log.sent = log.sent || []; log.sent.push(JSON.parse(req.payload).id);
       if (o.sendCode && log.sent.length === 1) return resp(o.sendCode, { error: { code: o.sendCode, message: o.sendWhy || 'Bad request' } });
-      return (o.sendFail && log.sent.length === 1) ? resp(500, {}) : resp(200, { id: 'sent' + log.sent.length + 'abcdef', threadId: 'thr' + log.sent.length + 'abcdef' });
+      return (o.sendFail && log.sent.length === 1) ? resp(o.sendFail === true ? 500 : o.sendFail, {}) : resp(200, { id: 'sent' + log.sent.length + 'abcdef', threadId: 'thr' + log.sent.length + 'abcdef' });
     }
     if (u.indexOf('gmail.googleapis.com') >= 0) {
       log.gmail.push(Buffer.from(JSON.parse(req.payload).message.raw, 'base64url').toString('utf8'));

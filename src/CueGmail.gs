@@ -15,6 +15,13 @@ function cueGmail_(path) {
 function cueOwnDomain_() { try { return String(Session.getEffectiveUser().getEmail()).toLowerCase().split('@')[1] || ''; } catch (e) { return ''; } }
 
 /** Sends a draft Cue made (gmail.compose covers drafts.send). Returns the sent message id. Only after Kiko's Approve and send. */
+/* BSE-M-1392 (QA FAIL 23 Dec 2026: "hold only unclear results, report clear refusals"): Gmail answered 4xx (except 408
+ * timeout), so it refused and sent nothing. 5xx, a timeout or a 200 without a message id stay unclear. */
+function cueGmailRefused_(code) { return code >= 400 && code < 500 && code !== 408; }
+function cueGmailSendError_(res) {
+  const code = res.getResponseCode();
+  return Object.assign(new Error('Gmail did not send it; it is still in your Drafts (HTTP ' + code + ')' + cueGoogleWhy_(res)), { refused: cueGmailRefused_(code) });
+}
 function cueGmailSend_(draftId) {
   let res;
   // BSE-M-1385 (scope approved 23 Dec 2026): an error says whether Gmail clearly refused (HTTP 4xx) or left it unclear (no answer,
@@ -23,8 +30,8 @@ function cueGmailSend_(draftId) {
     muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ id: draftId }) }); }
   catch (e) { const u = new Error('Gmail gave no answer (' + String((e && e.message) || e).slice(0, 200) + ')'); u.unsure = true; throw u; }
   let o = null; try { o = JSON.parse(res.getContentText()); } catch (e) { o = null; }
-  const code = res.getResponseCode();
-  if (code !== 200 || !o || !o.id) { const u = new Error('Gmail did not send it; it is still in your Drafts (HTTP ' + code + ')' + cueGoogleWhy_(res)); u.unsure = !(code >= 400 && code < 500); throw u; }
+  // BSE-M-1385 + BSE-M-1392: one error builder; err.refused (main) is a clear Gmail refusal, err.unsure is everything else.
+  if (res.getResponseCode() !== 200 || !o || !o.id) { const u = cueGmailSendError_(res); u.unsure = !u.refused; throw u; }
   return o.id;
 }
 /** BSE-M-1385: the message id inside a Cue draft (kept after Kiko sends the draft from Gmail), or '' when Gmail does not say. */
