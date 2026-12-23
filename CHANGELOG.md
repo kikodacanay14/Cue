@@ -22,6 +22,17 @@ ship in the same release.
   one with `HTTP 403 insufficientPermissions` and the other was never confirmed.
 Tests: 1,149/1,149 (4 new, test/features/99-literal-cells.js and 99-manual-intake.js). Not yet checked in a real spreadsheet.
 
+## Cue 1.28.116: Ask GPT with a model OpenAI still runs (not deployed)
+
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Bug, P2.
+OpenAI shut down `gpt-5-mini`, Cue's default GPT model. Every GPT call has failed since 12 December with
+`HTTP 404 The model gpt-5-mini has been deprecated` (AI Runs tab): bid search, daily personal spending, prospect follow-ups, the
+weekday records reviews, Ask Cue on GPT and the ChatGPT Account Manager daily note. The key itself was accepted.
+- The model is now `gpt-6.1-terra`, OpenAI's listed replacement. A saved `OPENAI_MODEL` that still names `gpt-5-mini` is passed over.
+- Its price (US$1 in, US$5 out per million tokens) is in the AI usage and cost table. At the 12 Nov to 11 Dec token counts that is
+  about US$5 a month, up from about US$1.60, before web searches.
+Tests: 1,147/1,147 (2 new, test/features/99-gpt-model-retired.js). No live GPT call has been made with the new model yet.
+
 ## Cue 1.28.114: Paid request fix and bank change cards (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
 
 Kiko, 15 December 2026: approved the Round 3 agent tools on the card "Approve, build Round 3" (18:09:20Z; CanvasWorkspace ADR-0292,

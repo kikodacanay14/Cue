@@ -3,7 +3,7 @@
  * UrlFetchApp.fetchAll (Kiko's budget: 3-5 calls, 3 minutes). Every call is logged to the Cue sheet's AI Runs tab and counted.
  * Answers must be JSON matching the caller's schema; anything else throws and nothing is guessed.
  * Script Properties (all optional except the keys):
- *   OPENAI_MODEL (default gpt-5-mini), CUE_GPT_REASONING (default low; "off" sends none), CUE_GPT_WEB_TOOL (default web_search),
+ *   OPENAI_MODEL (default gpt-6.1-terra), CUE_GPT_REASONING (default low; "off" sends none), CUE_GPT_WEB_TOOL (default web_search),
  *   OPENAI_PRICE ("input,output" US$ per million tokens, to log GPT cost; Settings > AI usage and cost prices win), CUE_CLAUDE_MODEL (default claude-sonnet-5-5),
  *   CUE_CLAUDE_EFFORT (default medium). */
 
@@ -21,9 +21,14 @@ function cueKey_(name) {
 /** Teach Cue (CueTeach.gs): Kiko's matching facts and process, added to every call's instructions. memory: false leaves them out. */
 function cueTeachAdd_(o) { return o.memory === false ? '' : cueTeachFor_(String(o.step || '') + ' ' + String(o.user || ''), String(o.step || '')); }
 
+/** The GPT model in use. OpenAI shut gpt-5-mini down in December 2026 (every call answered HTTP 404), so a saved OPENAI_MODEL that
+ * still names it is passed over for OpenAI's listed replacement. */
+const CUE_GPT_MODEL_ = 'gpt-6.1-terra';
+const cueGptModel_ = () => { const m = cueProp_('OPENAI_MODEL', '').trim(); return !m || /^gpt-5-mini(-|$)/.test(m) ? CUE_GPT_MODEL_ : m; };
+
 /** o = { step, system, user, schema, name, web?, maxTokens?, parts?, memory? } -> a call for cueAiAll_. parts = extra content (attachments). */
 function cueGpt_(o) {
-  const model = cueProp_('OPENAI_MODEL', 'gpt-5-mini'), effort = cueProp_('CUE_GPT_REASONING', 'low');
+  const model = cueGptModel_(), effort = cueProp_('CUE_GPT_REASONING', 'low');
   const body = { model, instructions: String(o.system) + cueTeachAdd_(o), input: o.parts && o.parts.length ? [{ role: 'user', content: [{ type: 'input_text', text: String(o.user) }].concat(o.parts) }] : String(o.user), store: false, max_output_tokens: o.maxTokens || 6000,
     text: { format: { type: 'json_schema', name: o.name || 'answer', strict: true, schema: o.schema } } };
   if (effort !== 'off') body.reasoning = { effort };

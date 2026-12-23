@@ -95,7 +95,7 @@ function cueInboxSendCore_(chatId, kind, body, tool, from) {
 
 /** One OpenAI Responses call (design 4.1). previous_response_id keeps the chat's thread. Failure leaves the message Waiting. */
 function cueInboxAsk_(msgId, prevId, text, role, label) {
-  const model = cueProp_('OPENAI_MODEL', 'gpt-5-mini');
+  const model = cueGptModel_();
   const body = { model, instructions: role ? cueInboxRoleSystem_(role, label) : 'You answer one message from Kiko\'s team inbox. Reply in plain English, short, with no preamble.',
     input: text, store: true, max_output_tokens: 2000,
     text: { format: { type: 'json_schema', name: 'inbox_reply', strict: true, schema: { type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'], additionalProperties: false } } } };
