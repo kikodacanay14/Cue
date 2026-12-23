@@ -3,7 +3,7 @@
 Made from the code by `node tools/map.mjs` (structure review phase 1, item 1.1). Do not edit by hand: change the code and run
 the script again. `test/cue.test.js` fails when this file is out of date.
 
-Counts: 89 server files, 1775 top-level names, 45 task kinds, 36 word checks before the
+Counts: 89 server files, 1778 top-level names, 45 task kinds, 36 word checks before the
 chat call, 19 background jobs in the 5-minute trigger, 121 page-to-server functions, 99 bridge actions in the Canvas bridge copy.
 
 ## 1. Commands (task kinds)
@@ -182,12 +182,12 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueExpense.gs` | `description`, `expense_evidence`, `number`, `occurrence`, `record_expense` | Requests | 1 | 1 | 3 | 5 |
 | `CueFiles.gs` | `save_project_file` |  | 0 | 0 | 16 | 3 |
 | `CueFinance.gs` | `finance_snapshot`, `number`, `source`, `status`, `suppliers` | Requests | 1 | 1 | 3 | 3 |
-| `CueFlags.gs` |  | Dismissed, Flagged | 0 | 0 | 2 | 2 |
+| `CueFlags.gs` |  | Dismissed, Flagged | 0 | 0 | 2 | 3 |
 | `CueFunnel.gs` | `project` | Requests | 0 | 0 | 6 | 8 |
 | `CueGmail.gs` |  |  | 0 | 0 | 32 | 4 |
 | `CueGptTasks.gs` | `from`, `get_project_board`, `get_readiness`, `project`, `subject`, `suppliers` | ChatGPT findings, Requests | 1 | 0 | 10 | 8 |
 | `CueHelp.gs` | `status` | Requests | 0 | 1 | 3 | 4 |
-| `CueInbox.gs` |  | Inbox Chats, Inbox Decisions, Inbox Messages, Inbox Queue | 0 | 0 | 5 | 3 |
+| `CueInbox.gs` |  | Inbox Chats, Inbox Decisions, Inbox Messages, Inbox Queue | 0 | 0 | 5 | 4 |
 | `CueInboxAgents.gs` |  | Closed, For Kiko | 0 | 0 | 1 | 4 |
 | `CueInboxProjects.gs` | `get_project_board` | Inbox Chats | 0 | 0 | 2 | 4 |
 | `CueInboxRoles.gs` |  | Inbox Chats | 1 | 2 | 4 | 4 |
@@ -202,7 +202,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueMailAlerts.gs` | `from`, `subject` |  | 0 | 0 | 2 | 6 |
 | `CueMailChat.gs` | `phone` | Requests | 0 | 1 | 3 | 9 |
 | `CueMailTypes.gs` |  | Triage rules, Triage types | 0 | 0 | 4 | 4 |
-| `CueManualIntake.gs` |  |  | 0 | 0 | 1 | 1 |
+| `CueManualIntake.gs` |  |  | 0 | 0 | 1 | 2 |
 | `CueMessenger.gs` | `mobile` | Chat, Requests | 0 | 0 | 6 | 7 |
 | `CueMorning.gs` | `client_status`, `pay_day_due`, `status` | Requests | 0 | 0 | 10 | 13 |
 | `CueMsgTemplates.gs` |  |  | 0 | 0 | 1 | 6 |
@@ -228,7 +228,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueSweepSignature.gs` | `list_unsigned_docs`, `send_doc_reminder` |  | 0 | 0 | 0 | 4 |
 | `CueTeach.gs` | `suppliers` | Memory, Requests, Workflows | 0 | 3 | 7 | 10 |
 | `CueTemplates.gs` |  |  | 2 | 0 | 8 | 7 |
-| `CueText.gs` |  |  | 0 | 0 | 66 | 0 |
+| `CueText.gs` |  |  | 0 | 0 | 69 | 0 |
 | `CueTickTick.gs` |  |  | 0 | 0 | 3 | 4 |
 | `CueToday.gs` | `status` | Requests | 0 | 0 | 1 | 3 |
 | `CueTri.gs` | `add_tri_items` | Requests | 0 | 0 | 2 | 4 |
@@ -251,7 +251,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueLocked_` | `Cue.gs` | 46 |
 | `cueBridge_` | `CueBridge.gs` | 43 |
 | `cueOwner_` | `Cue.gs` | 39 |
-| `cueProp_` | `Cue.gs` | 38 |
+| `cueProp_` | `Cue.gs` | 37 |
 | `cueLoad_` | `Cue.gs` | 36 |
 | `cueSave_` | `Cue.gs` | 34 |
 | `cueAiAll_` | `CueAi.gs` | 33 |
@@ -260,6 +260,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueGpt_` | `CueAi.gs` | 25 |
 | `cueResume` | `Cue.gs` | 25 |
 | `cueClaude_` | `CueAi.gs` | 21 |
+| `cueLiteralCell_` | `CueText.gs` | 19 |
 | `cueMetrics_` | `Cue.gs` | 18 |
 | `cuePh_` | `CueDates.gs` | 17 |
 | `cueView_` | `Cue.gs` | 17 |
@@ -286,7 +287,6 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueCanvasFind_` | `CueCanvas.gs` | 7 |
 | `cueDrive_` | `CueFiles.gs` | 7 |
 | `cueKind_` | `CueSweep.gs` | 7 |
-| `cueLiteralCell_` | `CueText.gs` | 7 |
 | `cueRunLeased_` | `Cue.gs` | 7 |
 | `cueWords_` | `Cue.gs` | 7 |
 | `CUE_TABS_` | `Cue.gs` | 6 |

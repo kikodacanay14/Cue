@@ -109,13 +109,15 @@ Team inbox: the Inbox page was removed in 1.28.64. Role chats (`src/CueInboxRole
    - `ZAD_SECRET`: the same bridge secret Canvas uses.
    - `CUE_BRIDGE_URL`: the Client app's `/exec` address.
    - Optional:
-     - `OPENAI_MODEL` (default `gpt-5-mini`; confirm the name in the OpenAI console)
+     - `OPENAI_MODEL` (default `gpt-6.1-terra`; `gpt-5-mini` was shut down by OpenAI in December 2026 and is passed over if still saved)
      - `OPENAI_PRICE` (for example `0.25,2` to log GPT cost)
      - `CUE_CLAUDE_MODEL` (default `claude-sonnet-5-5`)
      - `CUE_CLAUDE_EFFORT` (default `medium`)
      - `CUE_RFQ_DAYS` (default 3)
      - `CUE_SIGNOFF` (default `Blank Space Events`)
      - `CUE_RFQ_NEVER` (addresses or domains never to chase, comma list; default none)
+     - `MANUAL_INTAKE_BOOK` and `MANUAL_INTAKE_MAILBOX` (the receipts spreadsheet's ID and the Email Intake mailbox, in lower case, for
+       `@manual intake`). With either one missing, `@manual intake` stops with "Email Intake is not connected" and saves nothing.
 3. **Set spend limits** in the OpenAI and Claude consoles.
 4. **Run `cueSetup`** once from the editor. It makes the Cue spreadsheet and the 5-minute resume trigger, and lists any missing keys. Then authorize the scopes it asks for:
    - Sheets
@@ -123,8 +125,8 @@ Team inbox: the Inbox page was removed in 1.28.64. Role chats (`src/CueInboxRole
    - external requests
    - triggers
    - Gmail compose (drafts, and sending a draft after Approve and send)
-   - Gmail read (search Kiko's mailbox) and Gmail modify (only to mark ignored, daily-list and muted-sender emails read; never
-     archive, label or delete; added in 1.28.84)
+   - Gmail read (search Kiko's mailbox) and Gmail modify (only to mark ignored, daily-list and muted-sender emails read, and to put an
+     `@manual intake` document in the inbox; never archive or delete; added in 1.28.84)
    - your email address
 5. **Deploy.** Deploy → Web app, execute as **Me**, access **Only myself**.
 6. **First test.** Run it with Kiko watching, on one real inquiry. Check the card, the AI calls and the seconds, then approve and confirm the project and lines in Canvas.

@@ -155,7 +155,7 @@ function cueChaseWrite_(log, it, patch) {
   if (globalThis.CUE_CHECK_ON_) return Object.assign({}, log[it.key] || {}, patch);   // CUE-CLOUD-CHECK: a check never changes the Chase log
   const sh = cueChaseSheet_(), was = log[it.key] || { kind: it.kind, project: it.project || '', who: it.who || '', last: '', times: 0, next: '', muted: false, note: '' };
   const x = Object.assign({}, was, patch);
-  const row = [it.key, x.kind, x.project, x.who, x.last, x.times, x.next, !!x.muted, String(x.note || '').slice(0, 500)];
+  const row = [it.key, x.kind, x.project, x.who, x.last, x.times, x.next, !!x.muted, String(x.note || '').slice(0, 500)].map(cueLiteralCell_);
   if (was.row) sh.getRange(was.row, 1, 1, row.length).setValues([row]);
   else { sh.appendRow(row); x.row = sh.getLastRow(); }
   log[it.key] = x;

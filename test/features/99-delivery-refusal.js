@@ -16,7 +16,7 @@ test('BSE-M-1392 RFP: Gmail clearly refuses the send, Canvas is told Not sent on
 test('BSE-M-1392 RFP: an unclear Gmail answer (5xx) is still held, never reported or resent', () => {
   const t = sandbox({ rfpBox: [RFP_ITEM()], sendFail: 503 });
   assert.match(t.ctx.cueRfpSendTick_().note, /uncertain/);
-  assert.match(t.ctx.cueRfpSendTick_().note, /uncertain/);
+  assert.ok(!/uncertain/.test(t.ctx.cueRfpSendTick_().note), 'named once, then quiet');
   deq([t.log.sent.length, (t.log.rfpSent || []).length], [1, 0]);
 });
 test('BSE-M-1392 Gmail send: 4xx is a clear refusal, 5xx and a 200 without id are not', () => {

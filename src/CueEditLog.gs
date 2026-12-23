@@ -29,7 +29,7 @@ function cueEdLog_(o, now) {
     const sh = cueSheet_('Canvas edits'), t = new Date(cueNow_());
     // Whole values (up to the edit limit), so Undo puts back exactly what was there; the Edit log shortens them only on screen.
     Object.keys(o.set || {}).forEach(c => sh.appendRow([t, o.book, o.tab, o.keycol || '', o.key, c, o.add ? '' : cueStr_((o.was || {})[c], CUE_EDIT_MAX_.value),
-      cueStr_(now && now[c] != null ? now[c] : o.set[c], CUE_EDIT_MAX_.value), o.undo ? 'undo of ' + o.undo : 'approved by Kiko']));
+      cueStr_(now && now[c] != null ? now[c] : o.set[c], CUE_EDIT_MAX_.value), o.undo ? 'undo of ' + o.undo : 'approved by Kiko'].map(cueLiteralCell_)));
   } catch (e) { console.warn('Canvas edits log: ' + e); }
 }
 

@@ -67,7 +67,7 @@ function cueForKikoSync_() {
   return cueLocked_(() => cueForKikoSyncLocked_());
 }
 /** Writes only the script-owned State and Note cells, so an answer Kiko is typing in the row is never overwritten. */
-function cueForKikoMark_(row, state, note) { cueSheet_('For Kiko').getRange(row, 9, 1, 2).setValues([[state, cueStr_(note, 300)]]); }
+function cueForKikoMark_(row, state, note) { cueSheet_('For Kiko').getRange(row, 9, 1, 2).setValues([[state, cueLiteralCell_(cueStr_(note, 300))]]); }
 function cueForKikoSyncLocked_() {
   const tab = 'For Kiko', now = cueNow_();
   const items = cueInboxRows_(tab, CUE_FORKIKO_COLS_);
@@ -83,7 +83,7 @@ function cueForKikoSyncLocked_() {
       : v[6] === 'Waiting' ? 'A role chat did not answer: ' + String(v[14] || '')
       : v[4] === 'Request access' ? 'Access to ' + (v[12] || 'a tool') + ' needs your yes (only Google Drive goes to the Tech Lead).'
       : 'No role chat decided it.';
-    cueSheet_(tab).appendRow([cueInboxId_('K'), v[0], chats[v[1]] || '', v[4], cueStr_(v[5], 45000), cueStr_(why, 500), v[2], '', 'Open', 'Type Approve or Reject in Your answer.', String(v[3] || '')]);
+    cueSheet_(tab).appendRow([cueInboxId_('K'), v[0], chats[v[1]] || '', v[4], cueStr_(v[5], 45000), cueStr_(why, 500), v[2], '', 'Open', 'Type Approve or Reject in Your answer.', String(v[3] || '')].map(cueLiteralCell_));
     have[v[0]] = 1;
   });
   // 2. Kiko's answers, and items settled elsewhere. The answer is read fresh from its cell right before it is used.

@@ -57,7 +57,7 @@ test('BSE-M-1392 storage failure after acceptance never resends or reports a fal
   t.ctx.PropertiesService.getScriptProperties=()=>p;
   assert.match(t.ctx.cueRfpSendTick_().note,/uncertain/);
   p.setProperty=save;
-  assert.match(t.ctx.cueRfpSendTick_().note,/uncertain/);
+  assert.ok(!/uncertain/.test(t.ctx.cueRfpSendTick_().note), 'a held item is named once, not every run');
   deq([t.log.sent.length,(t.log.rfpSent||[]).length],[1,0]);
 });
 

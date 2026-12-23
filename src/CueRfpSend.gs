@@ -13,7 +13,8 @@
  * without sending again. Staff RFPs never come here: Canvas opens a compose window in their own Gmail (Kiko 27 Oct 11:22Z).
  * A cloud check only reads the outbox and returns what this tick would send.
  */
-const CUE_RFPS_ = { max: 10, lease: 5 * 60e3 };   // one run sends at most 10 emails; a run holds the sender for up to 5 minutes
+const CUE_RFPS_ = { max: 10, lease: 5 * 60e3 };
+const CUE_RFPS_HELD_ = 'CUE_RFP_HELD';   // BSE-M-1392: keys held for review, so each is logged and alerted once   // one run sends at most 10 emails; a run holds the sender for up to 5 minutes
 
 /** The 1-minute trigger. Skipped while Kiko has the "RFPs from your Gmail" row off in Settings > Scheduled tasks. Writes a Job
  * Runs row only when the run sent, failed or could not report, so quiet minutes (and the minutes before Canvas has the outbox)
@@ -40,6 +41,8 @@ function cueRfpRun_() {
   try { out = cueRfpSendTick_() || {}; }
   catch (e) { err = String((e && e.message) || e).split('\n')[0].slice(0, 300); console.error('RFPs from your Gmail: ' + e); }
   finally { P.deleteProperty('CUE_RFPS_RUN'); }
+  // BSE-M-1392 [ASSUMPTION: the Failed job phone alert (same recipient and channel) is the alert for a newly held send.]
+  if ((out.held || []).length && typeof globalThis.cueAlertJob_ === 'function') cueAlertJob_('RFPs from your Gmail', out.note);
   return Object.assign({}, out, { row: [started, new Date(cueNow_()).toISOString(), 'RFPs from your Gmail', err ? 'Failed' : out.note ? 'Review' : 'OK', err || out.note, out.sent || 0] });
 }
 
@@ -49,20 +52,29 @@ function cueRfpSendTick_() {
   let box;
   try { box = cueBridge_(s, 'rfp_outbox', {}) || {}; }
   catch (e) { return { sent: 0, failed: 0, reported: 0, note: 'Could not read the RFP Outbox: ' + String((e && e.message) || e).slice(0, 200) }; }
-  const items = (box.items || []).filter(x => x && x.key).slice(0, CUE_RFPS_.max);
-  if (globalThis.CUE_CHECK_ON_) return { sent: 0, failed: 0, reported: 0, note: '', would: items.map(x => ({ key: x.key, kind: x.kind, to: x.to, cc: x.cc, subject: x.subject })) };
-  const P = PropertiesService.getScriptProperties(), out = { sent: 0, failed: 0, reported: 0, note: '' };
+  const P = PropertiesService.getScriptProperties();
+  // BSE-M-1392: items already held for review do not count toward the 10, so ten held items never block later ones. A held
+  // item is only looked at again (never sent): a readable receipt is reported to Canvas, and no reservation at all puts it back
+  // in the queue for the next run.
+  const all = (box.items || []).filter(x => x && x.key), live = new Set(all.map(x => x.key));
+  let held = {};
+  try { held = JSON.parse(P.getProperty(CUE_RFPS_HELD_) || '{}') || {}; } catch (e) { held = {}; }
+  Object.keys(held).forEach(k => { if (!live.has(k)) delete held[k]; });   // Canvas no longer lists it: forget it
+  const fresh = all.filter(x => !held[x.key]).slice(0, CUE_RFPS_.max);
+  const items = fresh.concat(all.filter(x => held[x.key]));
+  if (globalThis.CUE_CHECK_ON_) return { sent: 0, failed: 0, reported: 0, note: '', would: fresh.map(x => ({ key: x.key, kind: x.kind, to: x.to, cc: x.cc, subject: x.subject })) };
+  const out = { sent: 0, failed: 0, reported: 0, note: '', held: [] };
   const seen = new Set();
   items.forEach(x => {
     if (seen.has(x.key)) return;
     seen.add(x.key);
     const mark = 'CUE_RFPS_' + cueSha_(x.key).slice(0, 24);
-    const hold = () => {
-      out.note = 'Delivery uncertain for ' + x.key + '. Check Sent and the original draft before taking action. No automatic resend.';
-    };
+    const again = !!held[x.key];
+    const hold = () => { if (!again) { held[x.key] = cueNow_(); out.held.push(x.key); } };   // named once, then quiet
     let raw;
     try { raw = P.getProperty(mark); } catch (e) { return hold(); }
     let done;
+    if (raw === null && again) { delete held[x.key]; return; }   // nothing was reserved: back in the queue next run
     if (raw !== null) {
       try { done = JSON.parse(raw); } catch (e) { return hold(); }
       if (!done || !['Sent','Failed'].includes(done.status)) return hold();
@@ -98,9 +110,12 @@ function cueRfpSendTick_() {
     if (done.thread_id) args.thread_id = done.thread_id;
     if (done.message_id) args.message_id = done.message_id;
     if (done.note) args.note = done.note;
-    try { cueBridge_(s, 'rfp_sent', args); P.deleteProperty(mark); out.reported++; }
+    try { cueBridge_(s, 'rfp_sent', args); P.deleteProperty(mark); delete held[x.key]; out.reported++; }
     catch (e) { out.note = out.note || 'Could not tell Canvas yet (tries again in a minute): ' + String((e && e.message) || e).slice(0, 200); }
   });
+  try { P.setProperty(CUE_RFPS_HELD_, JSON.stringify(held)); } catch (e) { console.error('RFP held list: ' + e); }
+  // A newly held item is named once, in this run's row and in one phone alert; later runs leave it out quietly.
+  if (out.held.length) out.note = 'Delivery uncertain for ' + out.held.join(', ').slice(0, 200) + '. Check Sent and the original draft before taking action. No automatic resend.' + (out.note ? ' ' + out.note : '');
   return out;
 }
 
