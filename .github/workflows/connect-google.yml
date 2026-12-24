@@ -17,7 +17,9 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: npm install -g @google/clasp@3.4.1
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix tools/ci --ignore-scripts && echo "$GITHUB_WORKSPACE/tools/ci/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Sign in
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
@@ -66,7 +68,9 @@ jobs:
           git config user.name "cue-deploy"; git config user.email "cue-deploy@users.noreply.github.com"
           git add .deploy/clasprc.enc
           git commit -m "Save encrypted Cue deploy sign-in"
-          git pull --rebase origin main && git push
+          git pull --rebase origin main
+          # The token is given to this one push only; it is never saved in the checkout.
+          git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' push origin HEAD:main
           for id in $(gh api "repos/$REPO/issues/$N/comments" --jq '.[] | select(.body | test("code=")) | .id'); do
             gh api -X DELETE "repos/$REPO/issues/comments/$id"
           done

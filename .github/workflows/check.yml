@@ -44,11 +44,10 @@ jobs:
           node-version: 22
       - name: Tests
         run: node test/cue.test.js
-      - run: npm install -g @google/clasp@3.4.1
+      - run: npm ci --prefix tools/ci --ignore-scripts && echo "$GITHUB_WORKSPACE/tools/ci/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Install the robot browser
         run: |
-          npm install --no-save --no-package-lock playwright@1.48.2
-          npx playwright install --with-deps chromium
+          playwright install --with-deps chromium
       - name: Load isolated check credentials
         env:
           CHECK_CREDENTIALS: ${{ secrets.CUE_CHECK_CLASPRC }}
@@ -65,6 +64,7 @@ jobs:
         env:
           CUE_CHECK_URL: ${{ steps.open.outputs.url }}
           CUE_CHECK_KEY: ${{ steps.open.outputs.key }}
+          NODE_PATH: ${{ github.workspace }}/tools/ci/node_modules
           SCRIPT: ${{ inputs.script }}
         run: node test/checks/run.mjs "test/checks/$SCRIPT.check.mjs" check-out
       - name: Shut the check link
