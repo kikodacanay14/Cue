@@ -8,12 +8,13 @@ name: Ship Cue
 on:
   issue_comment:
     types: [created]
-permissions:
-  contents: read
-  pull-requests: read
-  issues: write
+permissions: {}
 jobs:
   gate:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write # says on the pull request why a ship was refused
     # Cheap first filter (contains ignores case); tools/deploy-guard.cjs shipGuard decides. No queue here: any comment
     # containing "ship" starts this job, and GitHub drops a waiting run when a newer one joins its queue.
     if: github.event.issue.pull_request && contains(github.event.comment.body, 'ship')
@@ -57,6 +58,10 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="Not shipped: $WHY."
   ship:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write # writes the deploy result on the pull request
     # Only Kiko's real ships queue here, one deploy at a time.
     needs: gate
     if: needs.gate.outputs.go == '1'
@@ -83,7 +88,7 @@ jobs:
           node-version: 22
       - name: Tests
         run: node test/cue.test.js
-      - run: npm install -g @google/clasp@3.4.1
+      - run: npm ci --prefix tools/ci --ignore-scripts && echo "$GITHUB_WORKSPACE/tools/ci/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Load the saved Google sign-in
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}

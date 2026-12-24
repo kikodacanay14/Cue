@@ -33,7 +33,7 @@ jobs:
       WORKER: ${{ inputs.worker }}
       MODE: ${{ inputs.mode }}
       VERSION: ${{ inputs.version }}
-      WRANGLER: npx --yes wrangler@4.168.0
+      WRANGLER: ${{ github.workspace }}/tools/ci/node_modules/.bin/wrangler
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -52,6 +52,9 @@ jobs:
           case "$MODE" in check|deploy|rollback) ;; *) echo "mode must be check, deploy or rollback"; exit 1;; esac
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "Secret CLOUDFLARE_API_TOKEN is not set in this repo"; exit 1; }
           if [ "$MODE" = rollback ]; then echo "$VERSION" | grep -Eq '^[0-9a-f-]{8,36}$' || { echo "version must be a Cloudflare version id"; exit 1; }; fi
+      - run: npm ci --prefix tools/ci --ignore-scripts
+        env:
+          CLOUDFLARE_API_TOKEN: '' # the install step does not need the key
       - name: Worker test
         if: inputs.mode != 'rollback'
         run: node "$TEST"
