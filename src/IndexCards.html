@@ -1776,11 +1776,11 @@
       + stTag
       + '<span class="tag' + (unread ? ' warn' : '') + '">' + (unread ? 'Unread' : 'Read') + '</span></div>'
       + '<div class="small muted" style="margin-top:4px">From ' + esc(agdLabel(A.agent)) + (A.door ? ' (' + esc(A.door) + ')' : '') + (A.created ? ' · ' + esc(A.created) : '') + ' · ' + esc(A.draft_id) + '</div>';
-    var f = [['Project', A.project ? esc(A.project) + (A.project_id ? ' · ' + esc(A.project_id) : '') : esc(A.project_id || '')], ['Summary', '<span style="white-space:pre-wrap">' + agKv(H.summary || A.body) + '</span>'],
-      ['Unresolved gaps', H.gaps ? '<span style="white-space:pre-wrap">' + agKv(H.gaps) + '</span>' : 'None'], ['Next owner', esc(H.next_owner || 'Not given')], ['Next action', H.next_action ? '<span style="white-space:pre-wrap">' + agKv(agdNextLines(H.next_action)) + '</span>' : 'Not given'],
+    var f = [['Project', A.project ? esc(A.project) + (A.project_id ? ' · ' + esc(A.project_id) : '') : esc(A.project_id || '')], ['Summary', '<span style="white-space:pre-wrap">' + agKv(H.summary || A.body) + '</span>', true],
+      ['Unresolved gaps', H.gaps ? '<span style="white-space:pre-wrap">' + agKv(H.gaps) + '</span>' : 'None', !!H.gaps], ['Next owner', esc(H.next_owner || 'Not given')], ['Next action', H.next_action ? '<span style="white-space:pre-wrap">' + agKv(agdNextLines(H.next_action)) + '</span>' : 'Not given', !!H.next_action],
       ['AS acknowledgment', H.ack_link ? '<a href="' + esc(H.ack_link) + '" target="_blank" rel="noopener">Open the acknowledgment</a>' : 'No link sent']];
-    if (!ok && !wait && H.why) f.push(['Why Blocked', esc(H.why)]);
-    h += '<table class="facts" style="margin-top:8px">' + f.map(function (x) { return '<tr><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>'; }).join('') + '</table>';
+    if (!ok && !wait && H.why) f.push(['Why Blocked', esc(H.why), true]);
+    h += '<table class="facts handover-facts" style="margin-top:8px">' + f.map(function (x) { return (x[2] ? '<tr class="handover-story">' : '<tr>') + '<td>' + x[0] + '</td><td>' + x[1] + '</td></tr>'; }).join('') + '</table>';
     // AGENT-REPLIES-2026-11-14 (mockup approved 14 Nov 16:46:11Z): every reply Kiko sent on this update, oldest first.
     var reps = (A.replies && A.replies.length) ? A.replies : (A.status === 'Replied' && A.note ? [{ at: A.decided, text: A.note }] : []);
     if (reps.length) h += '<div class="small" style="margin-top:8px"><b>Your replies</b></div>' + reps.map(function (x) { return '<div class="small" style="margin-top:2px">' + (x.at ? esc(String(x.at).slice(11, 16) || x.at) + ' · ' : '') + esc(x.text) + '</div>'; }).join('')
@@ -1832,6 +1832,8 @@
   function agdCardHtml(r) {
     if ((r.agd || {}).type === 'update') return agdUpdHtml(r);
     if (/^billing_invoice/.test((r.agd || {}).type || '')) return agdInvHtml(r);   // BI-AGENT-2026-12-08
+    if ((r.agd || {}).type === 'supplier_award') return agdAwdHtml(r);   // AGENT-TOOLS-R2-2026-12-15
+    if (/^(paid_expense_fix|bank_change)$/.test((r.agd || {}).type || '')) return agdR3Html(r);   // AGENT-TOOLS-R3-2026-12-15
     var A = r.agd || {}, id = esc(r.id), wait = A.waiting && r.status !== 'Sending', req = A.type === 'requirements', ed = !!editing[r.id];
     var pill = AGD_PILL[A.status] || ['', A.status || ''];
     var when = A.created ? ' · ' + esc(A.created) : '';
@@ -1923,6 +1925,68 @@
         + '<input type="text" data-agd-note="' + id + '" style="width:100%;margin-top:8px" placeholder="What should change? Needed for Send back">'
         + '<div class="actions"><button class="btn" data-act="agd-save" data-id="' + id + '">Approve</button>'
         + (canEdit ? (ed ? '<button class="btn ghost" data-act="cancel-edit" data-id="' + id + '">Cancel edit</button>' : '<button class="btn ghost" data-act="edit" data-id="' + id + '">Edit</button>') : '')
+        + '<button class="btn ghost" data-act="agd-back" data-id="' + id + '">Send back to agent</button><button class="btn bad" data-act="agd-reject" data-id="' + id + '">Reject</button></div>';
+    } else if (r.status === 'Sending') h += '<div class="small muted" style="margin-top:6px">Passing it to Canvas…</div>';
+    return h + '</div>';
+  }
+  // AGENT-TOOLS-R2-2026-12-15 (CanvasWorkspace ADR-0291, R-AGT-12): an agent asks Kiko to award a supplier's quote.
+  // Approve makes Canvas run its own Award (with its checks); Send back and Reject change nothing in Canvas.
+  function agdAwdHtml(r) {
+    var A = r.agd || {}, id = esc(r.id), wait = A.waiting && r.status !== 'Sending', W = A.award || {}, pill = AGD_PILL[A.status] || ['', A.status || ''];
+    var amt = W.amount === '' || W.amount == null ? '' : (isNaN(Number(W.amount)) ? esc(W.amount) : '₱' + Number(W.amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    var h = '<div class="card' + (wait ? ' need' : '') + '" data-card="' + id + '"><div class="label" style="margin-top:0">Agent draft · ' + esc(A.type_label || 'Supplier award') + '</div>'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px;color:var(--white)">Award ' + esc(W.supplier || A.recipient || 'supplier') + '</b><span class="tag' + (pill[0] ? ' ' + pill[0] : '') + '">' + esc(pill[1]) + '</span></div>'
+      + '<div class="small muted" style="margin-top:4px">From ' + esc(agdLabel(A.agent)) + (A.door ? ' (' + esc(A.door) + ')' : '') + (A.created ? ' · ' + esc(A.created) : '') + ' · ' + esc(A.draft_id) + '</div>'
+      + '<table class="facts" style="margin-top:8px"><tr><td>Project</td><td>' + esc(A.project || '') + (A.project_id ? ' · ' + esc(A.project_id) : '') + '</td></tr>'
+      + '<tr><td>Scope</td><td>' + esc(W.scope_id || A.item || '') + '</td></tr><tr><td>Supplier</td><td>' + esc(W.supplier || A.recipient || '') + '</td></tr>'
+      + '<tr><td>Quote</td><td>' + esc(W.entry_id || '') + '</td></tr><tr><td>Amount</td><td>' + amt + '</td></tr></table>';
+    if (!wait) {
+      if (A.reason) h += '<div class="small" style="margin-top:6px">' + esc(A.reason) + '</div>';
+      if (A.note) h += '<div class="small muted" style="margin-top:4px">Your note: ' + esc(A.note) + '</div>';
+    }
+    if (r.error) h += '<div class="err">' + esc(r.error) + '</div>';
+    if (wait) {
+      h += '<div class="small muted" style="margin-top:6px">Approve awards this quote in Canvas, the same as the Award button. Canvas checks the scope again first.</div>'
+        + '<input type="text" data-agd-note="' + id + '" style="width:100%;margin-top:8px" placeholder="What should change? Needed for Send back">'
+        + '<div class="actions"><button class="btn" data-act="agd-save" data-id="' + id + '">Approve</button>'
+        + '<button class="btn ghost" data-act="agd-back" data-id="' + id + '">Send back to agent</button><button class="btn bad" data-act="agd-reject" data-id="' + id + '">Reject</button></div>';
+    } else if (r.status === 'Sending') h += '<div class="small muted" style="margin-top:6px">Passing it to Canvas…</div>';
+    return h + '</div>';
+  }
+  // AGENT-TOOLS-R3-2026-12-15 (CanvasWorkspace ADR-0292, Kiko card "Approve, build Round 3"): a paid request fix or a bank change.
+  // Approve, Send back and Reject only. The bank card shows the full new number while it waits (R-AGT-16), the last 4 after.
+  function agdR3Html(r) {
+    var A = r.agd || {}, id = esc(r.id), wait = A.waiting && r.status !== 'Sending', pill = AGD_PILL[A.status] || ['', A.status || ''], bank = A.type === 'bank_change';
+    var P = A.paid_fix || {}, B = A.bank_change || {}, N = B.new || {}, O = B.old, F = { payee: 'Payee', cost_item: 'Cost item', payment_stage: 'Payment stage', payment_date_required: 'Payment date required', cost_type: 'Cost type' };
+    var peso = function (v) { return v === '' || v == null ? '' : (isNaN(Number(v)) ? esc(v) : '₱' + Number(v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };
+    var title = bank ? (O ? 'Change ' : 'Add an account for ') + (B.payee || A.recipient || 'payee') + (O ? '\'s bank' : '') : 'Fix paid ' + (P.request_id || A.item || 'request');
+    var h = '<div class="card' + (wait ? ' need' : '') + '" data-card="' + id + '"><div class="label" style="margin-top:0">Agent draft · ' + esc(A.type_label || (bank ? 'Bank change' : 'Paid request fix')) + '</div>'
+      + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px;color:var(--white)">' + esc(title) + '</b><span class="tag' + (pill[0] ? ' ' + pill[0] : '') + '">' + esc(pill[1]) + '</span></div>'
+      + '<div class="small muted" style="margin-top:4px">From ' + esc(agdLabel(A.agent)) + (A.door ? ' (' + esc(A.door) + ')' : '') + (A.created ? ' · ' + esc(A.created) : '') + ' · ' + esc(A.draft_id) + '</div>';
+    if (bank) {
+      h += '<table class="facts" style="margin-top:8px"><tr><td>' + (B.entity === 'suppliers' ? 'Supplier' : 'Freelancer') + '</td><td>' + esc(B.payee || A.recipient || '') + (B.id ? ' · ' + esc(B.id) : '') + '</td></tr>'
+        + '<tr><td>Account now</td><td>' + (O ? esc(O.bank) + ' ' + esc(O.account_last4) : 'None replaced (added as another account)') + '</td></tr>'
+        + '<tr><td>New bank</td><td>' + esc(N.bank || '') + '</td></tr><tr><td>New account name</td><td>' + esc(N.account_name || '') + '</td></tr>'
+        + '<tr><td>New account number</td><td>' + esc(N.account_number || N.account_last4 || '') + '</td></tr>'
+        + (B.reason ? '<tr><td>Why</td><td>' + esc(B.reason) + '</td></tr>' : '') + '</table>';
+    } else {
+      var rows = Object.keys(F).filter(function (k) { return (P.changes || {})[k]; }).map(function (k) { var c = P.changes[k];
+        return '<tr><td>' + F[k] + '</td><td class="bs-tshort">' + esc(c.from || '(blank)') + '</td><td class="bs-tshort">' + esc(c.to || '(blank)') + '</td></tr>'; }).join('');
+      h += '<table class="facts" style="margin-top:8px"><tr><td>Project</td><td>' + esc(A.project || '') + (A.project_id ? ' · ' + esc(A.project_id) : '') + '</td></tr>'
+        + '<tr><td>Request</td><td>' + esc(P.request_id || A.item || '') + '</td></tr><tr><td>Scope</td><td>' + esc(P.scope_id || '') + '</td></tr>'
+        + '<tr><td>Paid</td><td>' + peso(P.paid) + '</td></tr>' + (P.reason ? '<tr><td>Why</td><td>' + esc(P.reason) + '</td></tr>' : '') + '</table>'
+        + '<table class="facts" style="margin-top:8px"><tr><th>Field</th><th style="text-align:center">Now</th><th style="text-align:center">Change to</th></tr>' + rows + '</table>';
+    }
+    if (!wait) {
+      if (A.reason) h += '<div class="small" style="margin-top:6px">' + esc(A.reason) + '</div>';
+      if (A.note) h += '<div class="small muted" style="margin-top:4px">Your note: ' + esc(A.note) + '</div>';
+    }
+    if (r.error) h += '<div class="err">' + esc(r.error) + '</div>';
+    if (wait) {
+      h += '<div class="small muted" style="margin-top:6px">' + (bank ? 'Check the new account number. Approve saves it in Canvas after checking the account now is still the one on file.'
+          : 'Approve saves these changes on the paid request in Canvas. Canvas checks the request has not changed first.') + '</div>'
+        + '<input type="text" data-agd-note="' + id + '" style="width:100%;margin-top:8px" placeholder="What should change? Needed for Send back">'
+        + '<div class="actions"><button class="btn" data-act="agd-save" data-id="' + id + '">Approve</button>'
         + '<button class="btn ghost" data-act="agd-back" data-id="' + id + '">Send back to agent</button><button class="btn bad" data-act="agd-reject" data-id="' + id + '">Reject</button></div>';
     } else if (r.status === 'Sending') h += '<div class="small muted" style="margin-top:6px">Passing it to Canvas…</div>';
     return h + '</div>';
@@ -2872,6 +2936,9 @@
           var ago = { decision: { 'agd-send': 'send', 'agd-save': 'save', 'agd-back': 'send_back', 'agd-reject': 'reject', 'agd-read': 'read', 'agd-reply': 'reply' }[act], note: act === 'agd-read' ? '' : agNote };
           if (act === 'agd-send') { var asj = scope.querySelector('[data-agd-subject="' + id + '"]'), abd = scope.querySelector('[data-agd-body="' + id + '"]');
             if (asj) ago.subject = asj.value; if (abd) ago.body = abd.value; }
+          if (act === 'agd-save' && /^(supplier_award|paid_expense_fix|bank_change)$/.test(agdOf(id).type || '')) {   // AGENT-TOOLS-R2/R3-2026-12-15: Approve, nothing to pick
+            b.disabled = true; running[id] = 1; schedule(); return call('cueAgdDecide', [id, ago], function () { done(); }, fail);
+          }
           if (act === 'agd-save' && /^billing_invoice/.test(agdOf(id).type || '')) {   // BI-AGENT-2026-12-08: the invoice card's Approve, with Kiko's edits
             var inv = null;
             scope.querySelectorAll('[data-agd-inv="' + id + '"]').forEach(function (x) { (inv = inv || {})[x.getAttribute('data-k')] = x.value; });

@@ -166,7 +166,7 @@ function cueVendorResearch_(s) {
   V.research.note = cueStr_(r.data.note, 300);
   // Prospects: remembered so a later search shows them instead of researching them again (spec question 4).
   try { const sh = cueVendorTab_('Prospects');
-    found.forEach(c => sh.appendRow([new Date(cueNow_()), c.name, V.item, c.city || V.city, c.email, c.website, (c.links || []).join(' '), c.why[0] || '', s.id])); }
+    found.forEach(c => sh.appendRow([new Date(cueNow_()), c.name, V.item, c.city || V.city, c.email, c.website, (c.links || []).join(' '), c.why[0] || '', s.id].map(cueLiteralCell_))); }
   catch (e) { s.notes.push('New finds could not be saved to Prospects (' + String((e && e.message) || e).slice(0, 150) + ').'); }
   s.stage = 'Claude comparing';
 }

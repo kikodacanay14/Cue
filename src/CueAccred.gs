@@ -78,7 +78,7 @@ function cueAcRun_() {
   });
   let posted = 0;
   Object.keys(by).forEach(k => { posted += cueAcPost_(by[k].co, by[k].items); });
-  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows.map(row => row.map(cueLiteralCell_)));
   return posted;
 }
 

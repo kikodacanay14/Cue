@@ -1,6 +1,110 @@
 # Changelog
 
-## Cue: instant messages for Kiko and Install Cue (not deployed)
+## Cue BSE-M-1392: two RFQs sent together no longer undo each other (not deployed)
+
+BSE-M-1392, 23 December 2026. Kiko: "Fix Cue double-send now". Goes on top of the block below (#572), which failed QA on this one point:
+two RFQs of one intake sent within about 2 seconds both went out, but the second showed as open again and could be emailed twice.
+- Cause: each RFQ button saved the whole intake from the copy it read when it was tapped, over whatever another button had saved since.
+- Now each save reads the intake again and changes only its own RFQ. This covers Send, Save as draft and Cancel, and refused and
+  unclear sends. An intake rejected or closed during a send also stays that way.
+- Live Version 337 has the same fault until this is released.
+- Redraft (QA on f42a2fa, same day): a note in the thread that redrafts the RFQs dropped the hold on an RFQ with no clear answer from
+  Gmail, so it could be emailed again. A held RFQ now stays held, with its warning, wherever it is in the list and after a failed redraft
+  and Retry. Sent RFQs are kept the same way. The reservation is named by supplier instead of list position.
+- A send that has not left yet stops when the intake has moved on (a redraft note, Reject or Close); a send that finishes during a
+  redraft stays sent.
+Tests: `node test/cue.test.js` 1,177 passed (9 new in test/features/99-rfq-overlap.js and 9 in 99-rfq-redraft-hold.js, each failing
+before its change). Synthetic data only.
+
+## Cue BSE-M-1392: hold only unclear sends, never block the queue, alert once (not deployed)
+
+BSE-M-1392, 23 December 2026. Brings the hold for unclear deliveries back on top of 1.28.118 (live Version 337), with the
+five faults the code review found on #563 fixed. Asked by the coordinator for Kiko's ticket ("Go ahead with option A, without
+waiting for a new alert rule", 23 Dec 2026 04:48Z).
+- Queued RFPs, intake RFQs and Messenger signing papers are reserved before they are sent. If Cue cannot tell whether a send
+  went, it holds that item for review and never sends it again by itself.
+- Gmail refusals: a 4xx answer (except 408) means Gmail sent nothing. The RFP is reported to Canvas as Failed with Gmail's reason,
+  and the RFQ shows the reason and can be sent again. 5xx, timeouts and a reply without a message id stay held.
+- Messenger: when the line went but Meta refused both the picture and the button card, later ticks send only the button card,
+  so a crew member never gets the same line twice. One held paper does not block another.
+- Queue (fault 4): RFPs already held do not count toward the 10 sent per run, so ten held items never block later ones. A held
+  RFP is only looked at again: a readable receipt is reported to Canvas, and an RFP with no reservation goes back in the queue.
+- Alert (fault 5): a newly held RFP is named once, in that run's "RFPs from your Gmail" row and in one "Job failed" phone alert
+  (the existing Cue alert to Kiko's phone). Later runs leave it out. [ASSUMPTION: the existing failed-job phone alert is the
+  alert for a held send; no new recipient or channel.]
+- Known limit: a Messenger paper that stays held still marks its job Failed every 15 minutes, with one phone alert until a run
+  succeeds, as for any failing job.
+Tests: `node test/cue.test.js` 1,159 passed (2 new in test/features/99-rfp-held-once.js, 2 changed). Not deployed; production
+verification pending.
+
+## Cue 1.28.118: Take "Hold uncertain deliveries" out of this release (not deployed)
+
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Code review of the six changes
+waiting to go live failed #563 (1.28.115, BSE-M-1392), so this puts back the code from before it and lets the other changes ship.
+- The review found that a refused supplier request stays stuck, a crew member can get the same Messenger text every 15 minutes, a
+  refused payment request is not reported to Canvas, and ten held items block every later one.
+- #563 never went live, so nothing changes for anyone using Cue today. BSE-M-1392 stays open: a send that fails halfway can still go
+  out twice, as it can now. The corrected version comes after this release.
+Tests: 1,134/1,134 (the ones #563 added or changed go back with it).
+
+## Cue 1.28.117: Keep outside text out of formulas, and say what manual intake needs (not deployed)
+
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Follow-up to #555 and #561, which
+ship in the same release.
+- #555 made text that starts with `=`, `+`, `-` or `@` stay text in the request, chat, email, Messenger and bid logs. The same rule now
+  covers the other tabs that hold text from people, websites or AI: Request more details on a bid, PhilGEPS notices, Prospects,
+  ChatGPT findings, the team inbox tabs, Canvas edits (so Undo puts back the exact old value), Flagged, Chase log, Memory and Style.
+- #561: `@manual intake` uses that same rule for the file name and note (it only covered `=`). The README names its two settings.
+- `@manual intake` needs a live test before anyone relies on it. The receipts spreadsheet holds two tries from 1 December: Gmail refused
+  one with `HTTP 403 insufficientPermissions` and the other was never confirmed.
+Tests: 1,149/1,149 (4 new, test/features/99-literal-cells.js and 99-manual-intake.js). Not yet checked in a real spreadsheet.
+
+## Cue 1.28.116: Ask GPT with a model OpenAI still runs (not deployed)
+
+Kiko, 23 December 2026, 1:04 AM Manila: "can you fix the connections in Concord, Canvas and Cue?". Bug, P2.
+OpenAI shut down `gpt-5-mini`, Cue's default GPT model. Every GPT call has failed since 12 December with
+`HTTP 404 The model gpt-5-mini has been deprecated` (AI Runs tab): bid search, daily personal spending, prospect follow-ups, the
+weekday records reviews, Ask Cue on GPT and the ChatGPT Account Manager daily note. The key itself was accepted.
+- The model is now `gpt-6.1-terra`, OpenAI's listed replacement. A saved `OPENAI_MODEL` that still names `gpt-5-mini` is passed over.
+- Its price (US$1 in, US$5 out per million tokens) is in the AI usage and cost table. At the 12 Nov to 11 Dec token counts that is
+  about US$5 a month, up from about US$1.60, before web searches.
+Tests: 1,147/1,147 (2 new, test/features/99-gpt-model-retired.js). No live GPT call has been made with the new model yet.
+
+## Cue 1.28.114: Paid request fix and bank change cards (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
+
+Kiko, 15 December 2026: approved the Round 3 agent tools on the card "Approve, build Round 3" (18:09:20Z; CanvasWorkspace ADR-0292,
+rules R-AGT-13 to R-AGT-16). Two new agent draft cards, each with Approve, Send back and Reject only:
+- "Paid request fix": project, request, scope, paid amount, the agent's reason, and each field Now and Change to (payee, cost item,
+  payment stage, payment date required, cost type only). Approve makes Canvas re-check and run its own Edit request.
+- "Bank change": the payee, the account now (bank and last 4), and the new bank, account name and full account number for Kiko to
+  check. Approve makes Canvas re-check and save. Once the card is approved, rejected or sent back, Cue keeps the last 4 only.
+Needs the Canvas release with CanvasWorkspace PR #914 before any card can appear. Tests: 1122/1122 (4 new,
+test/features/99-agent-tools-r3.js; the award card test now checks the shared Approve line).
+
+## Cue 1.28.113: Supplier award card (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
+
+Kiko, 15 December 2026: approved the Round 2 agent tools on the card "Approve, build Round 2" (17:25:15Z; CanvasWorkspace ADR-0291,
+rule R-AGT-12). An agent can ask Kiko to award a supplier's quote; it arrives as a "Supplier award" agent draft card showing the
+project, scope, supplier, quote and amount. Approve makes Canvas run its own Award with its checks; Send back and Reject change
+nothing in Canvas. No Send, Edit or Rewrite on this card. Needs the Canvas release with CanvasWorkspace PR #911 before any card can
+appear. Tests: 1118/1118 (3 new, test/features/99-supplier-award.js).
+
+## Cue 1.28.112: Open approved templates in Canvas (live as Cue Version 335, 16 Dec 2026 04:03:48Z, rollback 327, Deploy Cue run 49715038499)
+
+Kiko, 13 December 2026. Auto-Send opens the matching template in the Canvas editor when Canvas offers it. Standalone Cue retains its existing editor. Unverified senders are marked Review required.
+
+
+## Cue: Team message phone alert from Canvas Team Cue (live as Cue Version 327, 8 Dec 2026 17:14Z, rollback 326, Deploy Cue run 48115707858; Canvas V630; alerts Worker Cloudflare f3f60895, rollback 82890575)
+
+Kiko, 8 December 2026: approved rule R-LIVE-1 "Team message alerts" with the mockups at 15:07 UTC, and chose "A. Add it from Canvas Team Cue" at 16:02 UTC (thread "Make Cue messages instant via a messaging platform").
+
+- A sixth phone alert type, "Team message", with its own switch, starting On. Every 2 minutes (from the 1-minute trigger) Cue asks Canvas, through the new bridge read `team_lines`, for new lines other people wrote in Kiko's Team Cue threads: a notice to Kiko written by a person, or an announcement to the Business Lead group posted by someone else. Each line buzzes once, titled with the thread ("Event Team - King's Day") and "Jerome: ..." as the text, grouped per thread within 5 minutes and cleaned like every alert. A tap opens Canvas.
+- The first run, and any run while the switch is Off or alerts are not connected, only starts the clock, so old lines never buzz.
+- The cue-alerts Worker keeps Cue's own address as the installed icon's start page when an alert links outside Cue (`home: false`).
+- Needs the Canvas release with `team_lines` (bridge fixture updated with that action only). Ship order: Canvas, then the Worker, then Cue.
+- Tests: 1115/1115 (new PT1 to PT6, PA3 updated), alerts Worker 20 tests (new TB1).
+
+## Cue: instant messages for Kiko and Install Cue (live as Cue Version 326, 8 Dec 2026, rollback 325; Worker Cloudflare 82890575)
 
 Kiko, 8 December 2026: chose "A. Live layer, keep Cue screen" at 14:00 UTC; answered "1. A" (only Kiko), "2. A and PC", "3. yes", "4. B" at 15:00 UTC; approved the mockups at 15:07 UTC and the scope and design at 15:09 UTC (thread "Make Cue messages instant via a messaging platform"; spec in the project files, cue-instant-messaging/spec.md).
 

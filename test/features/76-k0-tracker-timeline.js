@@ -5,7 +5,8 @@ const K0W_CS_ = { today: '2026-10-21', from: '2026-10-14', more: 0, missing: [],
   { id: 'S-10000001AA', name: 'Hiraya', date: '2026-11-20',
     timeline: { total: 5, done: 1, due: 2, pct: 20, late: [{ task: 'Stage masking artwork', end: '2026-10-21', milestone: false }, { task: 'Venue ocular', end: '2026-10-18', milestone: false }],
       next: [{ task: 'Old milestone Canvas still lists', end: '2026-10-19', milestone: true }, { task: 'Client design sign-off', end: '2026-10-23', milestone: true }, { task: 'Final run of show', end: '2026-10-30', milestone: true }, { task: 'Tarp print', end: '2026-10-22', milestone: false }] },
-    tasks: [{ item: 'Book the LED wall', assigned: 'Marco', deadline: '2026-10-20', late: true }, { item: 'Confirm caterer headcount', assigned: 'Kiko', deadline: '2026-10-21', late: false },
+    tasks: [{ item: 'Check delivery time', assigned: 'Kiko', deadline: '2026-10-22', late: false },
+      { item: 'Book the LED wall', assigned: 'Marco', deadline: '2026-10-20', late: true }, { item: 'Confirm caterer headcount', assigned: 'Kiko', deadline: '2026-10-21', late: false },
       { item: 'Send rooming list', assigned: 'Joy', deadline: '2026-10-22', late: false }, { item: 'Plan the dry run', assigned: 'Joy', deadline: '2026-11-10', late: false }] }] };
 function k0wBox(o) {
   const t = k0Box(Object.assign({ cs: K0W_CS_ }, o || {}));
@@ -30,6 +31,8 @@ test('KW1 Today\'s focus reads the Tracker and the timelines: due today, overdue
   assert.ok(/  - Hiraya: Stage masking artwork ends today \(timeline\)/.test(x) && /  - Hiraya: Confirm caterer headcount \(due today\)/.test(x), 'timeline row and Kiko\'s TRI task due today');
   assert.ok(/- Overdue\n(  - .*\n)*  - Globe CE \(T-102\): 2 days late/.test(x) && /  - Hiraya: Venue ocular, 3 days late \(timeline\)/.test(x));
   assert.ok(/- Assigned to you\n  - Canvas frontend UX \(T-104\)/.test(x));
+  assert.match(x, /- Assigned to you\n(?:  - .*\n)*  - Hiraya: Check delivery time \(due tomorrow\)/);
+  assert.doesNotMatch(x, /- Critical today\n(?:  - .*\n)*  - Hiraya: Check delivery time/);
   assert.ok(/- Nudge your team\n  - Hiraya: Book the LED wall \(Marco, 1 day late\)\n  - Hiraya: Send rooming list \(Joy, due tomorrow\)\n/.test(x), x);
   assert.ok(!/Plan the dry run/.test(x), 'a team task due later is not a nudge yet');
   assert.ok(/- Blocked, waiting on someone\n  - Converge accreditation \(T-103\)/.test(x));

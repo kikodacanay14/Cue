@@ -183,6 +183,8 @@ Evidence: [bid/reply regression cases](https://github.com/kikodacanay14/Cue/blob
 
 ### CUE-040: 8AM work groups come from the tracker and ongoing projects
 
+For project tasks assigned to Kiko, yesterday or earlier belongs in Overdue, today in Critical today, and tomorrow in Assigned to you. Team nudges keep their existing deadlines.
+
 Observed PR274 behavior: read Shared Task Tracker Tasks plus Canvas client_status for ongoing projects' timeline/open TRI. The ongoing-project selection follows the Friday-status list. Produce separate Critical today, Overdue, Assigned to you, Needs review, Nudge team, Blocked, Key milestones (next three days), and Personal groups. Team nudges cover overdue, today and tomorrow items. Personal work stays separate.
 
 Completed is based on done status and the relevant updated period; Moved compares due dates with the previous 8AM snapshot. Missing or failed source reads must disclose the gap while retaining usable independent sections. This grouping is deterministic, not an AI judgment. The final inspected release limits each displayed group to eight entries plus a remaining-count line; upstream source bounds remain a separate limitation.
@@ -203,7 +205,7 @@ Evidence: [PR277 code](https://github.com/kikodacanay14/Cue/blob/db19062530b55fb
 ### Discrepancy register for this PR audit
 
 - **CUE-D18, documentation corrected:** CUE-033 previously said 8AM. PR270 final merged behavior separates 8AM summary from 2PM draft-first chasers. The old PR title/body is not the final contract.
-- **CUE-D19, unresolved implementation defect:** tomorrow's assigned-to-Kiko task can enter Critical today. The inspected grouping uses overdue versus all other eligible dates, rather than a distinct tomorrow classification. [Review](https://github.com/kikodacanay14/Cue/pull/274#discussion_r4434436237); [still present in inspected later source](https://github.com/kikodacanay14/Cue/blob/fe2987aaa1d604f9e621b1f3887f4889bd2116ef/src/CueMorning.gs#L183-L193). No code fix made; deployed behavior unverified.
+- **CUE-D19, historical implementation defect:** tomorrow's assigned-to-Kiko task could enter Critical today. The inspected grouping uses overdue versus all other eligible dates, rather than a distinct tomorrow classification. [Review](https://github.com/kikodacanay14/Cue/pull/274#discussion_r4434436237); [still present in inspected later source](https://github.com/kikodacanay14/Cue/blob/fe2987aaa1d604f9e621b1f3887f4889bd2116ef/src/CueMorning.gs#L183-L193). PR 527 corrects the grouping. The KW1 morning-report regression passed in the [full test run](https://github.com/kikodacanay14/Cue/actions/runs/47124666485). Production verification is pending.
 - **CUE-D20, unresolved upstream coverage risk:** client_status can cap TRI rows at twelve before priority sorting, potentially omitting a later urgent item. [Review](https://github.com/kikodacanay14/Cue/pull/274#discussion_r4434436234); [inspected Cue bridge fixture](https://github.com/kikodacanay14/Cue/blob/fe2987aaa1d604f9e621b1f3887f4889bd2116ef/test/fixtures/ZapBridge.gs#L1310-L1387). The fixture is evidence of an expected contract, not verification of the deployed Canvas backend.
 - **CUE-D21, bounded funnel evidence:** PR277's forty-project / three-message metadata limits and explicit-false amount test can miss an actionable item or unresolved price. Report those limits rather than claiming exhaustive coverage; confirm current requirements before proposing implementation changes.
 - **Existing CUE-D12/D14/D17 remain open:** legacy timing coexistence, weekday-versus-holiday counting and unverified deployment/configuration are already recorded above. Do not duplicate them as newly answered policy or silently resolve them through this documentation edit.
@@ -608,6 +610,46 @@ Evidence: `test/features/99-email-route-held.js` ER-D1 and ER-S1, `test/features
 bridge calls checked against `test/fixtures/ZapBridge.gs`); Canvas `tools/test/email-route-held.test.js` (9 checks). Built: PR #519, live as Cue Version 312 (3 Dec 2026 04:02Z).
 Manual gaps: the live screen check is pending, and nothing picks routes up yet (the n8n pickup was never built; Email
 Intake moves to GPT, Kiko 3 Dec 2026 03:16:21Z), so a saved route waits until that pickup exists.
+
+### CUE-061: An agent's supplier award request is a card; only Kiko's Approve makes Canvas award, and nothing is emailed
+
+**Status: APPROVED by Kiko, 15 Dec 2026 17:25:15Z**, on the card "Approve, build Round 2" in the "Add missing agent tools to
+Canvas MCP" thread (Round 2 spec, tool MCP-11 "supplier award allowed with Cue tap", Kiko 15 Dec 2026 08:37Z). Canvas side: rule
+R-AGT-12 in CanvasWorkspace `docs/business-rules.md`, ADR-0291 (live in Canvas V648, 15 Dec 2026 19:48Z).
+
+- An agent's `supplier_award_request` saves nothing in Canvas. It arrives in Cue as a "Supplier award" agent draft card showing the
+  project, scope, supplier, quote and amount.
+- The card has Approve, Send back and Reject only. No Send, Edit or Rewrite, so an award card can never send an email.
+- Approve sends decision `save` once, with no lines. Canvas then runs its own Award inside one lock and checks again that the scope
+  has no current award and that the quote still matches what the card showed; if not, Canvas refuses and nothing changes.
+- Send back and Reject reach Canvas as themselves and change no award.
+
+Evidence: `test/features/99-supplier-award.js` AW1 to AW3 (synthetic, bridge calls checked against `test/fixtures/ZapBridge.gs`);
+Canvas `tools/test/agent-tools-r2.test.js`. Built: PR #546, not yet live in Cue. Manual gaps: the live check of a real award card in
+Kiko's browser is pending, and Cue's live deploy needs the PC check and Kiko's go.
+
+### CUE-062: An agent's paid request fix or bank change is a card; only Kiko's Approve makes Canvas save it
+
+**Status: APPROVED by Kiko, 15 Dec 2026 18:09:20Z**, on the card "Approve, build Round 3" in the "Add missing agent tools to
+Canvas MCP" thread (Round 3 spec, tools MCP-15 "fix paid expense" and MCP-16 "change bank details", each change needs Kiko's
+Cue tap, Kiko 15 Dec 2026 08:37Z and 08:39Z; option A: the card shows the full new account number). Canvas side: rules R-AGT-13
+to R-AGT-16 in CanvasWorkspace `docs/business-rules.md`, ADR-0292.
+
+- An agent's `paid_expense_fix_request` saves nothing in Canvas. It arrives in Cue as a "Paid request fix" agent draft card that
+  shows only the fields asked for, from the five Canvas lets be fixed on a paid request: payee, cost item, payment stage, payment
+  date required and cost type. Any other field in the draft is not shown and not sent.
+- An agent's `bank_change_request` saves nothing in Canvas. It arrives as a "Bank change" card showing the payee, the old account
+  (bank and last 4 only), the new bank, account name and full new account number, and the reason.
+- Both cards have Approve, Send back and Reject only. No Send, Edit or Rewrite, so these cards can never send an email.
+- Approve sends decision `save` once, with no lines. Only then does Canvas write the change. For a bank change Canvas first checks
+  that the old account on file still matches the card and refuses, changing nothing, if not; a change that does not read back is
+  marked Failed. Send back and Reject reach Canvas as themselves and change nothing.
+- The full new account number is kept on the card only while it waits for Kiko. Once the card is decided (in Cue or already in
+  Canvas), Cue keeps only the last 4.
+
+Evidence: `test/features/99-agent-tools-r3.js` R3-1 to R3-4 (synthetic, bridge calls checked against `test/fixtures/ZapBridge.gs`);
+Canvas `tools/test/agent-tools-r3.test.js`. Built: PR #547, not yet live in Cue. Manual gaps: the live check of real fix and bank
+cards in Kiko's browser is pending, and Cue's live deploy needs the PC check and Kiko's go.
 
 ### Ask Cue chat provider (3 December 2026)
 

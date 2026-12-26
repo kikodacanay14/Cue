@@ -31,7 +31,7 @@ const CUE_CHECK_NEVER_ = ['cueAgdOpen', 'cueAgdDecide', 'cueAgdRewrite', 'cueAgd
 // Bridge actions that only read. Every other action is a write and must name the test project.
 // Canvas bridge actions that email someone. Refused in a check unless CUE_CHECK_SEND_ === 'on'.
 const CUE_CHECK_SENDS_ = ['crew_docs_send', 'ar_email', 'send_payment_chasers', 'send_doc_reminder'];
-const CUE_CHECK_READS_ = ['inbox_new', 'search_projects', 'find_similar_projects', 'get_project', 'get_project_board', 'list_project_files', 'canvas_link',
+const CUE_CHECK_READS_ = ['inbox_new', 'team_lines', 'search_projects', 'find_similar_projects', 'get_project', 'get_project_board', 'list_project_files', 'canvas_link',
   'intake_evidence', 'expense_evidence', 'supplier_check', 'supplier_lookup', 'status_digest', 'overdue_billings', 'mail_waiting',
   'list_unsigned_docs', 'help_qa', 'client_check', 'get_readiness', 'finance_snapshot', 'crew_docs', 'crew_docs_job', 'ce_lines', 'accreditation_gaps', 'crm_funnel', 'crm_report',
   'bi_list', 'allow_list', 'read_rows', 'rfp_outbox', 'client_status', 'message_templates', 'message_render', 'service_desk_new', 'agent_drafts'];   // generic bridge reads (CueEdit.gs); rfp_outbox: Kiko's queued RFPs (CueRfpSend.gs); client_status: the Friday status emails, read only (CueStatus.gs); write_rows and allow_list_set name no project, so a check stops them

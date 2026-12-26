@@ -54,8 +54,8 @@ function cueTeamDaily_() {
     ran++;
     if (!r.ok) { cueSheet_('Team Daily').appendRow([day, j[0], 'Did not run: ' + cueStr_(r.error, 300), 0]); return; }
     const reqs = (r.data.requests || []).filter(q => q && chats.some(c => c.v[2].toLowerCase() === String(q.to || '').trim().toLowerCase())).slice(0, 2);
-    reqs.forEach((q, i) => cueSheet_('Team Requests').appendRow([cueInboxId_('TR'), String(q.to).trim(), q.kind, '', cueStr_(q.message, 3000), j[0], '', '', '', '', '', '']));
-    cueSheet_('Team Daily').appendRow([day, j[0], cueStr_(r.data.note, 2000), reqs.length]);
+    reqs.forEach((q, i) => cueSheet_('Team Requests').appendRow([cueInboxId_('TR'), String(q.to).trim(), q.kind, '', cueStr_(q.message, 3000), j[0], '', '', '', '', '', ''].map(cueLiteralCell_)));
+    cueSheet_('Team Daily').appendRow([day, j[0], cueStr_(r.data.note, 2000), reqs.length].map(cueLiteralCell_));
   });
   return ran;
 }

@@ -5,7 +5,7 @@
  * bill is on platform.openai.com and console.anthropic.com. Months and days are Manila time (UTC+8, no daylight saving). */
 
 // A function, not a top-level const: Apps Script may load CueAi.gs after this file.
-const cueUsageDefaults_ = () => ({ models: Object.assign({ 'gpt-5-mini': [0.25, 2] }, CUE_CLAUDE_PRICE_), web: 10, fx: 58 });
+const cueUsageDefaults_ = () => ({ models: Object.assign({ 'gpt-5-mini': [0.25, 2], 'gpt-6.1-terra': [1, 5] }, CUE_CLAUDE_PRICE_), web: 10, fx: 58 });
 /* GH-ACTIONS-COST (Kiko 4 Nov 2026 13:05Z: "can you add in the page where we compute possible AI usage and cost"; 13:10Z: "im upgrading
  * to pro github"). GitHub Actions is billed apart from the AI. GitHub Pro includes US$18 of Actions a month (about 3,000 Linux minutes
  * at US$0.006; docs.github.com "GitHub Actions billing" and "GitHub's plans", read 4 Nov 2026). The Pro fee of US$4 a month is not on

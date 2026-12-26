@@ -1,6 +1,6 @@
 ---
-name: explain-spec
-description: Use whenever a spec, design, plan or story set is shown to Kiko for approval — explains it in plain business language with a worked example, what changes for each person, edge cases, and what he is approving.
+name: "explain-spec"
+description: "Use whenever a spec, design, plan or story set is shown to Kiko for approval — explains it in plain business language with a worked example, what changes for each person, edge cases, and what he is approving."
 ---
 
 # Explain a spec to Kiko

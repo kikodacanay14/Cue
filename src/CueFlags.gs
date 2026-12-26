@@ -24,7 +24,7 @@ function cueFlag(item, on) {
     const sh = cueSheet_('Flagged'), n = sh.getLastRow() - 1, keys = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(r => String(r[0])) : [];
     const at = keys.indexOf(key);
     if (on && at < 0) sh.appendRow([key, new Date(cueNow_()).toISOString(), key.charAt(0) === 'r' ? 'agent' : 'line', String(it.from || '').slice(0, 120),
-      String(it.who || '').slice(0, 80), String(it.time || '').slice(0, 40), String(it.text || '').slice(0, 2000), String(it.thread || '').slice(0, 120)]);
+      String(it.who || '').slice(0, 80), String(it.time || '').slice(0, 40), String(it.text || '').slice(0, 2000), String(it.thread || '').slice(0, 120)].map(cueLiteralCell_));
     if (!on && at >= 0) sh.deleteRow(at + 2);
     return cueFlags_();
   });
@@ -49,7 +49,7 @@ function cueDismiss(item, on) {
   return cueLocked_(() => {
     const sh = cueSheet_('Dismissed'), n = sh.getLastRow() - 1, keys = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(r => String(r[0])) : [];
     const at = keys.indexOf(key);
-    if (on && at < 0) sh.appendRow([key, new Date(cueNow_()).toISOString(), String(it.who || '').slice(0, 80), String(it.time || '').slice(0, 40), String(it.text || '').slice(0, 2000)]);
+    if (on && at < 0) sh.appendRow([key, new Date(cueNow_()).toISOString(), String(it.who || '').slice(0, 80), String(it.time || '').slice(0, 40), String(it.text || '').slice(0, 2000)].map(cueLiteralCell_));
     if (!on && at >= 0) sh.deleteRow(at + 2);
     return cueDismissed_();
   });

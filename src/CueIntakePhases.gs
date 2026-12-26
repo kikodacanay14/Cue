@@ -197,17 +197,32 @@ function cuePhCost_(s, save) {
 }
 const cuePeso_ = n => 'PHP ' + Math.round(n || 0).toLocaleString('en-US');
 
+/* BSE-M-1392: an RFQ Gmail gave no clear answer for is held: delivery_pending on the RFQ, and a reservation in Script Properties.
+ * The reservation is named by supplier (one RFQ each), never by list position: a redraft moves the list. */
+const CUE_RFQ_HELD_ = 'RFQ delivery uncertain. Check Gmail Sent before taking any further action.';
+const cueRfqWho_ = q => cueName_(((q.suppliers || [])[0] || {}).name);
+const cueRfqGuard_ = (id, q) => 'CUE_RFQ_PENDING_' + id + ':' + cueRfqWho_(q);
+
 /** Phase 4: GPT drafts one RFQ per supplier of the outsourced lines; each waits for Send, Save as draft or Cancel. */
 function cuePhRfqs_(s) {
-  const done = (s.proposal.rfqs || []).filter(x => x.state && x.state !== 'open'), who = x => cueName_(((x.suppliers || [])[0] || {}).name);
-  cueIntakeRfqs_(s, true);   // a redraft (Kiko's note) keeps the RFQs already sent, drafted or cancelled
+  const P = PropertiesService.getScriptProperties(), who = cueRfqWho_;
+  let was = s.proposal.rfqs || [];
+  try {
+    cueIntakeRfqs_(s, true);
+    // A send that was running when Kiko's note came in may have finished while GPT wrote: keep its result, not this run's older copy.
+    const N = cueLoad_(s.id);
+    if (N && N.s.status === 'Working' && N.s.stage === 'GPT drafting RFQs') was = N.s.proposal.rfqs || was;
+  } catch (e) { s.proposal.rfqs = was; throw e; }   // Retry must still know what was sent or held
+  was.forEach(x => { if ((!x.state || x.state === 'open') && P.getProperty(cueRfqGuard_(s.id, x))) { x.delivery_pending = true; x.error = CUE_RFQ_HELD_; } });
+  const done = was.filter(x => (x.state && x.state !== 'open') || x.delivery_pending);   // a redraft (Kiko's note) keeps the RFQs already sent, drafted, cancelled or held
   s.proposal.rfqs.forEach(x => { x.state = 'open'; });
   s.proposal.rfqs = done.concat(s.proposal.rfqs.filter(x => !done.some(d => who(d) === who(x))));
-  const q = s.proposal.rfqs.filter(x => x.state === 'open');
-  if (done.length && !q.length) return cuePhDone_(s, 'No RFQs left to send.');
-  if (!q.length) return cuePhDone_(s, 'No RFQs to send: every line is in house or has no supplier.');
+  const q = s.proposal.rfqs.filter(x => x.state === 'open' && !x.delivery_pending), held = s.proposal.rfqs.filter(x => x.state === 'open' && x.delivery_pending).length;
+  if (done.length && !q.length && !held) return cuePhDone_(s, 'No RFQs left to send.');
+  if (!q.length && !held) return cuePhDone_(s, 'No RFQs to send: every line is in house or has no supplier.');
   delete s.rfq_note;
-  cuePhCard_(s, 4, q.length + ' RFQ draft' + (q.length === 1 ? '' : 's') + ' ready. Send, save as draft or cancel each one.');
+  cuePhCard_(s, 4, q.length + ' RFQ draft' + (q.length === 1 ? '' : 's') + ' ready. Send, save as draft or cancel each one.'
+    + (held ? ' ' + held + ' on hold: check Gmail Sent.' : ''));
 }
 
 /** The task is finished: summary in the main chat and the thread. */
@@ -462,6 +477,7 @@ function cuePhSuppliers_(p, ed) {
 /** Phase 4: one RFQ. act = send | draft | cancel; edit = {subject, body, to} from the card. Done when none is open. */
 function cuePhRfq_(id, i, act, edit) {
   if (['send', 'draft', 'cancel'].indexOf(act) < 0) throw new Error('Unknown RFQ action.');
+  const P = PropertiesService.getScriptProperties();
   const L = cueLocked_(() => {
     const L = cueLoad_(id);
     if (!L) throw new Error('No such request.');
@@ -469,11 +485,22 @@ function cuePhRfq_(id, i, act, edit) {
     const q = (L.s.proposal.rfqs || [])[Number(i)];
     if (!q) throw new Error('There is no such RFQ.');
     if (q.state !== 'open' && !(q.state === 'draft' && act === 'send')) throw new Error('That RFQ is already ' + (q.state === 'sent' ? 'sent' : q.state === 'draft' ? 'in your Drafts' : 'cancelled') + '.');
+    if (q.delivery_pending || P.getProperty(cueRfqGuard_(id, q))) throw new Error(CUE_RFQ_HELD_);
     if (q.busy_until > cueNow_()) throw new Error('Cue is already doing that RFQ.');
     q.busy_until = cueNow_() + 120000; cueSave_(L.sh, L.row, L.s);
     return L;
   });
-  const s = L.s, q = s.proposal.rfqs[Number(i)], sup = (q.suppliers || [])[0] || {};
+  const s = L.s, q = s.proposal.rfqs[Number(i)], sup = (q.suppliers || [])[0] || {}, guard = cueRfqGuard_(id, q);
+  // BSE-M-1392 (QA FAIL 23 Dec 2026, two RFQs sent within 2 seconds): every save after the first reads the intake again under the lock
+  // and puts back only this RFQ, so another RFQ's result, a Reject or a Close saved meanwhile stays. A redraft can move the list, hence the name.
+  const keep = more => cueLocked_(() => {
+    const N = cueLoad_(id), list = N.s.proposal.rfqs, mine = x => !!x && cueRfqWho_(x) === cueRfqWho_(q);
+    const at = mine(list[Number(i)]) ? Number(i) : list.findIndex(mine);
+    if (at < 0) list.push(q); else list[at] = q;
+    if (more) more(N.s);
+    cueSave_(N.sh, N.row, N.s);
+    return N.s;
+  });
   try {
     if (edit) {
       if (edit.subject != null) q.subject = cueStr_(String(edit.subject).replace(/[\r\n]+/g, ' '), 200).trim() || q.subject;
@@ -483,20 +510,46 @@ function cuePhRfq_(id, i, act, edit) {
     if (act === 'send' && !cueEmail_(sup.email)) throw new Error('Add ' + (sup.name || 'the supplier') + '\'s email first, or save it as a draft.');
     if (act !== 'cancel') {
       if (!q.draft_id) q.draft_id = cueGmailDraft_(sup.email, q.subject, q.body);
-      if (act === 'send') { q.sent_id = cueGmailSend_(q.draft_id); q.sent_at = new Date(cueNow_()).toISOString(); }
+      if (act === 'send') {
+        // Keep the reservation on the original RFQ even after its short busy lease expires.
+        cueLocked_(() => {
+          const N = cueLoad_(id), current = N.s.proposal.rfqs[Number(i)] || {};
+          if (N.s.status !== 'Needs you' || P.getProperty(guard) || current.delivery_pending || current.state !== q.state || current.busy_until !== q.busy_until)
+            throw new Error('RFQ changed. Reopen it before continuing.');
+          q.delivery_pending = true;
+          q.error = CUE_RFQ_HELD_;
+          P.setProperty(guard, String(q.draft_id));
+          N.s.proposal.rfqs[Number(i)] = q;
+          cueSave_(N.sh, N.row, N.s);
+        });
+        q.sent_id = cueGmailSend_(q.draft_id);
+        q.sent_at = new Date(cueNow_()).toISOString();
+        delete q.delivery_pending;
+      }
     }
     q.state = act === 'send' ? 'sent' : act === 'draft' ? 'draft' : 'cancelled'; q.error = '';
-  } catch (e) { q.error = cueStr_((e && e.message) || e, 300); delete q.busy_until; cueSave_(L.sh, L.row, s); throw e; }
+  } catch (e) {
+    if (q.delivery_pending && !(e && e.refused)) throw new Error(q.error);
+    if (/^RFQ changed/.test(e.message)) throw e;
+    const refused = !!q.delivery_pending;   // BSE-M-1392: Gmail clearly refused, so nothing went and the RFQ can be sent again
+    delete q.delivery_pending;
+    q.error = cueStr_((e && e.message) || e, 300); delete q.busy_until; keep();
+    if (refused) P.deleteProperty(guard);
+    throw e; }
   delete q.busy_until;
+  let note = '';
   try {   // Canvas's record of it; a failure here never undoes the email
     cueBridge_(s, 'intake_log_rfqs', { request_id: s.id, rfqs: [{ supplier: cueStr_(sup.name || 'Supplier', 200), email: cueStr_(sup.email, 200), keys: q.keys.slice(0, 40),
       subject: cueStr_(q.subject, 200), state: q.state, gmail_id: cueStr_(q.sent_id || q.draft_id || '', 100) }] });
     q.logged = true;
-  } catch (e) { q.logged = false; s.notes.push('Canvas did not record the RFQ to ' + (sup.name || 'a supplier') + ': ' + cueStr_((e && e.message) || e, 200)); }
+  } catch (e) { q.logged = false; note = 'Canvas did not record the RFQ to ' + (sup.name || 'a supplier') + ': ' + cueStr_((e && e.message) || e, 200); }
   cueChat_('Cue', 'RFQ to ' + (sup.name || 'the supplier') + ': ' + (q.state === 'sent' ? 'sent from your Gmail' : q.state === 'draft' ? 'saved in your Gmail Drafts' : 'cancelled') + '.', s.id);
-  if (!s.proposal.rfqs.some(x => x.state === 'open')) cuePhDone_(s, '');
-  cueSave_(L.sh, L.row, s);
-  return s;
+  const now = keep(n => {
+    if (note) n.notes.push(note);
+    if (n.status === 'Needs you' && !n.proposal.rfqs.some(x => x.state === 'open')) cuePhDone_(n, '');
+  });
+  if (act === 'send') P.deleteProperty(guard);   // keep() flushed the sheet
+  return now;
 }
 
 /** Rescan (phase 2): Claude reads the requirements again, with Kiko's note when there is one. Same card, nothing written. */

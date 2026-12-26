@@ -30,8 +30,11 @@ function cueMsgrDocLine_(d) {
   const first = String(d.name || '').trim().split(/\s+/)[0] || 'Hi';
   return first + ', your ' + d.doc + ' for ' + String(d.project || 'your event').trim() + ' is ready to sign. The link works for 30 days. It\'s also in your email.';
 }
-function cueMsgrDocSend_(s, d) {
+function cueMsgrDocSend_(s, d, lineSent) {
   const btn = [['View and sign ' + d.doc, d.sign_link]];
+  /* BSE-M-1392 (QA FAIL 23 Dec 2026: "not repeat a text that already went"): an earlier tick sent the line but Meta refused
+   * the picture and the button card, so only the button goes now, under the paper's name. [ASSUMPTION: title-only text.] */
+  if (lineSent) return cueMsgrSend_(d.messenger_id, CUE_MSGR_.doc[d.doc] || d.doc, btn);
   const card = () => cueMsgrSend_(d.messenger_id, (CUE_MSGR_.doc[d.doc] || d.doc) + '\n' + cueMsgrDocLine_(d), btn);
   let id = '';
   try {
@@ -44,7 +47,11 @@ function cueMsgrDocSend_(s, d) {
   const token = PropertiesService.getScriptProperties().getProperty('MSGR_PAGE_TOKEN');
   const m = cueMsgrPost_(token, d.messenger_id, { attachment: { type: 'template', payload: { template_type: 'media',
     elements: [{ media_type: 'image', attachment_id: id, buttons: [{ type: 'web_url', url: d.sign_link, title: btn[0][0] }] }] } } });
-  if (!m.ok) { console.warn('Messenger picture card ' + d.id + ': ' + m.error); return Object.assign(card(), { ok: true }); }   // the line went; the button must too
+  if (!m.ok) {   // the line went; the button must too
+    if (!m.rejected) return m;
+    const c = card();
+    return c.ok || !c.rejected ? c : Object.assign({}, c, { line_sent: true });
+  }
   return r;
 }
 /** Uploads one picture to Meta for a message; returns its attachment id, or '' when Meta did not take it. */
@@ -86,9 +93,18 @@ function cueMsgrPost_(token, psid, message) {
     headers: { Authorization: 'Bearer ' + token },
     payload: JSON.stringify({ recipient: { id: String(psid) }, messaging_type: 'RESPONSE', message }) });
   const code = res.getResponseCode();
-  if (code === 200) return { ok: true };
+  if (code === 200) {
+    const payload = message.attachment && message.attachment.payload;
+    const buttons = payload && (payload.buttons || (payload.elements && payload.elements[0].buttons));
+    if (buttons && buttons.some(b => /^View and sign /.test(b.title))) {
+      let receipt;
+      try { receipt = JSON.parse(res.getContentText()).message_id; } catch (e) {}
+      if (!receipt) return {ok:false, error:'No signing link receipt'};
+    }
+    return { ok: true };
+  }
   let msg = ''; try { msg = (JSON.parse(res.getContentText()).error || {}).message || ''; } catch (e) { msg = ''; }
-  return { ok: false, error: 'Meta ' + code + (msg ? ': ' + String(msg).slice(0, 160) : '') };
+  return { ok: false, rejected: [400,401,403,404].includes(code), error: 'Meta ' + code + (msg ? ': ' + String(msg).slice(0, 160) : '') };
 }
 
 /** Tells Canvas a document went out on Messenger (once, A11). On success the local note is dropped; on failure it stays for the next tick. */
@@ -148,7 +164,7 @@ function cueMsgrPaySend_(psid, text) {
   const code = res.getResponseCode();
   if (code === 200) return { ok: true };
   let msg = ''; try { msg = (JSON.parse(res.getContentText()).error || {}).message || ''; } catch (e) { msg = ''; }
-  return { ok: false, error: 'Meta ' + code + (msg ? ': ' + String(msg).slice(0, 160) : '') };
+  return { ok: false, rejected: [400,401,403,404].includes(code), error: 'Meta ' + code + (msg ? ': ' + String(msg).slice(0, 160) : '') };
 }
 /** One pass: { sent, skipped: [{ id, why }], failed: [{ id, why }] }. */
 function cueMsgrRun_(now) {
@@ -170,17 +186,38 @@ function cueMsgrRun_(now) {
     return { at: p.last || '', cue: !!p.last, email: p.email || d.email || '' };
   };
   const synced = {};
-  (o.docs || []).forEach(d => {
+  const seen = new Set(), uncertain = [];
+  function processDocument(d) {
     /* DOC-MENU-2026-11-07 (Kiko 7 Nov 2026: "Message on FB" in Canvas Resources › FSA / AR, "build" 15:23Z): staff asked Canvas to send
      * this paper now (now_at), so it goes out on this tick even when it went on Messenger before. Same 24-hour window as always. */
     const k = d.doc + ':' + d.id + (d.now_at ? ':' + d.now_at : '');
-    if (d.sent && !d.now_at) { if (held(k)) P.deleteProperty('CUE_MSGR_SENT_' + k); return; }
-    if (held(k)) { cueMsgrMark_(s, d, k, P); return; }
+    if (seen.has(k)) return;
+    seen.add(k);
+    if (d.sent && !d.now_at) { if (held(k)) P.deleteProperty('CUE_MSGR_SENT_' + k); P.deleteProperty('CUE_MSGR_LINE_' + k); return; }
+    const pending = 'CUE_MSGR_PENDING_' + k;
+    const receipt = held(k);
+    if (receipt != null) {
+      if (!/^[1-9][0-9]*$/.test(receipt)) throw new Error('Invalid delivery receipt');
+      P.deleteProperty(pending);
+      cueMsgrMark_(s, d, k, P);
+      return;
+    }
     if (!d.messenger_id || !d.sign_link) { out.skipped.push({ id: d.id, why: 'not linked' }); return; }
     const L = lastOf(d);
     if (!cueMsgrInWindow_(L.at, now)) { out.skipped.push({ id: d.id, why: 'last message over 24 hours ago' }); return; }
     if (L.cue && P.getProperty('CUE_MSGR_OUT_' + k) === L.at) { out.skipped.push({ id: d.id, why: 'outside Meta\'s window' }); return; }
-    const r = cueMsgrDocSend_(s, d);
+    const review = () => { throw new Error('Messenger delivery uncertain for ' + d.id + '. Check the conversation before sending again.'); };
+    cueLocked_(() => {
+      if (P.getProperty(pending) != null || held(k) != null) review();
+      P.setProperty(pending, String(now));
+      if (P.getProperty(pending) !== String(now)) review();
+    });
+    let r;
+    try { r = cueMsgrDocSend_(s, d, P.getProperty('CUE_MSGR_LINE_' + k) != null); } catch (e) { review(); }
+    if (!r.ok && !r.rejected) review();
+    if (r.line_sent) P.setProperty('CUE_MSGR_LINE_' + k, String(cueNow_()));   // BSE-M-1392
+    if (r.ok) { P.setProperty('CUE_MSGR_SENT_' + k, String(cueNow_())); P.deleteProperty('CUE_MSGR_LINE_' + k); }
+    P.deleteProperty(pending);
     if (!r.ok && L.cue && /outside of allowed window/i.test(r.error)) { P.setProperty('CUE_MSGR_OUT_' + k, String(L.at)); out.skipped.push({ id: d.id, why: 'outside Meta\'s window' }); return; }
     if (!r.ok) { out.failed.push({ id: d.id, why: r.error }); return; }
     // Meta took it, so the window is open: Canvas gets the time too (once per person), for payment notices and later papers.
@@ -189,10 +226,15 @@ function cueMsgrRun_(now) {
       try { cueBridge_(s, 'fl_social_save', { request_id: 'msgrlast:' + d.messenger_id + ':' + String(L.at).replace(/[^0-9A-Za-z]/g, ''), email: L.email, last_message: L.at }); }
       catch (e) { console.error('Messenger last-message copy: ' + e); }
     }
-    P.setProperty('CUE_MSGR_SENT_' + k, String(cueNow_()));
     out.sent++;
     cueMsgrMark_(s, d, k, P);
+  }
+  (o.docs || []).forEach(d => {
+    try { processDocument(d); }
+    catch (e) { uncertain.push(d.id); }
   });
+  if (uncertain.length) throw new Error('Messenger delivery uncertain for ' + uncertain.join(', ').slice(0,200) +
+    '. Check the conversation before sending again.' + (out.failed.length ? ' Other refusals: ' + out.failed.length : ''));
   if (out.failed.length) throw new Error('Messenger: ' + out.failed.length + ' not sent (' + out.failed.map(x => x.id + ': ' + x.why).join('; ').slice(0, 250) + ')');
   return out;
 }
@@ -253,7 +295,7 @@ function cueMsgrPeople_() {
 }
 function cueMsgrPersonSave_(p) {
   const sh = cueMsgrPeopleTab_(), row = [p.psid, p.email, p.name, p.last, p.chat || ''];
-  if (p.row) sh.getRange(p.row, 1, 1, row.length).setValues([row]); else { sh.appendRow(row); p.row = sh.getLastRow(); }
+  if (p.row) sh.getRange(p.row, 1, 1, row.length).setValues([row.map(cueLiteralCell_)]); else { sh.appendRow(row.map(cueLiteralCell_)); p.row = sh.getLastRow(); }
   return p;
 }
 /** Name and gender from Meta (needs the profile permissions); {} when Meta does not answer. */

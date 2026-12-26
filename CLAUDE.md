@@ -1,5 +1,28 @@
 @AGENTS.md
 
+<!-- claude-team-20261222 -->
+## Claude team and current rules (Kiko, 22 Dec 2026)
+
+Kiko asked on 22 December 2026 to "update all Claude.md files" for the new Claude team. Claude reads this section first. Where
+older text in this file, or in a file it loads, conflicts with it, this section wins. The older lines stay until Kiko approves
+removing them. This repository is public, so the team list and the links are in the private rules, not here.
+
+- **Current rules:** the 13 numbered sections (00 to 12) of the Kiko Rules on the shared drive. The copy in CanvasWorkspace
+  `docs/kiko-rules` is an older edition. If you cannot open a current section, name it and stop.
+- **Your role** is in your Claude project's instructions. A developer builds and runs the tests. A developer does not review
+  their own work or deploy.
+- **Path for a change that Claude built:** approved scope, build, senior review, QA, release check, deploy by the Data and Record
+  Keeper, live checks by QA and UI/UX, then the records audit. No project passes its own work.
+- **Older routing that no longer applies:** direct Codex delegation, approvals through Concord `ask_codex`, and the Delivery
+  Board as the tracker. Handoffs and evidence stay on the original ticket. Message another chat only when it is Idle.
+- **Taking work:** Until the board's claim action works, take tickets only from Service Delivery. A direct message from Kiko
+  always comes first.
+- **Approvals:** What needs Kiko's yes has not changed. The ChatGPT review in Executive Order 1 still happens before
+  production. Put decisions for Kiko in Approvals or Decision Log V2, never both.
+- **Deploying from this repository:** The steps under "How code reaches Kiko" stay the same. The Data and Record Keeper runs
+  Deploy Cue, in place of the "Cue and Canvas deploys" thread.
+<!-- /claude-team-20261222 -->
+
 # Cue: rules for Claude
 
 Cue is Kiko's personal command center: one Google Apps Script web app (`src/`), a Chrome bubble (`extension/`) and local
@@ -203,3 +226,35 @@ Kiko's words (18 Nov 2026 10:07Z), asking for this rule: "should be part of defa
   a record ID he can find.
 - Say what was checked and when. No proof = mark it Reported, not Done.
 - When relaying a thread's "done", pass its proof along; if the thread gave none, ask for it before telling Kiko.
+
+
+<!-- skill-plan-30 -->
+## Select skills for this job
+
+Before each step, read the “Choose skills by job” section of the repository root `SKILLS.md` and load the matching entry for engineering, research, planning, design, writing or video. Keep the mandatory project workflow and approvals. Prefer existing custom skills. Check dependencies and report a missing tool before relying on it.
+
+<!-- action-routing-v2 -->
+On each new or resumed turn read the “Skill selection on every turn” section of the root SKILLS.md before acting. Select again when the job changes. Use the available project or shared skills and verify the actual result.
+
+
+## BSE security and performance checks
+
+For BSE work, use the relevant skills below. At 08:00 Manila daily and every six hours account for all 25 across Canvas, Cue and supporting services. Use [the shared BSE procedures](https://github.com/kikodacanay14/CanvasWorkspace/tree/main/.agents/skills) if a local BSE skill is missing.
+
+- Security review: security-best-practices, security-threat-model, security-ownership-map, differential-review, supply-chain-risk-auditor.
+- Performance and browser evidence: performance, core-web-vitals, chrome-devtools, playwright, playwright-interactive.
+- BSE security: bse-access-control-audit, bse-financial-security, bse-apps-script-security, bse-deployment-security, bse-agent-security, bse-data-privacy, bse-security-regression.
+- BSE performance: bse-apps-script-performance, bse-google-sheets-performance, bse-api-performance, bse-mobile-performance, bse-messaging-performance, bse-performance-regression, bse-workflow-performance, bse-database-performance.
+
+Daily, review current evidence and establish coverage. Every six hours check changes, missed runs, receipts, board IDs and fix evidence. Report after each run with time, source, owner and next action. Record each skill as checked, blocked, stale or inapplicable with a reason. Missing access or samples never count as passing. Use read-only records and isolated fixtures. Preserve browser restrictions, holds and release approvals. No live probes, deployments or automatic fixes.
+
+Send every finding across all severities, including coverage gaps, via Concord from Record Keeper - Codex to Service Delivery - Codex. Redact sensitive data. Match source, app and stable ID before sending. Reuse request IDs on retries and update existing tickets for changed findings. Distinguish queued, read, logged and verified resolved.
+
+<!-- bse-chat-routing-v1 -->
+## Standing coordination rule for all chats
+
+1. For immediate coordination, use direct Codex delegation (`send_message_to_thread`) when available. Verify the recipient and thread first. Send the task, owner, relevant evidence, expected result and next checkpoint. If direct delegation is unavailable, use Concord and flag any urgent delivery gap.
+2. Use Concord for durable handovers between chats and platforms. Include the current state, decisions, blockers, next action and existing board ID or link. Reuse the request ID on retries. Check for acknowledgment before resending.
+3. Use the Concord Delivery Board as the authoritative record for tracked work. Find the existing card first. Record the accountable owner, priority, original deadline, status and verification evidence. Follow the established board and Service Delivery process. Verify the saved record and preserve the original SLA.
+
+Keep one assignment across channels. A handover references the immediate request without assigning it twice. Distinguish sent, acknowledged, logged and independently verified complete. Coordinate directly without asking Kiko to relay messages. Respect permissions, holds, confidentiality and approval requirements.

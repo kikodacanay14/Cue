@@ -90,7 +90,7 @@
     setTimeout(function () { if (!CUE_HOST.canvas) cueCover('Cue only opens on its own or inside Canvas. Open Cue from Canvas. (Canvas did not answer)'); }, 15000);
     window.addEventListener('message', function (e) {
       var d = e.data; if (!d || CUE_HOST.foreign || !cueAncestor(e.source)) return;
-      if (d.canvasWs === 'cueHost' && !CUE_HOST.canvas) { CUE_HOST.canvas = e.source; document.body.classList.add('in-canvas'); cueCover(''); teamCueBtn(); return; }
+      if (d.canvasWs === 'cueHost' && !CUE_HOST.canvas) { CUE_HOST.canvas = e.source; CUE_HOST.directTemplates = d.directTemplates === true; document.body.classList.add('in-canvas'); cueCover(''); teamCueBtn(); return; }
       /* CUE-BAR-IN-CANVAS-2026-11-25 (Kiko 25 Nov 2026: "the '<Channels Account Specialist' Should be at the same bar as the Cue icon"; Canvas bar
          approved "2. A"): Canvas says it draws the breadcrumb in its own purple bar ("cueBar"), so Cue hides its copy and tells Canvas where it
          is ("cueWhere"). A click on the bar's Cue or Channels comes back as "cueNav". An older Canvas never says cueBar, and Cue keeps its own. */

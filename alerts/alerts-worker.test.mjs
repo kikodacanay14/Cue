@@ -254,5 +254,13 @@ await t('LV5 (T10) the installed icon starts at /app, which opens Cue, else the 
   kv.set('cue_home', 'https://script.google.com/macros/s/X/exec');
   assert.strictEqual((await worker.fetch(new Request('https://alerts.example/app'), env)).headers.get('Location'), 'https://script.google.com/macros/s/X/exec');
 });
+await t('TB1 a Team message alert opens Canvas and never changes where the Cue icon or a link-less tap goes', async () => {
+  kv.set('cue_home', 'https://script.google.com/macros/s/X/exec');
+  const send = o => cue('/send', o);
+  await send({ title: "King's Day", body: 'Jerome: hi', url: 'https://script.google.com/a/macros/blankspaceevent.com/s/CANVAS/exec', tag: 'team:p:S-1', home: false });
+  assert.strictEqual(kv.get('cue_home'), 'https://script.google.com/macros/s/X/exec');
+  await send({ title: 'Agent', body: 'x', url: 'https://script.google.com/macros/s/Y/exec?thread=cue-1', tag: 'cue-1' });
+  assert.strictEqual(kv.get('cue_home'), 'https://script.google.com/macros/s/Y/exec', 'a Cue alert still sets the home');
+});
 function deepEq(a, b, m) { assert.deepStrictEqual(a, b, m); }
 console.log(n + ' alerts worker tests passed');

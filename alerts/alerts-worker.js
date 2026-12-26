@@ -258,8 +258,9 @@ export default {
     }
     if (p === '/send') {
       if (!(await isCue(req, env))) return json({ error: 'forbidden' }, 403);
-      const a = alertOf(await body(req)), list = await phones(env), res = [];
-      if (a.url) { const home = a.url.split(/[?#]/)[0]; if (home !== (await env.CUE_ALERTS.get('cue_home'))) await env.CUE_ALERTS.put('cue_home', home); }   // where a tap on a link-less alert goes
+      const sb = await body(req), a = alertOf(sb), list = await phones(env), res = [];
+      // home: false = the link is a page outside Cue (Canvas, for a Team message), never Cue's address (CUE-TEAM-BUZZ-2026-12-08)
+      if (a.url && sb.home !== false) { const home = a.url.split(/[?#]/)[0]; if (home !== (await env.CUE_ALERTS.get('cue_home'))) await env.CUE_ALERTS.put('cue_home', home); }   // where a tap on a link-less alert goes
       for (const [id, sub] of list) res.push(await deliver(env, id, sub, a, host));
       return json({ phones: list.length, sent: res.filter(x => x === 'sent').length, results: res });
     }

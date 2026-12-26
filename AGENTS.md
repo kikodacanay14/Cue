@@ -1,5 +1,39 @@
 # Instructions for ChatGPT and Codex
 
+<!-- kiko-rules-pointer -->
+## Kiko's rules (read first, every session)
+
+Kiko, 17 Dec 2026: every chat (local, Codex, cloud, project) uses his rules file. Before your first step, read every
+file below in full, in this order, and follow them as if written here. If a file cannot be opened, say which one and
+stop. Do not remove a line without Kiko's yes.
+
+- On Kiko's PC: `C:\Users\kiko\.claude\kiko-rules\` (Claude's global `C:\Users\kiko\.claude\CLAUDE.md` already
+  loads them; Codex reads them from there per `C:\Users\kiko\.codex\AGENTS.md`).
+- In the cloud (no C:\ drive): they are in the CanvasWorkspace repo, `docs/kiko-rules/`
+  (https://github.com/kikodacanay14/CanvasWorkspace/tree/main/docs/kiko-rules). Attach that repo, then read each with
+  `gh api -H 'Accept: application/vnd.github.raw' "repos/kikodacanay14/CanvasWorkspace/contents/docs/kiko-rules/<file>"` (write a space as %20).
+
+- `00-agency-roles.md`
+- `01-task-observer.md`
+- `02-always-on-and-fresh-read.md`
+- `03-skills.md`
+- `04-talking-to-kiko.md`
+- `05-proof-of-done.md`
+- `06-operational-expectations.md`
+- `07-every-turn.md`
+- `08-four-stages.md`
+- `09-features-and-bugs.md`
+- `10-approvals-and-questions.md`
+- `11-platforms-and-messaging.md`
+- `Record Keeping.md`
+
+In particular the hard storage rule (`00-agency-roles.md` top and `Record Keeping.md` DRV-00, Kiko 17 Dec 2026): no
+chat, agent, routine or session saves, creates, uploads, copies or moves any file into Kiko's My Drive; project and
+company files go only into the approved BSE shared-drive folder, and the destination and parent are verified after
+each save. One exception, Dot only (Kiko, 17 Dec 2026: "only Dot is allowed to save since it records my personal
+expenses others are not"): Dot may save Kiko's personal-only records (his personal expenses) in his personal Drive;
+no other agent, and never project, company or BSE records.
+<!-- /kiko-rules-pointer -->
 Read `CLAUDE.md` in this repo first. Its rules apply to every AI working here, not only Claude.
 
 ## New task, feature or build
@@ -99,8 +133,11 @@ Where things live:
      example `files/02 — Canvas/`). Inside it, use the subfolders listed in `PROJECT.md`.
    - Upload a copy to the app's Drive folder in the same turn it is made or changed, and link it from the card.
    - When a newer version replaces a file, delete the old file from the repository and move the old Drive copy to
-     Drive's trash, so only the current version stays. Delete nothing else. If Drive refuses, leave the file and name it
-     with its link in the reply.
+     the app's `90 — Archive` folder, so only the current version stays in the app folder. No Drive deletion or
+     trash (BSE Drive Storage and Document Governance v1.0.0, rule 5; Kiko's yes, 17 Dec 2026). Delete nothing
+     else. If Drive refuses the move, leave the file and name it with its link in the reply. Before any Drive
+     save or move, read and apply
+     [the governance rule](https://drive.google.com/file/d/1G556DIZU5hXrj7quD17zfnKp15VZr6Ki/view).
    - Read the repository and the Drive folder back, and say what was added and what was deleted.
 5. **Before you stop:** update the card, the QA File and `HANDOVER.md`, in the same turn.
 
@@ -237,3 +274,35 @@ Project Name / Chat Name"):
 
 A question that is not an approval uses the same call, starting `QUESTION - [Project Name] / [Chat Name]:`. Keep the ALL
 CAPS flag in the chat too. To message another chat, use `send_to_chat` (request_id, from_chat, to_chat, message, project).
+
+
+<!-- skill-plan-30 -->
+## Select skills for this job
+
+Before each step, read the “Choose skills by job” section of the repository root `SKILLS.md` and load the matching entry for engineering, research, planning, design, writing or video. Keep the mandatory project workflow and approvals. Prefer existing custom skills. Check dependencies and report a missing tool before relying on it.
+
+<!-- action-routing-v2 -->
+On each new or resumed turn read the “Skill selection on every turn” section of the root SKILLS.md before acting. Select again when the job changes. Use the available project or shared skills and verify the actual result.
+
+
+## BSE security and performance checks
+
+For BSE work, use the relevant skills below. At 08:00 Manila daily and every six hours account for all 25 across Canvas, Cue and supporting services. Use [the shared BSE procedures](https://github.com/kikodacanay14/CanvasWorkspace/tree/main/.agents/skills) if a local BSE skill is missing.
+
+- Security review: security-best-practices, security-threat-model, security-ownership-map, differential-review, supply-chain-risk-auditor.
+- Performance and browser evidence: performance, core-web-vitals, chrome-devtools, playwright, playwright-interactive.
+- BSE security: bse-access-control-audit, bse-financial-security, bse-apps-script-security, bse-deployment-security, bse-agent-security, bse-data-privacy, bse-security-regression.
+- BSE performance: bse-apps-script-performance, bse-google-sheets-performance, bse-api-performance, bse-mobile-performance, bse-messaging-performance, bse-performance-regression, bse-workflow-performance, bse-database-performance.
+
+Daily, review current evidence and establish coverage. Every six hours check changes, missed runs, receipts, board IDs and fix evidence. Report after each run with time, source, owner and next action. Record each skill as checked, blocked, stale or inapplicable with a reason. Missing access or samples never count as passing. Use read-only records and isolated fixtures. Preserve browser restrictions, holds and release approvals. No live probes, deployments or automatic fixes.
+
+Send every finding across all severities, including coverage gaps, via Concord from Record Keeper - Codex to Service Delivery - Codex. Redact sensitive data. Match source, app and stable ID before sending. Reuse request IDs on retries and update existing tickets for changed findings. Distinguish queued, read, logged and verified resolved.
+
+<!-- bse-chat-routing-v1 -->
+## Standing coordination rule for all chats
+
+1. For immediate coordination, use direct Codex delegation (`send_message_to_thread`) when available. Verify the recipient and thread first. Send the task, owner, relevant evidence, expected result and next checkpoint. If direct delegation is unavailable, use Concord and flag any urgent delivery gap.
+2. Use Concord for durable handovers between chats and platforms. Include the current state, decisions, blockers, next action and existing board ID or link. Reuse the request ID on retries. Check for acknowledgment before resending.
+3. Use the Concord Delivery Board as the authoritative record for tracked work. Find the existing card first. Record the accountable owner, priority, original deadline, status and verification evidence. Follow the established board and Service Delivery process. Verify the saved record and preserve the original SLA.
+
+Keep one assignment across channels. A handover references the immediate request without assigning it twice. Distinguish sent, acknowledged, logged and independently verified complete. Coordinate directly without asking Kiko to relay messages. Respect permissions, holds, confidentiality and approval requirements.

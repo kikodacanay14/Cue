@@ -8,6 +8,23 @@
  *     writes one row per ticked item, and reads every saved row back. Nothing goes to Canvas or any email.
  * The sheet is owned by the account Cue runs as. Cue reads its live headers each time; it never trusts column letters. */
 
+// PERSONAL-OFF-2026-12-18 (Kiko 17 Dec 16:17Z, replying to "Should Cue and Canvas be able to save personal files at all?" with
+// "turn both features off" as the recommended option: "if its really a personal then go ahead"). Kiko's personal expenses are his
+// own records, and BSE Drive governance v1.0.0 plus his standing rule say only Dot saves them. So Cue no longer reads, uploads or
+// saves a personal expense: no AI call, no file in Drive, no row in Personal Expense 2. The route in CueCommands.gs stays, so
+// personal words still never fall into the BSE expense path; the reply sends Kiko to Dot. The code below is kept, switched off.
+// var, not const: the old tests (18-personal-expense.js) switch it back on in their sandbox to keep the dormant code covered.
+var CUE_PE_OFF_ = true;
+const CUE_PE_OFF_MSG_ = 'Cue no longer records personal expenses. Send this to Dot, who keeps your personal records. Cue saved nothing: no file, no row.';
+/** The personal-expense route while it is off: Kiko's line and one reply, nothing saved, no AI call, files not uploaded. */
+function cuePersonalOff_(t, files, ref) {
+  const names = (files || []).map(f => f && f.name).filter(String);
+  const line = String(t || '').trim() + (names.length ? '\n📎 ' + names.join(', ') : '');
+  cueChat_('Kiko', line, ref || '');
+  cueChat_('Cue', CUE_PE_OFF_MSG_, ref || '');
+  return { chat: true, task: ref || '', reply: CUE_PE_OFF_MSG_, personal_off: true };
+}
+
 const CUE_PE_SHEET_ = '1w1W1KOwsDBXynNv9-_AFhvEyxqdyffgT4PVBGGSI_rQ', CUE_PE_TAB_ = 'Personal Expense 2';
 const CUE_PE_BSE_ = '1Z9n6mrG_0kjzafkTxE_F9GzqU3IlQ0P388wV3wwny74';
 const CUE_PE_RE_ = /\bpersonal\b[^.\n]{0,40}\b(expenses?|gastos|purchases?|spend|spent|payments?|receipts?|paid|bayad)\b|\b(record|save|log|add)\b[^.\n]{0,40}\bpersonal\b|\bpersonal (na )?gastos\b/i;
@@ -54,6 +71,7 @@ const CUE_PE_SYSTEM_ = 'You read Kiko\'s personal expenses (Kiko runs Blank Spac
 
 /** Kiko said it is personal: a request of kind personal. The page then calls cueRun, like an intake. */
 function cuePersonalStart_(t, files, ref) {
+  if (CUE_PE_OFF_) return cuePersonalOff_(t, files, ref);
   const now = cueNow_(), d = new Date(now);
   const id = 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0');
   const saved = cueFilesSave_(files, id);
@@ -68,6 +86,7 @@ function cuePersonalStart_(t, files, ref) {
 }
 
 function cuePersonalRun_(s, save) {
+  if (CUE_PE_OFF_) throw new Error(CUE_PE_OFF_MSG_);
   if (s.stage === 'GPT reading') {
     const parts = cueFilesParts_(s);
     const r = cueAiAll_(s, [cueGpt_({ step: 'read', name: 'personal', system: CUE_PE_SYSTEM_, schema: CUE_PE_SCHEMA_, maxTokens: 4000,
@@ -202,6 +221,7 @@ function cuePeCheck_(s) {
 /* ---------- approve: save, file the proofs, read back ---------- */
 /** edits = { items: { "<index>": { selected, date, payee, principal, fee, total, cost_type, description } } } */
 function cuePersonalApprove_(id, edits) {
+  if (CUE_PE_OFF_) throw new Error(CUE_PE_OFF_MSG_);
   const L = cueLocked_(() => {
     const L = cueLoad_(id);
     if (!L) throw new Error('No such request.');
@@ -325,6 +345,7 @@ function cuePeProofs_(s, x, folder) {
   });
 }
 function cuePeFolder_() {
+  if (CUE_PE_OFF_) throw new Error(CUE_PE_OFF_MSG_);
   const fid = cueProp_('CUE_PERSONAL_FOLDER', '');
   if (fid) { try { if (!cueDrive_('get', CUE_DRIVE_ + '/' + fid + '?fields=id,trashed').trashed) return fid; } catch (e) { /* gone: make a new one */ } }
   const f = cueDrive_('post', CUE_DRIVE_, { contentType: 'application/json', payload: JSON.stringify({ name: 'Personal expense proofs', mimeType: 'application/vnd.google-apps.folder' }) });

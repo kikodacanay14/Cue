@@ -11,8 +11,7 @@ already assigns cards to him when it needs him (`work-board.md`, "Feature Board 
 
 ## Read what is waiting
 
-1. Query the Feature Board (https://claude.ai/artifact/VDVXsxnpX36S91w8PXEauP) with the `ArtifactData` tool:
-   `action: "query"`, `collection: "features"`, `query: {"where": [["doer", "==", "Kiko"]]}`.
+1. Use board_read on the private Delivery Board Features tab to find cards assigned to Kiko. See docs/delivery-board.md.
 2. On each card, the open questions are the `qa` entries with `s: "Open"`. A card assigned to Kiko with no open `qa`
    entry still needs him: its `next` field says what. Treat that as one question.
 3. If nothing is waiting, say so in one line and stop.
@@ -31,8 +30,8 @@ already assigns cards to him when it needs him (`work-board.md`, "Feature Board 
 
 For each answer:
 
-1. Read the card again (`action: "get"`), so you have its current `version`.
-2. `action: "update"` with `if_version`:
+1. Read the card again with `board_read`, so you have its current `version`.
+2. Use `board_save` with the version just read and the required proof:
    - in `qa`, set that entry's `a` to his answer in his own words and `s` to `"Answered"` (send the whole `qa` list
      back, every other entry unchanged);
    - set `doer` back to the project: `"Cue"` when `app` is `Cue`, otherwise `"Claude (Canvas)"`;
