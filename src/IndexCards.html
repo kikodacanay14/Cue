@@ -2681,7 +2681,7 @@
           var rrBad = rrJobs.filter(function (j) { return j && j.error; })[0];
           if (rrBad) return alertErr(new Error(rrBad.error), id);
           if (rrJobs.some(function (j) { return !j; })) return alertErr(new Error('Reload this report before saving.'), id);
-          if (!rrJobs.length && rrA.unread) rrJobs = [{decision:'read',note:''}];   // nothing changed: the run is checked, so it is read
+          if (rrA.unread) rrJobs.push({decision:'read',note:''});   // Save (changed or not) or Cancel marks the email read after any route decisions
           b.disabled = true; running[id] = 1;
           return (function next(i) {
             if (i === rrJobs.length) { delete running[id]; delete agdReroute[id]; delete agdRrOpen[id]; return refresh(); }
