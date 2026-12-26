@@ -66,7 +66,25 @@ test('ER-D1 a saved route shows the picked agent in Destination while it waits; 
   v.agd.replies = [{ at: 'x', text: 'Email route', route_correction: rc }];
   assert.strictEqual(dest(ctx.agdUpdHtml(v)), 'Admin · waiting for Email Intake');
   v.agd.replies[0].correction_receipt = Object.assign({ status: 'received_by_email_intake', received_at: '2026-11-25T12:40:00Z' }, rc);
-  assert.ok(!/waiting for Email Intake/.test(dest(ctx.agdUpdHtml(v)) || ''));
+  assert.strictEqual(dest(ctx.agdUpdHtml(v)), 'Admin', 'after the receipt the picked agent stays in Destination, not Not routed');
+});
+// EMAIL-DEST-WAITING-2026-12-03 · QA FAIL 23 Dec 2026: Save routes left Destination at Not routed until the next Canvas read.
+test('ER-D2 an accepted route reply is shown at once from Canvas\'s message, without waiting for the next poll', () => {
+  const held = erHeld[0];
+  const b = agdBox({ drafts: [agdUpd(72, { agent: 'Email Intake agent', handover: { handover_ref: 'EI-RUN', summary: 'Run', state: 'Delivered', run: eicRun, not_routed: [held] } })],
+    answer: (a, st) => {
+      const rc = { number: a.email_route.number, msg_id: a.email_route.msg_id, handoff_key: '', revision: 0, action: 'route', to_role: a.email_route.to_role, card_id: a.draft_id, reply_id: 'DRF-0721' };
+      return { ok: true, again: false, draft: { draft_id: a.draft_id, agent: 'Email Intake agent', type: 'update', type_label: 'Update', status: 'Unread', decided: '', note: '', reason: '', handover: st.drafts[0].handover },
+        message: { message_id: 'DRF-0721', at: '2026-12-26 18:30', text: 'Email route', route_correction: rc } };
+    } });
+  b.t.ctx.cueAgdTick_();
+  const v = b.t.ctx.cueAgdDecide(b.reqs()[0].id, { decision: 'reply', note: 'Email route', email_route: { number: held.number, msg_id: held.msg_id, to_role: 'ADMIN', note: '' } });
+  assert.strictEqual(v.agd.replies.length, 1);
+  assert.strictEqual(v.agd.replies[0].route_correction.to_role, 'ADMIN', 'Canvas returns the saved route on the message; Cue keeps it immediately');
+  assert.strictEqual(v.agd.replies[0].route_correction.card_id, v.agd.draft_id);
+  const ctx = eicGrab(), html = ctx.agdUpdHtml(v);
+  const r = (html.split('<tr class="agrow">').find(x => /Payment received/.test(x)) || '').split('</td></tr>')[0];
+  assert.strictEqual(r.slice(r.lastIndexOf('<td>') + 4), 'Admin · waiting for Email Intake', 'the first render after Save already names the picked agent');
 });
 // EMAIL-ROUTE-SKIPPED-2026-12-03 (Kiko 3 Dec 2026 02:16:04Z "it wont let me reroute", on a Skipped row).
 test('ER-S1 Reroute opens on a Skipped row with all six agents; Save routes sends it as a route', () => {
