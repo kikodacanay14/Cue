@@ -83,7 +83,7 @@ test('CB6 a field Claude leaves out of the answer gets its empty value, so the c
 test('GPT chat carries the read-only lookup and reasoning into its structured reply without sending mail', () => {
   const rounds = [];
   const t = ctSandbox({ web: req => {
-    if (!req.url.includes('api.openai.com')) return null;
+    if (!atHost(req.url, 'api.openai.com')) return null;
     const body = JSON.parse(req.payload);
     rounds.push(body);
     if (rounds.length === 1) return resp(200, {status:'completed', output:[

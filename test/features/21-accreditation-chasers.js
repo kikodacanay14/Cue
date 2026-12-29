@@ -42,7 +42,7 @@ test('AC3 drafts only: Kiko\'s Gmail draft replies in the accreditation thread, 
   const raws = t.log.gmail; assert.strictEqual(raws.length, 2);
   const sonic = raws.find(r => /ben@sonic/.test(r)), body = mimeText(sonic);
   assert.ok(/^To: ben@sonic\.example\r\nCc: suppliers@blankspaceevent\.com\r\n/.test(sonic) && /In-Reply-To: <acc1@mail>/.test(sonic));
-  assert.ok(body.indexOf('https://docs.google.com/forms/d/VAF/viewform') >= 0, 'the form link is always in');
+  assert.ok(body.split(/\s+/).some(w => w === 'https://docs.google.com/forms/d/VAF/viewform'), 'the form link is always in');
   assert.ok(!t.log.accrLog, 'drafts are not logged in Canvas');
   assert.ok(!(t.log.sent || []).length, 'nothing sent');
 });

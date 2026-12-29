@@ -29,7 +29,7 @@ fs.writeFileSync(cfgFile, JSON.stringify(config));
 
 const server = http.createServer((req, res) => {
   let body = ''; req.on('data', c => { body += c; });
-  req.on('end', () => { let text; try { text = t.ctx.doPost({ postData: { contents: body } }).text; } catch (e) { text = JSON.stringify({ ok: false, error: String(e) }); }
+  req.on('end', () => { let text; try { text = t.ctx.doPost({ postData: { contents: body } }).text; } catch (e) { console.error(e); text = JSON.stringify({ ok: false, error: 'doPost failed. The reason is in this terminal.' }); }
     res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(text); });
 });
 server.listen(0, '127.0.0.1', () => {

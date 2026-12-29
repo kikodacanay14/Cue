@@ -7,7 +7,7 @@ test('GMOD1 the manifest asks for gmail.modify and keeps every scope Cue already
   const s = m.oauthScopes.map(x => x.replace('https://www.googleapis.com/auth/', ''));
   ['script.external_request', 'spreadsheets', 'drive.file', 'script.scriptapp', 'gmail.compose', 'gmail.readonly', 'gmail.modify', 'userinfo.email']
     .forEach(x => assert.ok(s.indexOf(x) >= 0, x));
-  assert.ok(s.indexOf('https://mail.google.com/') < 0, 'never the full Gmail scope');
+  assert.ok(!s.some(x => x === 'https://mail.google.com/'), 'never the full Gmail scope');
   assert.strictEqual(new Set(s).size, s.length, 'no scope listed twice');
 });
 test('GMOD2 Fix Google access treats a missing gmail.modify as missing and resets, and leaves a token that has it alone', () => {

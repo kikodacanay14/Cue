@@ -77,7 +77,7 @@ test('RN5 the Daily release notes row is a system row at 19:45, on; the page sho
   deq([row[1], row[3], row[7], row[9], row[10]], ['Daily release notes', 'weekdays', "'19:45", 'relnotes', true]);   // weekdays (Kiko 1 Nov: "we rest")
   const page = cuePage();
   ['function rnCardHtml', 'data-act="rn-post"', 'data-act="rn-skip"', "Post at 8 PM", 'data-say="rn-msg-'].forEach(x => assert.ok(page.indexOf(x) >= 0, x));
-  [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach(m => new vm.Script(m[1]));   // the page's own script still parses
+  [...page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].forEach(m => new vm.Script(m[1]));   // the page's own script still parses
   const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), metricLine = () => '';
   const rnCardHtml = eval('(' + page.match(/function rnCardHtml\(r\) \{[\s\S]*?\n  \}/)[0] + ')');
   const N = { day: '2026-10-21', title: 'What\'s new <b>', message: 'New\n• Canvas: x', track: false, late: false, posted: '', skipped: false, groups: ['Business Lead', 'Manager', 'Specialist'],
