@@ -14,6 +14,14 @@ Ticket BSE-M-1388, scope approval apr-pnd-1388-scope-261223 (Kiko, 23 December 2
 - "Save to Gmail drafts" still works while unclear. Replies from New mail, agent drafts, RFQs and follow-ups are unchanged.
 Tests: 1,192/1,192 on main 05ab61c (21 new in test/features/86-unclear-recipient.js; UR21 checks the block with main's Gmail refusal rule from BSE-M-1392).
 
+## Cue: saved text stays text in Routing examples, Schedule, and Closed (not deployed)
+
+ISS-CUE-CELL-TEXT-261223, P2 bug found in BSE Senior Developer review, filed 23 December 2026; routed by Service Delivery Triage 29 December 2026. Fix candidate by DSH Dev Ops - Canvas and Cue, 29 December 2026.
+- Cue now protects text saved in Routing examples, Schedule and Closed inbox copies when it begins with `=`, `+`, `-` or `@` (ignoring leading whitespace/control characters), so Google Sheets stores it as text instead of evaluating it as a formula. Numbers, dates, booleans and ordinary text keep their existing types.
+- The existing `cueLiteralCell_` helper now protects the saved Routing examples row, every Schedule cell, and the values copied to Closed. No spreadsheet schema, production data, sending behavior, automatic trigger or Canvas behavior changed.
+- Tests: `node test/cue.test.js` 1178/1178 passed, including new regression assertions in `test/features/99-literal-cells.js` for Routing examples, Schedule and Closed copies; `node tools/map.mjs --check` current. Synthetic/mocked data only; no real formula cell or production sheet was changed and no live Apps Script behavior was tested.
+- Release package: candidate fix `ae1bf98f9240f71adb4447ccd49d572db1ae7807` on `fix/ISS-CUE-CELL-TEXT-261223`, based on main `05ab61c771f43e9d8d54726906e9fa8c44d056ac` (live Version 338); this release-notes commit adds only this CHANGELOG block. Rollback target: Version 338. Rollback owner: DSH Release Manager gate and the authorised Cue release operator/Data and Record Keeper; Dev Ops does not merge or deploy directly. The approved release workflow (`Ship Cue` or `Deploy Cue` mode=deploy with `base_version=338` from protected `main`) captures the prior live Version and automatically restores it if after-deploy verification fails; for any later incident the Release Manager/authorised operator restores Version 338 through the approved workflow and records the live receipt. No workflow or deployment configuration change. Named-release authority must be recorded by Kiko or a Manager before merge/deploy.
+
 ## Cue BSE-M-1392: two RFQs sent together no longer undo each other (not deployed)
 
 BSE-M-1392, 23 December 2026. Kiko: "Fix Cue double-send now". Goes on top of the block below (#572), which failed QA on this one point:

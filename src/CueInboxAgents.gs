@@ -132,7 +132,7 @@ function cueTeamCloseLocked_() {
     const v = x.v; moves.push({ tab: 'For Kiko', row: x.row, vals: [at, 'For Kiko', v[0], v[2], v[3], v[4], v[7], v[8], v[9], v[10], v[1]] });
   });
   if (!moves.length) return { moved: 0 };
-  moves.forEach(m => cueSheet_('Closed').appendRow(m.vals));   // copy first: a run that dies here leaves a duplicate, never a loss
+  moves.forEach(m => cueSheet_('Closed').appendRow(m.vals.map(cueLiteralCell_)));   // copy first: a run that dies here leaves a duplicate, never a loss
   moves.slice().sort((a, b) => a.tab === b.tab ? b.row - a.row : 0).forEach(m => cueSheet_(m.tab).deleteRow(m.row));
   return { moved: moves.length };
 }
