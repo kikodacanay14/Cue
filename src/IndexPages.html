@@ -147,14 +147,15 @@
     if (!box || !sec || sec.hidden || !settingsData || box._u === settingsData.canvas_approvals_url) return;
     var u = settingsData.canvas_approvals_url || ''; box._u = u;
     if (!u) { setHtml(box, '<div class="err">Canvas\'s address is not set (CUE_CANVAS_URL), so the list can\'t show here.</div>'); return; }
+    box._h = null;
     setHtml(box, '<div style="margin:6px 0"><a class="btn ghost" href="' + esc(u.replace('&bare=1', '')) + '" target="_blank" rel="noopener">Open in Canvas ↗</a></div><iframe class="apfr" title="For Approval (Canvas)" src="' + esc(u) + '"></iframe>');
     var f = box.querySelector('iframe.apfr');
     f._wait = setTimeout(function () {
       if (f._ready || !f.isConnected) return;
       f.remove(); var n = document.createElement('div'); n.className = 'err cue-embed-note'; n.setAttribute('role', 'status');
-      n.textContent = 'Canvas did not open inside Cue. You may be signed out, or the browser blocked the page. Use Open in Canvas above.';
-      box.appendChild(n); box._u = null;
-    }, 15000);
+      n.textContent = 'Canvas did not finish opening inside Cue in time. Use Open in Canvas above, or return to For Approval to try again.';
+      box.appendChild(n); box._u = null; box._h = null;
+    }, 45000);
   }
   /* ISS-EMBED-FRAMES-261223: Canvas says ready from its sandboxed frame; otherwise the iframe becomes a plain message. */
   function apprFrameOwns(win, src, d) {
