@@ -12,7 +12,7 @@ for them to ship together. Fixes by Dev Ops - Canvas and Cue; packaged by BSE De
 - Deployment hold: task T-SD-0284's hold on cue-email-dest-waiting was lifted by Duet (QA-261230-4), "all release checks still
   apply". Kiko's yes for this exact release is not recorded here.
 - Not tested: live, a real Email Intake run.
-- Undo: Deploy Cue rollback to the version live before this release (Version 338 today, per CanvasWorkspace live.json), or revert
+- Undo: Deploy Cue rollback to the version live before this release (Version 339 today: Deploy Cue run 52556427550 put main 2c5e4e6 live as Version 339, rollback 338), or revert
   this release's merge on main and deploy again.
 
 ## Cue: saved text stays text in Routing examples, Schedule, and Closed (not deployed)
