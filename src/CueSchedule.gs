@@ -34,7 +34,7 @@ function cueSchedRead_(sh) {
 }
 function cueSchedWrite_(sh, x) {
   sh.getRange(x.row, 1, 1, CUE_SCHED_HEAD_.length).setValues([[x.id, x.name, x.type, x.repeat, x.days.join(','), x.dom || '', x.date || '', x.time ? "'" + x.time : '', x.command, x.run,
-    !!x.on, x.next ? new Date(x.next) : '', x.last ? new Date(x.last) : '', cueStr_(x.result, 300), x.task || '', x.created ? new Date(x.created) : new Date(cueNow_())]]);
+    !!x.on, x.next ? new Date(x.next) : '', x.last ? new Date(x.last) : '', cueStr_(x.result, 300), x.task || '', x.created ? new Date(x.created) : new Date(cueNow_())]].map(r => r.map(cueLiteralCell_)));
 }
 /** The soonest time any row that is on comes due, kept in a property so a tick with nothing due never opens the sheet. */
 function cueSchedNextSave_(list) {

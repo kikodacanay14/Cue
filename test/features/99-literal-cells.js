@@ -47,3 +47,39 @@ test('Literal cells: Request more details keeps the bid summary, budget and star
   c.cueBidsRowUpdate_({ key: 'k', agency: 'A', abc: 500000, summary: '- stage\n- lights', posted: '=1', deadline: '', documents: [] });
   assert.deepStrictEqual(JSON.parse(JSON.stringify(raw)), [[500000], ["'- stage\n- lights"], ["'=1"]]);
 });
+test('Literal cells: saved routing examples, scheduled tasks and closed inbox rows protect user text', () => {
+  const F = '=HYPERLINK("https://example.com","x")';
+
+  const route = sandbox(), rc = route.ctx;
+  const routeSheet = sheetMock();
+  routeSheet.appendRow(['Saved', 'Phrase', 'Command']);
+  const routeRaw = rawWrites(routeSheet);
+  rc.SpreadsheetApp.openById = () => ({ getSheetByName: n => n === 'Routing examples' ? routeSheet : null,
+    insertSheet: () => routeSheet });
+  rc.cueRouteSave_(F, 'intake');
+  assert.strictEqual(routeRaw[0][1], "'" + F);
+  assert.ok(routeRaw[0][0] instanceof Date);
+  assert.strictEqual(routeRaw[0][2], 'intake');
+
+  const task = sandbox(), tc = task.ctx, taskSheet = sheetMock();
+  taskSheet.appendRow(new Array(16).fill('header'));
+  const taskRaw = rawWrites(taskSheet);
+  tc.cueSchedWrite_(taskSheet, { row: 2, id: 'sch-1', name: '-2', type: 'user', repeat: 'daily', days: [],
+    dom: 0, date: '', time: '08:00', command: '+SUM(1,2)', run: 'say', on: true, next: Date.parse('2026-10-21T04:00:00Z'),
+    last: Date.parse('2026-10-20T04:00:00Z'), result: '@result', task: 'task-1', created: Date.parse('2026-10-20T03:00:00Z') });
+  const taskRow = taskRaw[0];
+  assert.deepStrictEqual([taskRow[1], taskRow[8], taskRow[13]], ["'-2", "'+SUM(1,2)", "'@result"]);
+  assert.strictEqual(taskRow[7], "'08:00");
+  assert.strictEqual(taskRow[10], true);
+  assert.ok(taskRow[11] instanceof Date && taskRow[12] instanceof Date && taskRow[15] instanceof Date);
+
+  const inbox = agentBox(), ic = inbox.ctx, closed = ic.cueSheet_('Closed'), raw = rawWrites(closed);
+  ic.cueSheet_('For Kiko');
+  inbox.tabs['Team Requests'].appendRow(['R1', 'QA', 'Question', '', F, 'cue-session', '', 'Sent', '', '', '', '']);
+  inbox.tabs['For Kiko'].appendRow(['K1', '', 'QA', 'Question', F, 'why', '', 'Answer', 'Done', 'n', 'QA']);
+  ic.cueTeamClose_();
+  assert.strictEqual(raw[0][5], "'" + F);
+  assert.strictEqual(raw[0][7], 'Sent');
+  assert.strictEqual(raw[1][5], "'" + F);
+  assert.strictEqual(raw[1][7], 'Done');
+});
