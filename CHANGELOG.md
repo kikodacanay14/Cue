@@ -8,7 +8,7 @@ Senior Developer; packaged by BSE Dev Ops Cue. The version numbers 1.28.119 and 
 used 1.28.119; the Release Manager sets the final number.
 - Before release: UI UX Manager's pass, because the chat page changes how it behaves (QA's note).
 - Not tested: live, a real Google Drive, a real phone, two browser tabs at once.
-- Undo: Deploy Cue rollback to the version live before this release (Version 338 today, per CanvasWorkspace live.json), or revert
+- Undo: Deploy Cue rollback to the version live before this release (Version 339 today: Deploy Cue run 52556427550 put main 2c5e4e6 live as Version 339, rollback 338), or revert
   this release's merge on main and deploy again.
 
 ## Cue 1.28.120: Batch files stay in the page until "done" (not deployed)
