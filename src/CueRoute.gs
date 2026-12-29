@@ -51,7 +51,7 @@ function cueRouteSave_(phrase, cmd) {
   const ss = SpreadsheetApp.openById(cueKey_('CUE_SHEET_ID'));
   let sh = ss.getSheetByName(CUE_ROUTE_TAB_);
   if (!sh) { sh = ss.insertSheet(CUE_ROUTE_TAB_); sh.appendRow(CUE_ROUTE_HEAD_); sh.setFrozenRows(1); if (sh.hideSheet) sh.hideSheet(); }   // out of Kiko's way
-  sh.appendRow([new Date(cueNow_()), cueStr_(phrase, CUE_ROUTE_MAX_.phrase), cmd]);
+  sh.appendRow([new Date(cueNow_()), cueStr_(phrase, CUE_ROUTE_MAX_.phrase), cmd].map(cueLiteralCell_));
 }
 
 /* ---------- questions with buttons ---------- */

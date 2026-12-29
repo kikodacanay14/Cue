@@ -260,7 +260,7 @@ Names used by 5 or more other files, and the file that holds them.
 | `cueGpt_` | `CueAi.gs` | 25 |
 | `cueResume` | `Cue.gs` | 25 |
 | `cueClaude_` | `CueAi.gs` | 21 |
-| `cueLiteralCell_` | `CueText.gs` | 19 |
+| `cueLiteralCell_` | `CueText.gs` | 21 |
 | `cueMetrics_` | `Cue.gs` | 18 |
 | `cuePh_` | `CueDates.gs` | 17 |
 | `cueView_` | `Cue.gs` | 17 |
