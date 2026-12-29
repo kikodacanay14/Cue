@@ -52,18 +52,18 @@ function cueCtCanvas_(s, names, company, tried) {
   if (company) reads.push({ book: 'priority', tab: 'P0 Contacts', where: [{ column: 'Company', contains: company }], limit: 100 });
   let res = [];
   try { res = UrlFetchApp.fetchAll(reads.map(a => cueBridgeReq_(s, 'read_rows', a))); }
-  catch (e) { tried.push('Canvas P0 Contacts did not answer (' + cueStr_((e && e.message) || e, 120) + ')'); return reads.map(() => []); }
-  let failed = '';
-  const rows = res.map(r => { try { return (cueBridgeParse_('read_rows', r) || {}).rows || []; } catch (e) { failed = failed || cueStr_((e && e.message) || e, 120); return []; } });
+  catch (e) { tried.push('Canvas P0 Contacts did not answer (' + cueStr_((e && e.message) || e, 120) + ')'); return reads.map(() => null); }
+  let failed = '';   // BSE-M-1388: a failed read is null, not [], so the caller knows Canvas could not be read
+  const rows = res.map(r => { try { return (cueBridgeParse_('read_rows', r) || {}).rows || []; } catch (e) { failed = failed || cueStr_((e && e.message) || e, 120); return null; } });
   tried.push(failed ? 'Canvas P0 Contacts (' + failed + ')' : 'Canvas P0 Contacts');
   return rows;
 }
 
-/** Gmail ids for each search, in one fetchAll; [] for a search that failed. */
+/** Gmail ids for each search, in one fetchAll; null for a search that failed (BSE-M-1388: a failed search is not "nobody found"). */
 function cueCtList_(qs) {
   const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
   return UrlFetchApp.fetchAll(qs.map(q => ({ url: CUE_GMAIL_ + '/messages?maxResults=' + CUE_CT_.list + '&q=' + encodeURIComponent(q), muteHttpExceptions: true, headers: auth })))
-    .map(r => { if (r.getResponseCode() !== 200) return []; try { return JSON.parse(r.getContentText()).messages || []; } catch (e) { return []; } });
+    .map(r => { if (r.getResponseCode() !== 200) return null; try { return JSON.parse(r.getContentText()).messages || []; } catch (e) { return null; } });
 }
 function cueCtGet_(ids, how) {
   if (!ids.length) return [];
@@ -99,19 +99,26 @@ function cueContactFind_(s, names, company) {
   const rows = cueCtCanvas_(s, people, co.length && !people.length ? company : '', tried);
   people.forEach((n, i) => (rows[i] || []).forEach(r => { if (cueCtNameHit_(n, r['Contact Name'])) add(i, cueEmailsIn_(r['Email Address'])[0], 'Canvas P0 Contacts' + (r.Company ? ' (' + cueStr_(r.Company, 60) + ')' : ''), 100,
     { name: r['Contact Name'], company: r.Company, exact: cueCtExact_(n, r['Contact Name']) }); }));
+  /* BSE-M-1388 QA FAIL 30 Dec 2026 ("Gmail or contacts cannot be read: Send stays off with the reason and Try again"): when either
+   * source could not be read, a person found in the other one is not clear, because the unread one may hold someone else by that name. */
+  const unread = [];
+  if (rows.some(r => r === null)) unread.push('Canvas P0 Contacts could not be read');
   if (!people.length) {
     (rows[0] || []).forEach(r => { const e = cueEmailsIn_(r['Email Address'])[0]; if (e && !out.company.some(x => x.email === e)) out.company.push({ name: cueStr_(r['Contact Name'], 80), email: e }); });
     return out;
   }
-  // 2 and 3. Kiko's Gmail, for the people Canvas did not have.
+  // 2 and 3. Kiko's Gmail, for the people Canvas did not have. When Canvas had everyone, one search that names nobody checks that
+  // Gmail can be read (Gmail is still not searched for a person Canvas has).
   const left = people.map((n, i) => i).filter(i => !Object.keys(cand[i]).length);
-  if (left.length) {
+  {
     try {
-      const lists = cueCtList_(left.map(i => '"' + cueCtWords_(people[i]).join(' ') + '" newer_than:' + CUE_CT_.years + 'y -in:chats -in:drafts'));
-      tried.push('your Gmail (last ' + CUE_CT_.years + ' years)');
+      const lists = cueCtList_(left.length ? left.map(i => '"' + cueCtWords_(people[i]).join(' ') + '" newer_than:' + CUE_CT_.years + 'y -in:chats -in:drafts') : ['newer_than:1d -in:chats -in:drafts']);
+      if (lists.some(l => l === null)) unread.push('your Gmail could not be searched');
+      if (left.length) tried.push('your Gmail (last ' + CUE_CT_.years + ' years)');
       const ids = [], at = [];
       left.forEach((i, k) => (lists[k] || []).forEach(m => { ids.push(m.id); at.push(i); }));
       const meta = cueCtGet_(ids, 'metadata'), seen = {};
+      if (meta.some(m => !m)) unread.push('your Gmail would not open some of the emails');
       meta.forEach((m, k) => { if (!m) return; const i = at[k], h = {};
         ((m.payload && m.payload.headers) || []).forEach(x => { h[String(x.name).toLowerCase()] = String(x.value || ''); });
         ['from', 'reply-to', 'to', 'cc'].forEach(f => cueCtPeople_(h[f]).forEach(p => {
@@ -133,8 +140,9 @@ function cueContactFind_(s, names, company) {
             lines.slice(j, j + 1 + CUE_CT_.below).forEach(x => cueEmailsIn_(x).forEach(e => add(i, e, 'an email in your Gmail that names them, "' + cueStr_(((m.payload.headers || []).filter(x => /^subject$/i.test(x.name))[0] || {}).value || '(no subject)', 80) + '"', 1, { name: people[i], exact: ex }))); });
         });
       }
-    } catch (e) { tried.push('your Gmail did not answer (' + cueStr_((e && e.message) || e, 120) + ')'); }
+    } catch (e) { tried.push('your Gmail did not answer (' + cueStr_((e && e.message) || e, 120) + ')'); unread.push('your Gmail did not answer'); }
   }
+  out.unread = unread.join('; ');
   people.forEach((n, i) => {
     const list = Object.keys(cand[i]).map(k => cand[i][k]).sort((a, b) => (b.co - a.co) || (b.n - a.n));
     if (!list.length) { out.missing.push(n); return; }

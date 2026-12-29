@@ -515,6 +515,7 @@ function sandbox(o = {}) {
         const hit = o.ctMail.filter(m => addr ? JSON.stringify(m.h).toLowerCase().indexOf(addr.toLowerCase()) >= 0 : w && (JSON.stringify(m.h) + ' ' + (m.body || '')).toLowerCase().indexOf(w) >= 0);
         return resp(200, { messages: hit.map(m => ({ id: m.id, threadId: m.thread || m.id })) }); }
       const m = o.ctMail.find(x => u.indexOf('/messages/' + x.id + '?') >= 0); if (!m) return resp(404, {});
+      if ((o.ctMsgFail || []).indexOf(m.id) >= 0) return resp(500, {});   // BSE-M-1388: Gmail lists this email but will not open it
       (log.ctGet = log.ctGet || []).push(m.id + (u.indexOf('format=full') >= 0 ? ':full' : ':meta'));
       const base = { id: m.id, threadId: m.thread || m.id, internalDate: String(Date.parse(m.date || '2026-09-04T02:00:00Z')), snippet: 'snip' };
       return resp(200, Object.assign(base, { payload: u.indexOf('format=full') >= 0 ? { mimeType: 'multipart/alternative', headers: hs(m), parts: [{ mimeType: 'text/plain', body: { data: enc(m.body || '') } }] } : { headers: hs(m) } }));

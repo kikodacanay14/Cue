@@ -72,6 +72,8 @@ function cueMailFind_(s) {
 function cueMailWho_(r, names) {
   const failed = (r.tried || []).filter(t => /did not answer|^Canvas P0 Contacts \(/.test(t)).join('; ');
   const who = r.found.map(f => {
+    // BSE-M-1388 QA FAIL 30 Dec 2026: a source that could not be read keeps the person unclear (an address Kiko wrote stays clear).
+    if (r.unread && f.source !== 'as you wrote it') return { name: f.name, email: '', company: '', ok: false, why: 'failed', reason: r.unread, choices: [] };
     const many = (f.also || []).length > 0, loose = !!f.loose, ok = !many && !loose;
     const choices = (f.choices && f.choices.length ? f.choices : [{ name: f.name, email: f.email, company: '' }]).slice(0, 5);
     const pick = ok ? choices.filter(c => c.email === f.email)[0] || {} : {};
@@ -99,8 +101,11 @@ function cueMailThread_(s) {
     const reqs = list.map(m => ({ url: CUE_GMAIL_ + '/messages/' + m.id + '?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Message-ID',
       muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }));
     const by = {};
-    (reqs.length ? UrlFetchApp.fetchAll(reqs) : []).forEach(res => {
-      if (res.getResponseCode() !== 200) return;
+    const got = reqs.length ? UrlFetchApp.fetchAll(reqs) : [];
+    // BSE-M-1388 QA FAIL 30 Dec 2026: Gmail listed an email it would not open, so the threads seen are not all of them.
+    const bad = got.filter(res => res.getResponseCode() !== 200).length;
+    if (bad) throw new Error('Gmail would not open ' + bad + ' of ' + got.length + ' emails with ' + addr + ' (HTTP ' + got.filter(res => res.getResponseCode() !== 200)[0].getResponseCode() + ')');
+    got.forEach(res => {
       const m = JSON.parse(res.getContentText()), h = {};
       ((m.payload && m.payload.headers) || []).forEach(x => { h[String(x.name).toLowerCase()] = String(x.value || ''); });
       const people = [h.from, h.to, h.cc].join(',').split(',').map(v => cueEmail_((v.match(/<([^>]+)>/) || [0, v])[1].trim()).toLowerCase());

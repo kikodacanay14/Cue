@@ -116,3 +116,29 @@ test('UR21 with main\'s Gmail refusal rule (BSE-M-1392): the unclear-send block 
   const d = t.ctx.cueApprove(t.id, { to: 'archie@other.example', send: true });
   assert.strictEqual(d.status, 'Done'); deq(t.log.sent, [t.log.sent[0], t.log.sent[0]], 'the same draft, sent once after the refusal');
 });
+/* BSE-M-1388 QA FAIL, 30 Dec 2026 12:16 AM Manila (Cue PR 576 at a2edb89): "Gmail or contacts cannot be read: Send stays off with
+ * the reason and Try again" must hold even when the other source found someone, and when Gmail opens only some of the emails. */
+const UR_P0_CRUZ = Object.assign({}, CT_P0, { rows: CT_P0.rows.concat([{ _row: 8, Company: 'AMI Group', 'Contact Name': 'Archie Cruz', 'Email Address': 'archie.cruz@amigroup.com.ph', 'Position / Title': '' }]) });
+const UR_MAIL_TAN = UR_MAIL.filter(m => m.id === 'ur3');   // Kiko's Gmail knows only Archie Tan
+test('UR22 contacts cannot be read and Gmail knows one person with that name: Send is off with the reason, and nothing is sent', () => {
+  const ok = urRun('Archie', { job: 'new' }, { allow: [UR_P0_CRUZ], ctMail: UR_MAIL_TAN });
+  assert.ok(ok.v.mail.gate.ok, ok.v.mail.gate.why); assert.strictEqual(ok.v.mail.draft.to, 'archie.cruz@amigroup.com.ph', 'contacts readable: the contact on file');
+  const t = urRun('Archie', { job: 'new' }, { allow: [], ctMail: UR_MAIL_TAN }), M = t.v.mail;
+  assert.ok(!M.who[0].ok); assert.strictEqual(M.who[0].why, 'failed'); assert.ok(/Canvas P0 Contacts/.test(M.who[0].reason), M.who[0].reason);
+  assert.strictEqual(M.draft.to, '', 'Archie Tan is not put in To');
+  assert.ok(/^Send is off until Cue can look up Archie\. You can still save it to Gmail drafts\.$/.test(M.gate.why), M.gate.why);
+  assert.throws(() => t.ctx.cueApprove(t.id, { send: true }), /Nothing was sent|Type their email address in To first/); urNothing(t);
+  const r = t.ctx.cueMailPick(t.id, { retry: true }, { body: 'Kept' }); assert.ok(!r.mail.gate.ok, 'Try again: still unreadable, still off'); assert.strictEqual(r.mail.draft.body, 'Kept');
+});
+test('UR23 a new email to a person on file while Gmail cannot be read: Send is off with the reason', () => {
+  const t = urRun('Bea Lim', { job: 'new' }, { ctGmailFail: true }), M = t.v.mail;
+  assert.strictEqual(M.who[0].why, 'failed'); assert.ok(/Gmail/.test(M.who[0].reason), M.who[0].reason); assert.ok(!M.gate.ok);
+  assert.strictEqual(M.gate.why, 'Send is off until Cue can look up Bea Lim. You can still save it to Gmail drafts.');
+  assert.throws(() => t.ctx.cueApprove(t.id, { send: true }), /Nothing was sent|Type their email address in To first/); urNothing(t);
+});
+test('UR24 Gmail lists several threads but opens only one: Send is off until Cue can check Gmail, and no thread is picked', () => {
+  const t = urRun('archie.cruz@amigroup.com.ph', { job: 'reply', about: 'Quick follow up' }, { ctMsgFail: ['ur1', 'ct1'] }), M = t.v.mail;
+  assert.strictEqual(M.th.why, 'failed'); assert.strictEqual(M.thread, null); assert.ok(M.th.reason, 'the reason is kept for the card');
+  assert.strictEqual(M.gate.why, 'Send is off until Cue can check Gmail. You can still save it to Gmail drafts.');
+  assert.throws(() => t.ctx.cueApprove(t.id, { send: true }), /Nothing was sent/); urNothing(t);
+});

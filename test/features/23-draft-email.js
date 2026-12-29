@@ -2,7 +2,8 @@
 /* ---------- Draft an email (write-like-me step 2) ---------- */
 const MAIL_DRAFT = { subject: 'Floor mats delivery', body: 'Hi Mats Co!\n\nCan you deliver the mats a day early?\n\nThanks po,\nKiko', note: '' };
 const mailAsk = e => ({ reply: 'Drafting it now.', looks_like_inquiry: false, start_intake: '', task: '', email: Object.assign({ job: 'reply', to: 'Mats Co', about: 'Ask if they can deliver the mats a day early', audience: 'supplier', project: 'JBL' }, e) });
-function mailRun(o) { const t = sandbox(Object.assign({ talk: mailAsk((o && o.e) || {}) }, o)); const out = t.ctx.cueSend((o && o.say) || 'email Mats Co asking if they can deliver a day early', [], ''); const v = t.ctx.cueRun(out.request_id); return Object.assign(t, { id: out.request_id, v }); }
+// BSE-M-1388: Canvas P0 Contacts is on the allow-list (as live, Kiko's 28 Oct phase 4 yes); a refused contacts read keeps Send off.
+function mailRun(o) { const t = sandbox(Object.assign({ talk: mailAsk((o && o.e) || {}), allow: ED_ALLOW.concat([CT_P0]) }, o)); const out = t.ctx.cueSend((o && o.say) || 'email Mats Co asking if they can deliver a day early', [], ''); const v = t.ctx.cueRun(out.request_id); return Object.assign(t, { id: out.request_id, v }); }
 
 test('M1 "email Mats Co ...": the chat call picks it, Cue finds the thread, 1 GPT draft call in Kiko\'s style; Approve and send replies in the thread', () => {
   const t = mailRun();
