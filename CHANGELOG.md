@@ -1,5 +1,20 @@
 # Changelog
 
+## Cue: Email Intake reroute marks the email read and shows the new destination at once (not deployed)
+
+One release for two Feature Board cards that BSE QA Support passed together (30 December 2026, 12:16 AM Manila, tested merged
+with main 2c5e4e6, 1,180/1,180 tests): F-0053 (Cue PR 579 at 9ca143c) and cue-email-dest-waiting (Cue PR 580 at 4ff8d5a). QA asked
+for them to ship together. Fixes by Dev Ops - Canvas and Cue; packaged by BSE Dev Ops Cue.
+- F-0053: Save routes on an unread Email Intake card now also marks it read after a changed route, so it leaves Needs you. Save with
+  no change and Cancel still mark it read. A refused save stops, shows the reason and leaves the email unread.
+- cue-email-dest-waiting: right after Save routes, Destination shows the chosen agent ("Admin · waiting for Email Intake") for held,
+  skipped and already routed emails, and after Email Intake picks it up it shows "Admin", not "Not routed".
+- Deployment hold: task T-SD-0284's hold on cue-email-dest-waiting was lifted by Duet (QA-261230-4), "all release checks still
+  apply". Kiko's yes for this exact release is not recorded here.
+- Not tested: live, a real Email Intake run.
+- Undo: Deploy Cue rollback to the version live before this release (Version 339 today: Deploy Cue run 52556427550 put main 2c5e4e6 live as Version 339, rollback 338), or revert
+  this release's merge on main and deploy again.
+
 ## Cue: saved text stays text in Routing examples, Schedule, and Closed (not deployed)
 
 ISS-CUE-CELL-TEXT-261223, P2 bug found in BSE Senior Developer review, filed 23 December 2026; routed by Service Delivery Triage 29 December 2026. Fix candidate by DSH Dev Ops - Canvas and Cue, 29 December 2026.
