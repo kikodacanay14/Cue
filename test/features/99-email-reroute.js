@@ -32,15 +32,21 @@ test('RR3 a row with a saved route shows its destination, not a dropdown', () =>
   v.agd.replies = [{ route_correction: { action: 'route', card_id: v.agd.draft_id, msg_id: 'h3', number: 3, to_role: 'FINANCE' } }];
   ctx.agdReroute[v.id] = {}; assert.ok(!/data-reroute/.test(ctx.agdUpdHtml(v)));
 });
-test('RR4 the page wiring: Save routes sends changed rows (replier plus copies) through the correction and route chain; Save with no change or Cancel marks read', () => {
+test('RR4 the page wiring: Save routes sends changed rows (replier plus copies) through the correction and route chain, then marks read', () => {
   const page = cuePage();
   assert.ok(/if \(act === 'agd-reroute'\) \{ agdReroute\[id\] = \{\}; return render\(\); \}/.test(page));
   assert.ok(/var list = agdReroute\[id\]\[pk\.getAttribute\('data-row'\)\];\s*return list && list\.join\(','\) !== pk\.getAttribute\('data-cur'\);/.test(page), 'only changed rows are sent');
   assert.ok(/email_route:agdRrTo\(\{number:hr\.number,msg_id:rk,note:''\}, list\)/.test(page));
   assert.ok(/route_correction:agdRrTo\(\{number:rr\.number,msg_id:rk,\s*handoff_key:rr\.correction\.handoff_key,revision:rr\.correction\.revision,note:''\}, list\)/.test(page));
-  assert.ok(/if \(!rrJobs\.length && rrA\.unread\) rrJobs = \[\{decision:'read',note:''\}\];/.test(page));
+  assert.ok(/if \(rrA\.unread\) rrJobs\.push\(\{decision:'read',note:''\}\);/.test(page), 'an unread card is marked read after its changed rows are sent');
   assert.ok(/call\('cueAgdDecide', \[id, rrJobs\[i\]\], function \(res\)/.test(page) && /if \(res && res\.error\) \{ delete running\[id\]; b\.disabled = false; return refresh\(\); \}\s*next\(i \+ 1\);/.test(page), 'one at a time; a refused row stops the run and keeps Reroute open');
   assert.ok(/x\.hasAttribute\('data-rrtick'\)/.test(page) && /agdRrTick\(/.test(page), 'ticks are remembered in tick order');
+});
+test('RR4b changed Save and Cancel both queue a read for an unread email, after the changed rows', () => {
+  const page = cuePage();
+  const m = page.match(/if \(rrA\.unread\) rrJobs\.push\(\{decision:'read',note:''\}\);/);
+  assert.ok(m, 'read is appended for any unread card, whether changed rows were sent or not');
+  assert.ok(page.indexOf(m[0]) > page.indexOf('rrJobs = [];') && page.indexOf(m[0]) < page.indexOf("call('cueAgdDecide', [id, rrJobs[i]]"), 'the read is queued after the changed-row jobs and runs in the same ordered loop');
 });
 test('RR5 ticks made before a redraw are still ticked after it, in the order they were ticked', () => {
   const { v, ctx } = rrCard(); ctx.agdReroute[v.id] = { r1: ['FINANCE', 'AS'], h3: ['ADMIN'] }; const html = ctx.agdUpdHtml(v);
