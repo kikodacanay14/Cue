@@ -58,7 +58,7 @@ function cueMtSave_(list) {
   if (!rows.length) throw new Error('Keep at least one type.');
   const sh = cueSheet_('Triage types'), n = sh.getLastRow() - 1;
   for (let i = n; i >= 1; i--) sh.deleteRow(i + 1);   // the old list goes; the new one is written below
-  sh.getRange(2, 1, rows.length, 4).setValues(rows);
+  cuePutRows_(sh.getRange(2, 1, rows.length, 4), rows);
   return rows.map(r => ({ type: r[0], setting: r[1] }));
 }
 
@@ -77,7 +77,7 @@ function cueAdminTypeSender(sender, type) {
   const who = String(sender || '').trim().toLowerCase(), t = cueMtName_(type);
   if (!(cueEmail_(who) || /^@[^\s@]+\.[a-z]{2,}$/i.test(who))) throw new Error('That is not an email address.');
   if (!t) throw new Error('Pick a type.');
-  cueSheet_('Triage rules').appendRow([who, 'type:' + t, new Date(cueNow_()), 'set in Cue Admin']);
+  cueAddRow_(cueSheet_('Triage rules'), [who, 'type:' + t, new Date(cueNow_()), 'set in Cue Admin']);
   return cueAdminTypes();
 }
 

@@ -24,7 +24,7 @@ function cueInboxRows_(tab, cols) {
   return vals.map((v, i) => ({ row: i + 2, v })).filter(x => String(x.v[0] || '') !== '');
 }
 function cueInboxId_(prefix) { return prefix + '-' + Math.floor(cueNow_() / 1000).toString(36) + '-' + Math.floor(Math.random() * 1e6).toString(36); }
-function cueInboxSetRow_(tab, row, cols, vals) { cueSheet_(tab).getRange(row, 1, 1, cols).setValues([vals.map(cueLiteralCell_)]); }
+function cueInboxSetRow_(tab, row, cols, vals) { cuePutRows_(cueSheet_(tab).getRange(row, 1, 1, cols), [vals]); }
 
 /** The inbox page's list: chats and the newest 200 messages per chat. Marks old open messages Expired (design 3.2). */
 function cueInboxList_() {
@@ -55,7 +55,7 @@ function cueInboxAddChat_(form) {
   if (CUE_INBOX_PROVIDERS_.indexOf(provider) < 0) throw new Error('Pick ChatGPT API, Claude API or claude.ai.');
   if (!label || label.length > 80) throw new Error('Give the chat a name of 1 to 80 characters.');
   const id = cueInboxId_('CH');
-  cueSheet_('Inbox Chats').appendRow([id, provider, label, 'Active', '', '', new Date(cueNow_()).toISOString(), '', '']);
+  cueAddRow_(cueSheet_('Inbox Chats'), [id, provider, label, 'Active', '', '', new Date(cueNow_()).toISOString(), '', '']);
   return { chat_id: id };
 }
 
@@ -85,7 +85,7 @@ function cueInboxSendCore_(chatId, kind, body, tool, from) {
       const wait = last ? last + CUE_INBOX_COOLDOWN_MS_ - cueNow_() : 0;
       if (wait > 0) throw new Error('This chat can take another Question in ' + Math.ceil(wait / 1000) + ' seconds.');
     }
-    cueSheet_('Inbox Messages').appendRow([msgId, chatId, now, String(from || ''), kind, text, 'New', '', '', '', '', '', kind === 'Request access' ? tool : '', '', ''].map(cueLiteralCell_));
+    cueAddRow_(cueSheet_('Inbox Messages'), [msgId, chatId, now, String(from || ''), kind, text, 'New', '', '', '', '', '', kind === 'Request access' ? tool : '', '', '']);
   });
   if (CUE_INBOX_DECIDED_KINDS_.indexOf(kind) >= 0) return cueInboxRoute_(msgId);   // D3 to D5: role chats decide, nothing runs
   if (chat.v[1] === 'Claude API') return cueInboxAskClaude_(msgId, chat, text);
@@ -149,7 +149,7 @@ function cueInboxRecord_(m, decision, note, by) {
   const now = new Date(cueNow_()).toISOString();
   m.v[6] = 'Recorded'; m.v[10] = decision === 'Approve' ? 'Approved' : 'Rejected'; m.v[11] = now; m.v[13] = by; m.v[14] = String(note || '').slice(0, 500);
   cueInboxSetRow_('Inbox Messages', m.row, CUE_INBOX_MSG_COLS_, m.v);
-  cueSheet_('Inbox Decisions').appendRow([cueInboxId_('D'), m.v[0], m.v[10], now, String(note || '').slice(0, 300), by, m.v[4]].map(cueLiteralCell_));
+  cueAddRow_(cueSheet_('Inbox Decisions'), [cueInboxId_('D'), m.v[0], m.v[10], now, String(note || '').slice(0, 300), by, m.v[4]]);
 }
 
 /** D6 (Kiko 11 Nov 2026: "feel free to show me decisions made so i can review when available"): the read-only decisions log,
@@ -186,8 +186,8 @@ function cueInboxQueue_(chatId, body) {
   if (chat.v[3] !== 'Active') throw new Error('That chat is retired. Pick another chat.');
   const msgId = cueInboxId_('M'), now = cueNow_();
   const sendAt = new Date(now + CUE_INBOX_COUNTDOWN_MS_).toISOString();
-  cueSheet_('Inbox Messages').appendRow([msgId, chatId, new Date(now).toISOString(), String(Session.getActiveUser().getEmail() || ''), 'Question', text, 'Queued', '', '', '', '', '', '', '', ''].map(cueLiteralCell_));
-  cueSheet_('Inbox Queue').appendRow([msgId, sendAt, 'Queued']);
+  cueAddRow_(cueSheet_('Inbox Messages'), [msgId, chatId, new Date(now).toISOString(), String(Session.getActiveUser().getEmail() || ''), 'Question', text, 'Queued', '', '', '', '', '', '', '', '']);
+  cueAddRow_(cueSheet_('Inbox Queue'), [msgId, sendAt, 'Queued']);
   return { message_id: msgId, send_at: sendAt, status: 'Queued' };
 }
 

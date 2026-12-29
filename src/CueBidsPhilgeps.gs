@@ -77,7 +77,7 @@ function cueBidsPgDetails_(html) {
 function cueBidsPgSheet_() {
   const ss = SpreadsheetApp.openById(cueProp_('CUE_SHEET_ID', ''));
   let sh = ss.getSheetByName(CUE_PG_.tab);
-  if (!sh) { sh = ss.insertSheet(CUE_PG_.tab); sh.appendRow(CUE_PG_HEAD_); sh.setFrozenRows(1); if (sh.hideSheet) sh.hideSheet(); }
+  if (!sh) { sh = ss.insertSheet(CUE_PG_.tab); cueAddRow_(sh, CUE_PG_HEAD_); sh.setFrozenRows(1); if (sh.hideSheet) sh.hideSheet(); }
   const n = sh.getLastRow() - 1, by = {};
   (n > 0 ? sh.getRange(2, 1, n, CUE_PG_HEAD_.length).getValues() : []).forEach(v => { if (v[0]) by[String(v[0])] = v; });
   return { sh, by };
@@ -121,7 +121,7 @@ function cueBidsPg_(s, save) {
     const rows = [];
     part.forEach((q, i) => { const r = res[i]; const row = r && r.getResponseCode() === 200 ? cueBidsPgAbstract_(r.getContentText(), q[0], CUE_PG_.cats[q[1]].name) : null;
       if (row) { rows.push(row); store.by[q[0]] = row; } else P.failed = (P.failed || 0) + 1; });
-    if (rows.length) store.sh.getRange(store.sh.getLastRow() + 1, 1, rows.length, CUE_PG_HEAD_.length).setValues(rows.map(r => r.map(cueLiteralCell_)));
+    if (rows.length) cuePutRows_(store.sh.getRange(store.sh.getLastRow() + 1, 1, rows.length, CUE_PG_HEAD_.length), rows);
     P.queue = P.queue.slice(part.length); save();
     if (P.queue.length) Utilities.sleep(CUE_PG_.pause_ms);
   }

@@ -50,8 +50,8 @@ function cueRouteExact_(t) {
 function cueRouteSave_(phrase, cmd) {
   const ss = SpreadsheetApp.openById(cueKey_('CUE_SHEET_ID'));
   let sh = ss.getSheetByName(CUE_ROUTE_TAB_);
-  if (!sh) { sh = ss.insertSheet(CUE_ROUTE_TAB_); sh.appendRow(CUE_ROUTE_HEAD_); sh.setFrozenRows(1); if (sh.hideSheet) sh.hideSheet(); }   // out of Kiko's way
-  sh.appendRow([new Date(cueNow_()), cueStr_(phrase, CUE_ROUTE_MAX_.phrase), cmd].map(cueLiteralCell_));
+  if (!sh) { sh = ss.insertSheet(CUE_ROUTE_TAB_); cueAddRow_(sh, CUE_ROUTE_HEAD_); sh.setFrozenRows(1); if (sh.hideSheet) sh.hideSheet(); }   // out of Kiko's way
+  cueAddRow_(sh, [new Date(cueNow_()), cueStr_(phrase, CUE_ROUTE_MAX_.phrase), cmd]);
 }
 
 /* ---------- questions with buttons ---------- */
@@ -125,7 +125,7 @@ function cueAskPick(id, pick, note) {
   if (o.type === 'unsched') return cueUnschedPick_(o, pick, done);
   if (o.type === 'mailreply') return cueMcPick_(o, pick, done);   // a proposed email reply (CueMailChat.gs, CUE-ASSISTANT-2026-11-03)   // the unscheduled alarm (CueSchedule.gs)   // task scheduler (CueSchedule.gs)   // tutor mode (CueTutor.gs)
   if (o.type === 'learned') {
-    if (pick === 'undo') cueLocked_(() => { const sh = cueTeachTab_(); if (o.row >= 2 && cueName_(sh.getRange(o.row, 3).getValues()[0][0]) === cueName_(o.text)) sh.getRange(o.row, 1).setValues([[false]]); });
+    if (pick === 'undo') cueLocked_(() => { const sh = cueTeachTab_(); if (o.row >= 2 && cueName_(sh.getRange(o.row, 3).getValues()[0][0]) === cueName_(o.text)) cuePutRows_(sh.getRange(o.row, 1), [[false]]); });
     cueTeachReset_();
     cueChat_('Kiko', pick === 'undo' ? 'Undo' : 'Keep', done);
     cueChat_('Cue', pick === 'undo' ? 'Undone. That rule is switched off.' : 'Kept. Change it any time under My rules in the Threads pane.', done);

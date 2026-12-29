@@ -14,7 +14,7 @@ const CUE_CRMLOG_ = { tab: 'CRM Email Log', head: ['Time', 'Key', 'Contact', 'Em
 function cueCrmLogSheet_() {
   const ss = SpreadsheetApp.openById(cueProp_('CUE_SHEET_ID', ''));
   let sh = ss.getSheetByName(CUE_CRMLOG_.tab);
-  if (!sh) { sh = ss.insertSheet(CUE_CRMLOG_.tab); sh.appendRow(CUE_CRMLOG_.head); }
+  if (!sh) { sh = ss.insertSheet(CUE_CRMLOG_.tab); cueAddRow_(sh, CUE_CRMLOG_.head); }
   return sh;
 }
 /** The keys already logged (or already in Canvas), from the tab. */
@@ -78,7 +78,7 @@ function cueCrmLogRun_() {
     catch (e) { result = 'Failed: ' + String((e && e.message) || e).slice(0, 200); failed++; }
     rows.push([now, i.key, i.name || '', i.email, cueStr_(i.subject || '', 200), i.project || '', id, result]);
   });
-  cueLocked_(() => rows.forEach(r => sh.appendRow(r.map(cueLiteralCell_))));
+  cueLocked_(() => rows.forEach(r => cueAddRow_(sh, r)));
   return { logged, failed, skipped: todo.length - list.length, note: '' };
 }
 

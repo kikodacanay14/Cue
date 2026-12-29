@@ -55,7 +55,7 @@ function cueChanMove(time, who, text, chan) {
     if (!row) throw new Error('That message is no longer in the chat.');
     const r = sh.getRange(row, 1, 1, 7).getValues()[0], src = String(r[5] || '');
     const l = cueChanRules_(), ask = !!src && !cueChanParts_(src).some(p => cueChanActive_(l, p));
-    sh.getRange(row, 7, 1, 1).setValues([[chan + (ask ? '?' : '')]]);
+    cuePutRows_(sh.getRange(row, 7, 1, 1), [[chan + (ask ? '?' : '')]]);
     return { ok: true, ask };
   });
 }
@@ -68,7 +68,7 @@ function cueChanUndo(time, who, text) {
     const sh = cueSheet_('Chat'), row = cueChanRow_(sh, time, who, text);
     if (!row) throw new Error('That message is no longer in the chat.');
     if (!/^sys:dismissed\??$/.test(String(sh.getRange(row, 7, 1, 1).getValues()[0][0] || ''))) throw new Error('That message was not dismissed.');
-    sh.getRange(row, 7, 1, 1).setValues([['']]);
+    cuePutRows_(sh.getRange(row, 7, 1, 1), [['']]);
     return { ok: true };
   });
 }
@@ -84,7 +84,7 @@ function cueChanAnswer(time, who, text, always, part) {
     const words = /^words:/.test(String(part || '')) && parts.some(p => /^mail:/.test(p)) ? cueChanWords_(part) : '';
     const src = words || (parts.indexOf(String(part || '')) >= 0 ? String(part) : parts[0] || '');   // the reason Kiko picked: sender, kind or his words
     if (!CUE_CHAN_RE_.test(chan)) throw new Error('That message was not moved.');
-    sh.getRange(row, 7, 1, 1).setValues([[chan]]);
+    cuePutRows_(sh.getRange(row, 7, 1, 1), [[chan]]);
     if (always && src) {
       const l = cueChanRules_(), now = new Date(cueNow_()).toISOString(), cur = cueChanActive_(l, src);
       if (cur && cur.chan !== chan) cur.off = now;

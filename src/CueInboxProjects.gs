@@ -37,7 +37,7 @@ function cueInboxSyncProjectsCore_(force) {
     const open = cueInboxProjOpen_(p), label = cueInboxProjLabel_(p), c = byPid[pid];
     if (!c) {
       if (!open) return;
-      cueSheet_('Inbox Chats').appendRow([cueInboxId_('CH'), 'ChatGPT API', label, 'Active', '', '', now, pid, '']);
+      cueAddRow_(cueSheet_('Inbox Chats'), [cueInboxId_('CH'), 'ChatGPT API', label, 'Active', '', '', now, pid, '']);
       byPid[pid] = true; out.added++; return;
     }
     if (c === true) return;

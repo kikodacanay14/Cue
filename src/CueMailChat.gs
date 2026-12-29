@@ -179,7 +179,7 @@ function cueMcFromSort_(run, nmId) {
         mc: { nm_id: nmId, key: it.key, thread_id: it.thread_id, inbox: it.inbox, sender: it.sender, who: it.who || it.sender, subject: it.subject || '', type: it.type,
           message_ids: [it.message_id].filter(Boolean), known: it.known || null },
         metrics: { ai_calls: 1, calls: [] }, notes: [] };
-      sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); open.unshift({ row: sh.getLastRow(), s });
+      cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); open.unshift({ row: sh.getLastRow(), s });
       it.chat_id = id; done[id] = text; asks[id] = { key: it.key, read: reads[it.key] }; n++;
       pointers.push(['Cue', cueMcLeft_(it, reads[it.key]), '>' + id, cueMailSrc_(it, '')]);
     });
@@ -210,7 +210,7 @@ function cueMcAskType_(type, it) {
   const id = cueMcId_();
   const s = { id, version: CUE_VERSION_, kind: 'mailtype', created: new Date(cueNow_()).toISOString(), started: cueNow_(), ref: '',
     text: 'New kind of email: ' + type, status: 'Needs you', stage: 'Needs you', card_at: cueNow_(), mt: { type }, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueChat_('Cue', 'New kind of email: "' + type + '"', '>' + id);
   cueChat_('Cue', 'First one: ' + (it ? cueStr_(it.who || it.sender, 80) + ', "' + cueStr_(it.subject, 160) + '"' : 'see Triage') + '. For now each one shows as one line. '
     + 'How should I handle this kind from now on? Reply here: own chat, one line or ignore.', id);

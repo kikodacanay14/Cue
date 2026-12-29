@@ -295,7 +295,7 @@ function cueMsgrPeople_() {
 }
 function cueMsgrPersonSave_(p) {
   const sh = cueMsgrPeopleTab_(), row = [p.psid, p.email, p.name, p.last, p.chat || ''];
-  if (p.row) sh.getRange(p.row, 1, 1, row.length).setValues([row.map(cueLiteralCell_)]); else { sh.appendRow(row.map(cueLiteralCell_)); p.row = sh.getLastRow(); }
+  if (p.row) cuePutRows_(sh.getRange(p.row, 1, 1, row.length), [row]); else { cueAddRow_(sh, row); p.row = sh.getLastRow(); }
   return p;
 }
 /** Name and gender from Meta (needs the profile permissions); {} when Meta does not answer. */
@@ -317,7 +317,7 @@ function cueMsgrChatFor_(p) {
   const s = { id, version: CUE_VERSION_, kind: 'msgr', created: new Date(cueNow_()).toISOString(), started: cueNow_(), ref: '',
     text: 'Messenger · ' + (p.name || p.email || 'crew member'), status: 'Needs you', stage: 'Needs you', card_at: cueNow_(),
     msgr: { psid: p.psid, email: p.email, name: p.name }, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s);
+  cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s);
   p.chat = id;
   return id;
 }
@@ -401,7 +401,7 @@ function cueMsgrPointTold_(T, chat) {
     const sh = cueSheet_('Chat'), n = sh.getLastRow() - 1; if (n < 1) return;
     const k = Math.min(n, 500), rows = sh.getRange(n + 2 - k, 1, k, 4).getValues();
     for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][1]) === 'Cue' && String(rows[i][2]) === T.told && !String(rows[i][3] || '')) {
-      sh.getRange(n + 2 - k + i, 4, 1, 1).setValues([['>' + chat]]); break; }
+      cuePutRows_(sh.getRange(n + 2 - k + i, 4, 1, 1), [['>' + chat]]); break; }
     delete T.told;
   } catch (e) { console.warn('Messenger line: ' + e); }
 }

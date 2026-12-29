@@ -77,7 +77,7 @@ function cuePersonalStart_(t, files, ref) {
   const saved = cueFilesSave_(files, id);
   const s = { id, version: CUE_VERSION_, kind: 'personal', created: d.toISOString(), started: now, text: t || 'Record this personal expense.', files: saved,
     status: 'Working', stage: 'GPT reading', ref, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   const line = s.text + (saved.length ? '\n📎 ' + saved.map(f => f.name).join(', ') : '');
   if (!ref) { cueChat_('Kiko', line, ''); cueChat_('Cue', 'On it. I started a thread to record this personal expense.', '>' + id); }
   cueChat_('Kiko', line, id);
@@ -287,7 +287,7 @@ function cuePeWrite_(s) {
       while (c0 < nc) {
         if (f[c0]) { c0++; continue; }
         let c1 = c0; while (c1 + 1 < nc && !f[c1 + 1]) c1++;
-        sh.getRange(row, c0 + 1, 1, c1 - c0 + 1).setValues([v.slice(c0, c1 + 1)]);
+        cuePutRows_(sh.getRange(row, c0 + 1, 1, c1 - c0 + 1), [v.slice(c0, c1 + 1)]);
         c0 = c1 + 1;
       }
       x.saved_row = row; x.proof_links = files.map(p => p.url);

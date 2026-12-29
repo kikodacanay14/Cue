@@ -164,7 +164,7 @@ function cueTeachStart_(kind, text) {
   const id = 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0');
   const s = { id, version: CUE_VERSION_, kind, created: d.toISOString(), started: now, text: kind === 'memory' ? 'Learn my memory' : 'Learn my process',
     files: [], status: 'Working', stage: 'Claude reading', ref: '', teach: { pasted, chars: pasted.length }, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   const line = String(text || '').trim(), shown = line.length > 300 ? line.slice(0, 300) + '… (' + line.length + ' characters)' : line;
   cueChat_('Kiko', shown, ''); cueChat_('Cue', 'On it. I started a thread to learn ' + (kind === 'memory' ? 'your memory' : 'your process') + '.', '>' + id);
   cueChat_('Kiko', shown, id);
@@ -295,9 +295,9 @@ function cueTeachApprove_(id, edits) {
       const sh = cueTeachTab_(), used = {};
       keep.filter(f => f.cmd).forEach(f => cueRouteSave_(f.phrase, f.cmd));   // phrasings from chats go to the hidden Routing examples tab
       keep.filter(f => !f.cmd).forEach(f => {
-        const row = [true, f.topic, f.text, !!f.always, at, id].map(cueLiteralCell_), n = sh.getLastRow();
-        if (f.replaces >= 2 && f.replaces <= n && !used[f.replaces]) { used[f.replaces] = 1; sh.getRange(f.replaces, 1, 1, row.length).setValues([row]); f.saved_row = f.replaces; }
-        else { sh.appendRow(row); f.saved_row = sh.getLastRow(); }
+        const row = [true, f.topic, f.text, !!f.always, at, id], n = sh.getLastRow();
+        if (f.replaces >= 2 && f.replaces <= n && !used[f.replaces]) { used[f.replaces] = 1; cuePutRows_(sh.getRange(f.replaces, 1, 1, row.length), [row]); f.saved_row = f.replaces; }
+        else { cueAddRow_(sh, row); f.saved_row = sh.getLastRow(); }
       });
       P.saved = keep.length;
       const ph = keep.filter(f => f.cmd).length, mem = keep.length - ph;
@@ -312,8 +312,8 @@ function cueTeachApprove_(id, edits) {
       const sh = cueWorkflowTab_(), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, CUE_WF_TAB_.length).getValues() : [];
       keep.forEach(p => {
         const key = cueName_(p.name), version = rows.filter(r => cueName_(r[1]) === key).reduce((v, r) => Math.max(v, Number(r[2]) || 0), 0) + 1;
-        sh.appendRow([at, p.name, version, 'Cue', 'Approved', p.trigger, cueProcLines_(p.steps), p.flags.map(f => (f.step ? 'Step ' + f.step + ': ' : '') + f.text).join('\n'),
-          p.steps.filter(x => x.who === 'Claude' || x.who === 'ChatGPT').length, '', JSON.stringify(p.steps), id, true].map(cueLiteralCell_));
+        cueAddRow_(sh, [at, p.name, version, 'Cue', 'Approved', p.trigger, cueProcLines_(p.steps), p.flags.map(f => (f.step ? 'Step ' + f.step + ': ' : '') + f.text).join('\n'),
+          p.steps.filter(x => x.who === 'Claude' || x.who === 'ChatGPT').length, '', JSON.stringify(p.steps), id, true]);
         p.version = version;
       });
       P.saved = keep.length;
@@ -346,7 +346,7 @@ function cueTeachClose_(id) {
 function cueTeachTab_() {
   const ss = SpreadsheetApp.openById(cueKey_('CUE_SHEET_ID'));
   let sh = ss.getSheetByName(CUE_MEM_TAB_);
-  if (!sh) { sh = ss.insertSheet(CUE_MEM_TAB_); sh.appendRow(CUE_MEM_HEAD_); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet(CUE_MEM_TAB_); cueAddRow_(sh, CUE_MEM_HEAD_); sh.setFrozenRows(1); }
   return sh;
 }
 
@@ -372,7 +372,7 @@ function cueTeachSeed_() {
     const P = PropertiesService.getScriptProperties();
     if (P.getProperty('CUE_MEMORY_SEEDED') === '1' || !cueProp_('CUE_SHEET_ID', '')) return;
     const sh = cueTeachTab_(), at = new Date(cueNow_());
-    CUE_TEACH_SEED_.forEach(t => sh.appendRow([true, 'rules', t, true, at, 'seed']));
+    CUE_TEACH_SEED_.forEach(t => cueAddRow_(sh, [true, 'rules', t, true, at, 'seed']));
     P.setProperty('CUE_MEMORY_SEEDED', '1');
   } catch (e) { console.warn('Memory seed: ' + e); }
 }
@@ -406,7 +406,7 @@ function cueSkillsSeed_() {
     const have = n > 0 ? sh.getRange(2, 2, n, 1).getValues().map(r => cueName_(r[0])) : [];
     CUE_SKILLS_SEED_.filter(p => have.indexOf(cueName_(p.name)) < 0).forEach(p => {
       const steps = p.steps.map((x, i) => { const k = x.indexOf(': '); return { n: i + 1, who: x.slice(0, k), title: x.slice(k + 2), writes: '', sends: false, readback: false }; });
-      sh.appendRow([at, p.name, 1, 'Chat', 'Approved', p.trigger, cueProcLines_(steps), '', steps.filter(x => x.who === 'Claude' || x.who === 'ChatGPT').length, '', JSON.stringify(steps), 'seed', true]);
+      cueAddRow_(sh, [at, p.name, 1, 'Chat', 'Approved', p.trigger, cueProcLines_(steps), '', steps.filter(x => x.who === 'Claude' || x.who === 'ChatGPT').length, '', JSON.stringify(steps), 'seed', true]);
     });
     P.setProperty('CUE_SKILLS_SEEDED', '1');
   } catch (e) { console.warn('Skills seed: ' + e); }
@@ -420,8 +420,8 @@ function cueLearnNow_(rule, where) {
   const rows = n > 1 ? sh.getRange(2, 1, n - 1, 3).getValues() : [], at = rows.findIndex(r => cueName_(r[2]) === cueName_(text));
   if (at >= 0 && cueStyleOn_(rows[at][0])) return '';
   let row;
-  if (at >= 0) { row = at + 2; sh.getRange(row, 1).setValues([[true]]); }   // switched off before: back on, and asked again
-  else { sh.appendRow([true, 'rules', text, true, new Date(cueNow_()), where || 'chat'].map(cueLiteralCell_)); row = sh.getLastRow(); }
+  if (at >= 0) { row = at + 2; cuePutRows_(sh.getRange(row, 1), [[true]]); }   // switched off before: back on, and asked again
+  else { cueAddRow_(sh, [true, 'rules', text, true, new Date(cueNow_()), where || 'chat']); row = sh.getLastRow(); }
   cueTeachReset_();
   return cueAskOpen_({ type: 'learned', row, text }, 'Learned: "' + text + '" It applies from your next message.', ['keep', 'undo'], where);
 }
@@ -474,7 +474,7 @@ function cueLearnChats(p) {
   const f = cueDriveSave_(Utilities.newBlob(body, 'application/json', 'chats-' + id + '.json'), 'Cue: chats to learn from, binned after reading');
   const s = { id, version: CUE_VERSION_, kind: 'memory', created: d.toISOString(), started: now, text: 'Learn from my ' + chats.length + ' newest ' + source + ' chats',
     files: [], status: 'Working', stage: 'Claude reading', ref: '', teach: { chats_file: f.id, chats: chats.length, source, of: Number(p.total) || chats.length }, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueChat_('Kiko', 'learn from chats (' + chats.length + ' ' + source + ' conversations)', '');
   cueChat_('Cue', 'On it. I started a thread to learn from your chats.', '>' + id);
   cueChat_('Cue', 'Claude is reading ' + chats.length + ' chats, ' + CUE_CHATS_MAX_.batch + ' per call. Nothing is saved until you approve.', id);
@@ -547,15 +547,15 @@ function cueMyRuleSave(o) {
       if (CUE_TEACH_SECRET_RE_.test(text)) throw new Error('That looks like a password or key. Cue does not save those.');
       const n = sh.getLastRow();
       if (n > 1 && sh.getRange(2, 3, n - 1, 1).getValues().some(r => cueName_(r[0]) === cueName_(text))) throw new Error('That rule is already in the list.');
-      sh.appendRow([true, 'rules', cueLiteralCell_(text), true, new Date(cueNow_()), 'Kiko']);
+      cueAddRow_(sh, [true, 'rules', text, true, new Date(cueNow_()), 'Kiko']);
       return;
     }
     if (o.voice != null) {   // the Personality box: one row, made on the first save
       const text = clean(o.voice), n = sh.getLastRow();
       if (text.length < 8) throw new Error('Describe the voice in a few words.');
       const at = n > 1 ? sh.getRange(2, 2, n - 1, 1).getValues().map(r => String(r[0] || '').trim()).lastIndexOf(CUE_VOICE_TOPIC_) : -1;
-      if (at >= 0) sh.getRange(at + 2, 1, 1, 3).setValues([[o.on !== false, CUE_VOICE_TOPIC_, cueLiteralCell_(text)]]);
-      else sh.appendRow([o.on !== false, CUE_VOICE_TOPIC_, cueLiteralCell_(text), false, new Date(cueNow_()), 'Kiko']);
+      if (at >= 0) cuePutRows_(sh.getRange(at + 2, 1, 1, 3), [[o.on !== false, CUE_VOICE_TOPIC_, text]]);
+      else cueAddRow_(sh, [o.on !== false, CUE_VOICE_TOPIC_, text, false, new Date(cueNow_()), 'Kiko']);
       return;
     }
     const row = Number(o.row);
@@ -565,9 +565,9 @@ function cueMyRuleSave(o) {
       const text = clean(o.text);
       if (text.length < 8) throw new Error('Write the rule in a few words.');
       if (CUE_TEACH_SECRET_RE_.test(text)) throw new Error('That looks like a password or key. Cue does not save those.');
-      sh.getRange(row, 3).setValues([[cueLiteralCell_(text)]]);
+      cuePutRows_(sh.getRange(row, 3), [[text]]);
     }
-    if (o.on != null) sh.getRange(row, 1).setValues([[!!o.on]]);
+    if (o.on != null) cuePutRows_(sh.getRange(row, 1), [[!!o.on]]);
   });
   cueTeachReset_();
   return cueMyRules();

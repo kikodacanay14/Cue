@@ -22,7 +22,7 @@ const CUE_RN_MON_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 function cueRnSheet_() {
   const ss = SpreadsheetApp.openById(cueKey_('CUE_SHEET_ID'));
   let sh = ss.getSheetByName(CUE_RN_TAB_);
-  if (!sh) { sh = ss.insertSheet(CUE_RN_TAB_); sh.appendRow(CUE_RN_HEAD_); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet(CUE_RN_TAB_); cueAddRow_(sh, CUE_RN_HEAD_); sh.setFrozenRows(1); }
   return sh;
 }
 function cueRnDone_() {
@@ -36,7 +36,7 @@ function cueRnDone_() {
 function cueRnFetch_() {
   const ss = SpreadsheetApp.openById(cueKey_('CUE_SHEET_ID'));
   let sh = ss.getSheetByName(CUE_RN_LOG_);
-  if (!sh) { sh = ss.insertSheet(CUE_RN_LOG_); sh.appendRow(CUE_RN_LOG_HEAD_); sh.setFrozenRows(1); return []; }
+  if (!sh) { sh = ss.insertSheet(CUE_RN_LOG_); cueAddRow_(sh, CUE_RN_LOG_HEAD_); sh.setFrozenRows(1); return []; }
   const n = sh.getLastRow() - 1;
   if (n < 1) return [];
   return sh.getRange(2, 1, n, 4).getValues().map(r => {
@@ -66,7 +66,7 @@ function cueRnStart_(manual, given) {
   const rn = { day: W.day, post_at: W.post_at, title: 'What\'s new in Canvas and Cue · ' + cueRnDay_(W.day), entries: list, added: [], fixed: [], message: '', track: false };
   const s = { id, version: CUE_VERSION_, kind: 'relnotes', how: manual ? 'chat' : 'daily', created: d.toISOString(), started: now, text: 'Release notes for ' + cueRnDay_(W.day), files: [],
     status: 'Working', stage: 'Writing', ref: '', rn, metrics: { ai_calls: 0, calls: [], canvas: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueChat_('Cue', 'Release notes: ' + list.length + ' release' + (list.length === 1 ? '' : 's') + ' went live since 7:45 PM yesterday. I am writing the notes; nothing is posted until you tap Post.', '>' + id);
   return { request_id: id };
 }
@@ -119,7 +119,7 @@ function cueRnText_(R) {
 function cueRnMark_(s, outcome) {
   const R = s.rn, now = new Date(cueNow_());
   cueLocked_(() => { const sh = cueRnSheet_(), have = cueRnDone_();
-    R.entries.filter(e => !have[e.key]).forEach(e => sh.appendRow([e.key, e.app, e.name, e.at ? new Date(e.at) : '', R.day, s.id, outcome, R.posted || '', now])); });
+    R.entries.filter(e => !have[e.key]).forEach(e => cueAddRow_(sh, [e.key, e.app, e.name, e.at ? new Date(e.at) : '', R.day, s.id, outcome, R.posted || '', now])); });
 }
 
 /** Kiko's tap. edits = { title, message, track } to post (at 8 PM, or now when it is later), { now: true } to post a waiting post at once. */

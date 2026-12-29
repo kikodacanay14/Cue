@@ -73,7 +73,7 @@ function cueTriSaid_(text, ref) {
   else if (hits && hits.length) s.tri.choices = hits.map(p => ({ project_id: p.project_id, name: p.name, account: p.account || '', date: p.date || '' }));
   else if (hits) s.error = 'Canvas has no project called "' + c.project + '". Type the project\'s name or S- id on the card.';
   s.card_at = now;
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   const what = c.type.toLowerCase(), line = s.tri.project_id
     ? 'Here is the ' + what + ' for ' + s.tri.project + '. Check it and tap Approve; nothing is added to Canvas before that.'
     : s.tri.choices.length ? 'Canvas has ' + s.tri.choices.length + ' projects like "' + c.project + '". Pick one on the card, then Approve.' : s.error;

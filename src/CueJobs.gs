@@ -65,7 +65,7 @@ function cueJobLog_(rows) {
   if (!rows.length) return;
   try {
     const sh = cueSheet_('Job Runs');
-    sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    cuePutRows_(sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length), rows);
     cueJobTrim_(sh, rows[0][0]);
   } catch (e) { console.error('Job Runs: ' + e); }
 }

@@ -103,7 +103,7 @@ function cueSetup() {
   if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
   if (!ss) { ss = SpreadsheetApp.create('Cue'); props.setProperty('CUE_SHEET_ID', ss.getId()); }
   Object.keys(CUE_TABS_).forEach(n => { if (CUE_TEAM_TABS_.indexOf(n) < 0 && !ss.getSheetByName(n))   // team tabs live only in BSE AI Team (Codex on PR #376)
-    { const sh = ss.insertSheet(n); sh.appendRow(CUE_TABS_[n]); sh.setFrozenRows(1); } });
+    { const sh = ss.insertSheet(n); cueAddRow_(sh, CUE_TABS_[n]); sh.setFrozenRows(1); } });
   cueTriggers_();
   const missing = ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'ZAD_SECRET', 'CUE_BRIDGE_URL'].filter(k => !props.getProperty(k));
   let acc = null; try { acc = cueAccess_(); } catch (e) { acc = null; }
@@ -155,14 +155,14 @@ function cueTeamBook_() {
   let id = props.getProperty('CUE_TEAM_SHEET_ID');
   if (!id) {
     const ss = SpreadsheetApp.create('BSE AI Team'); id = ss.getId(); props.setProperty('CUE_TEAM_SHEET_ID', id);
-    try { ss.getSheets()[0].setName('Team Requests').appendRow(CUE_TABS_['Team Requests']); ss.getSheets()[0].setFrozenRows(1); } catch (e) { /* the tab is made on first use below */ }
+    try { cueAddRow_(ss.getSheets()[0].setName('Team Requests'), CUE_TABS_['Team Requests']); ss.getSheets()[0].setFrozenRows(1); } catch (e) { /* the tab is made on first use below */ }
   }
   return SpreadsheetApp.openById(id);
 }
 function cueSheet_(tab) {
   if (CUE_TEAM_TABS_.indexOf(tab) >= 0) {
     const ss = cueTeamBook_(); let sh = ss.getSheetByName(tab);
-    if (!sh) { sh = ss.insertSheet(tab); sh.appendRow(CUE_TABS_[tab]); sh.setFrozenRows(1); }
+    if (!sh) { sh = ss.insertSheet(tab); cueAddRow_(sh, CUE_TABS_[tab]); sh.setFrozenRows(1); }
     return sh;
   }
   const id = cueProp_('CUE_SHEET_ID', '');
@@ -170,7 +170,7 @@ function cueSheet_(tab) {
   const ss = SpreadsheetApp.openById(id);
   let sh = ss.getSheetByName(tab);
   // A tab added in a later release is made on first use, so Kiko never has to run cueSetup again (Kiko 22 Oct 02:31Z).
-  if (!sh && CUE_TABS_[tab]) { sh = ss.insertSheet(tab); sh.appendRow(CUE_TABS_[tab]); sh.setFrozenRows(1); }
+  if (!sh && CUE_TABS_[tab]) { sh = ss.insertSheet(tab); cueAddRow_(sh, CUE_TABS_[tab]); sh.setFrozenRows(1); }
   if (!sh) throw new Error('The Cue sheet has no ' + tab + ' tab.');
   return sh;
 }
@@ -197,9 +197,9 @@ function cueSave_(sh, row, s) {
   for (let k = 0; k < CUE_CELLS_; k++) parts.push(j.slice(k * CUE_CELL_, (k + 1) * CUE_CELL_));
   if (j.length > CUE_CELL_ * CUE_CELLS_) throw new Error('This request is too large to store (' + j.length + ' characters).');
   const m = s.metrics || {};
-  sh.getRange(row, 1, 1, CUE_TABS_.Requests.length).setValues([[s.id, new Date(s.created), s.status, s.stage, String(s.text || '').slice(0, 2000),
+  cuePutRows_(sh.getRange(row, 1, 1, CUE_TABS_.Requests.length), [[s.id, new Date(s.created), s.status, s.stage, String(s.text || '').slice(0, 2000),
     m.ai_calls || 0, m.seconds_to_card == null ? '' : m.seconds_to_card, m.seconds_total == null ? '' : m.seconds_total, m.flag || '',
-    new Date(cueNow_())].concat(parts).map(cueLiteralCell_)]);
+    new Date(cueNow_())].concat(parts)]);
 }
 // CUE-NO-REPEAT-2026-11-03 (Kiko 3 Nov 2026: "The redundant messages. You see the message in the thread, you see the message in the main
 // chat, and then after a while, you see it again"; earlier "Remove the duplicates, Do not Flood details that are not necessary"): a Cue
@@ -226,7 +226,7 @@ function cueChatRepeat_(sh, who, text, id) {
 function cueChat_(who, text, id, src) {
   try { const sh = cueSheet_('Chat'), t = String(text).slice(0, 9000); if (cueChatRepeat_(sh, who, t, String(id || ''))) return; } catch (e) { console.warn('Chat repeat check: ' + e); }
   const tag = globalThis.CUE_CHECK_ON_ ? [cueCheckTag_()] : [];
-  try { cueSheet_('Chat').appendRow([new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag).map(cueLiteralCell_)); cueLivePing_(id); } catch (e) { console.error('Chat log: ' + e); }   // CUE-LIVE-2026-12-08: Kiko's open Cue screens show the line at once (CueLive.gs)
+  try { cueAddRow_(cueSheet_('Chat'), [new Date(cueNow_()), who, String(text).slice(0, 9000), id || ''].concat(src ? [tag[0] || '', String(src)] : tag)); cueLivePing_(id); } catch (e) { console.error('Chat log: ' + e); }   // CUE-LIVE-2026-12-08: Kiko's open Cue screens show the line at once (CueLive.gs)
   if (/^>cue-/.test(String(id || ''))) try { cuePlogTask_(String(id).slice(1), text); } catch (e) { console.error('Project log (task): ' + e); }   // CUE-PROJECT-LOG-2026-10-27
 }
 
@@ -327,7 +327,7 @@ function cueSendWith_(text, files, mode, ref, forced, reply, mid) {
   // CUE-PHASED: every new intake runs in four approved phases. Script Property CUE_PHASED=off goes back to the one-card intake.
   if (!sup && cueProp_('CUE_PHASED', 'on') !== 'off') s.phased = true;
   if (reopened) s.ref_by = reopened;
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueSettleReopened_(ref);
   const line = t + (saved.length ? '\n📎 ' + saved.map(f => f.name).join(', ') : '');
   // Kiko 06:53Z: from the main chat, Cue answers there and names the thread it started (like Claude's project chat).
@@ -387,7 +387,7 @@ function cueRecostStart_(t, ref) {
   const s = { id, version: CUE_VERSION_, kind: 'intake', created: d.toISOString(), started: now, text: base.text, ask: t, files: base.files || [],
     status: 'Working', stage: 'Checking Canvas', ref: base.id, as_new: true, recost_of: base.id, item_level: items,
     x: base.x, reqs: base.reqs, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueSettleReopened_(base.id);
   if (!ref) cueChat_('Cue', 'Costing it in the ' + cueTaskName_(base) + ' thread.', '>' + id);
   cueChat_('Kiko', t, id);

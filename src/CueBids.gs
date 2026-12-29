@@ -95,7 +95,7 @@ function cueBidsStart_(text, how, from) {
         cueSave_(sh, x.row, x.s);
       });
     }
-    sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s);
+    cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s);
   });
   const say = 'Nothing is registered, sent or submitted.';
   if (from) cueChat_('Kiko', s.text, from); else if (how !== 'daily') cueChat_('Kiko', s.text, '');
@@ -436,8 +436,8 @@ const CUE_BIDS_TYPES_ = { pdf: 'application/pdf', docx: 'application/vnd.openxml
 function cueBidsDocs_() {
   const ss = SpreadsheetApp.openById(cueProp_('CUE_SHEET_ID', ''));
   let sh = ss.getSheetByName(CUE_BIDS_DOCS_TAB_);
-  if (!sh) { sh = ss.insertSheet(CUE_BIDS_DOCS_TAB_); sh.appendRow(CUE_BIDS_DOCS_HEAD_); sh.setFrozenRows(1); if (sh.hideSheet) sh.hideSheet(); }
-  else { try { if (!sh.getRange(1, CUE_BIDS_DOCS_HEAD_.length).getValue()) sh.getRange(1, 1, 1, CUE_BIDS_DOCS_HEAD_.length).setValues([CUE_BIDS_DOCS_HEAD_]); } catch (e) { /* header only */ } }
+  if (!sh) { sh = ss.insertSheet(CUE_BIDS_DOCS_TAB_); cueAddRow_(sh, CUE_BIDS_DOCS_HEAD_); sh.setFrozenRows(1); if (sh.hideSheet) sh.hideSheet(); }
+  else { try { if (!sh.getRange(1, CUE_BIDS_DOCS_HEAD_.length).getValue()) cuePutRows_(sh.getRange(1, 1, 1, CUE_BIDS_DOCS_HEAD_.length), [CUE_BIDS_DOCS_HEAD_]); } catch (e) { /* header only */ } }
   const n = sh.getLastRow() - 1, by = {};
   (n > 0 ? sh.getRange(2, 1, n, CUE_BIDS_DOCS_HEAD_.length).getValues() : []).forEach((v, i) => {
     let facts = null; try { facts = v[8] ? JSON.parse(v[8]) : null; } catch (e) { facts = null; }
@@ -447,8 +447,8 @@ function cueBidsDocs_() {
 }
 function cueBidsDocPut_(store, rec) {
   const row = [rec.url, rec.key, rec.name, rec.result, rec.code || '', rec.drive || '', rec.opened || '', rec.read || '', rec.facts ? JSON.stringify(rec.facts).slice(0, 4000) : '', rec.tried || ''];
-  if (rec.row) store.sh.getRange(rec.row, 1, 1, row.length).setValues([row.map(cueLiteralCell_)]);
-  else { store.sh.appendRow(row.map(cueLiteralCell_)); rec.row = store.sh.getLastRow(); }
+  if (rec.row) cuePutRows_(store.sh.getRange(rec.row, 1, 1, row.length), [row]);
+  else { cueAddRow_(store.sh, row); rec.row = store.sh.getLastRow(); }
   store.by[rec.url] = rec;
 }
 /** A document on a notice, from its record: opened and saved (and read), or the reason Cue could not open it. */
@@ -850,22 +850,22 @@ function cueBidsWrite_(s) {
     const ss = cueBidsSheet_(), f = ss.getSheetByName(CUE_BIDS_TABS_.findings), lg = ss.getSheetByName(CUE_BIDS_TABS_.log);
     if (!f || !lg) throw new Error('the tabs "' + CUE_BIDS_TABS_.findings + '" and "' + CUE_BIDS_TABS_.log + '" are not in it');
     cueBidsColR_(f);
-    B.items.forEach(it => f.appendRow([day, it.agency, it.reference, it.project, it.status, it.location, it.abc || '', it.budget_note || 'PHP', it.deadline, it.event_date, it.summary || it.scope,
+    B.items.forEach(it => cueAddRow_(f, [day, it.agency, it.reference, it.project, it.status, it.location, it.abc || '', it.budget_note || 'PHP', it.deadline, it.event_date, it.summary || it.scope,
       it.eligibility, it.url, it.documents.map(cueBidsDocLine_).join('; ') || 'No documents listed',
-      [it.amendments && 'Amendments: ' + it.amendments, it.limitations, it.pages && 'From the documents: ' + it.pages].filter(Boolean).join('. ') + ' (Cue bid check, ChatGPT via API)', it.next_action, '', it.posted || ''].map(cueLiteralCell_)));
+      [it.amendments && 'Amendments: ' + it.amendments, it.limitations, it.pages && 'From the documents: ' + it.pages].filter(Boolean).join('. ') + ' (Cue bid check, ChatGPT via API)', it.next_action, '', it.posted || '']));
     const now = cueBidsRows_(s);   // Kiko may have sorted the sheet since the check: find each row again by its key
-    B.updated.forEach(it => { const at = cueBidsMatch_(now, it); if (!at) return; it.row = at.row; f.getRange(it.row, 1, 1, 1).setValues([[day]]); f.getRange(it.row, 9, 1, 1).setValues([[cueLiteralCell_(it.deadline)]]);
-      if (it.tag === 'Cancelled') f.getRange(it.row, 5, 1, 1).setValues([['Cancelled']]);
-      if (it.documents.length) f.getRange(it.row, 14, 1, 1).setValues([[cueLiteralCell_(it.documents.map(cueBidsDocLine_).join('; '))]]);
-      f.getRange(it.row, 15, 1, 1).setValues([['Updated ' + day + ': ' + [it.tag, it.amendments && !/^none/i.test(it.amendments) ? it.amendments : ''].filter(Boolean).join('; ')]]); });
-    B.sources.forEach(x => lg.appendRow([day, x.source, x.url, x.status, x.checked, x.gap + (x.pages ? (x.gap ? '; ' : '') + x.pages + ' listing or sign-in pages seen, no notice opened' : ''), 'Next daily check', ''].map(cueLiteralCell_)));
+    B.updated.forEach(it => { const at = cueBidsMatch_(now, it); if (!at) return; it.row = at.row; cuePutRows_(f.getRange(it.row, 1, 1, 1), [[day]]); cuePutRows_(f.getRange(it.row, 9, 1, 1), [[it.deadline]]);
+      if (it.tag === 'Cancelled') cuePutRows_(f.getRange(it.row, 5, 1, 1), [['Cancelled']]);
+      if (it.documents.length) cuePutRows_(f.getRange(it.row, 14, 1, 1), [[it.documents.map(cueBidsDocLine_).join('; ')]]);
+      cuePutRows_(f.getRange(it.row, 15, 1, 1), [['Updated ' + day + ': ' + [it.tag, it.amendments && !/^none/i.test(it.amendments) ? it.amendments : ''].filter(Boolean).join('; ')]]); });
+    B.sources.forEach(x => cueAddRow_(lg, [day, x.source, x.url, x.status, x.checked, x.gap + (x.pages ? (x.gap ? '; ' : '') + x.pages + ' listing or sign-in pages seen, no notice opened' : ''), 'Next daily check', '']));
     B.written = true;
   } catch (e) { s.notes.push('Not saved to your bid sheet: ' + cueStr_(e.message, 200)); B.written = false; }
 }
 function cueBidsColR_(f) {
   if (f.getMaxColumns && f.getMaxColumns() < 18) f.insertColumnsAfter(f.getMaxColumns(), 18 - f.getMaxColumns());
   const h = f.getRange(1, 18, 1, 1);
-  if (!String(h.getValues()[0][0] || '').trim()) h.setValues([['Bid start date (PHT)']]);
+  if (!String(h.getValues()[0][0] || '').trim()) cuePutRows_(h, [['Bid start date (PHT)']]);
 }
 /** One notice's row(s) in the sheet after Request more details: budget, deadline, summary, documents and bid start date. */
 function cueBidsRowUpdate_(it) {
@@ -873,11 +873,11 @@ function cueBidsRowUpdate_(it) {
     const f = cueBidsSheet_().getSheetByName(CUE_BIDS_TABS_.findings); if (!f) return;
     cueBidsColR_(f);
     cueBidsRows_(null).filter(r => r.key === it.key && cueBidsSameOrg_(r.agency, it.agency)).forEach(r => {
-      if (it.abc) f.getRange(r.row, 7, 1, 1).setValues([[cueLiteralCell_(it.abc)]]);
-      if (it.deadline) f.getRange(r.row, 9, 1, 1).setValues([[cueLiteralCell_(it.deadline)]]);
-      if (it.summary) f.getRange(r.row, 11, 1, 1).setValues([[cueLiteralCell_(it.summary)]]);
-      if (it.documents.length) f.getRange(r.row, 14, 1, 1).setValues([[cueLiteralCell_(it.documents.map(cueBidsDocLine_).join('; '))]]);
-      if (it.posted) f.getRange(r.row, 18, 1, 1).setValues([[cueLiteralCell_(it.posted)]]);
+      if (it.abc) cuePutRows_(f.getRange(r.row, 7, 1, 1), [[it.abc]]);
+      if (it.deadline) cuePutRows_(f.getRange(r.row, 9, 1, 1), [[it.deadline]]);
+      if (it.summary) cuePutRows_(f.getRange(r.row, 11, 1, 1), [[it.summary]]);
+      if (it.documents.length) cuePutRows_(f.getRange(r.row, 14, 1, 1), [[it.documents.map(cueBidsDocLine_).join('; ')]]);
+      if (it.posted) cuePutRows_(f.getRange(r.row, 18, 1, 1), [[it.posted]]);
     });
   } catch (e) { console.warn('Bid sheet update: ' + e); }
 }
@@ -1120,7 +1120,7 @@ function cueBidsMark_(it, val) {
   try {
     const f = cueBidsSheet_().getSheetByName(CUE_BIDS_TABS_.findings), n = f ? f.getLastRow() - 1 : 0;
     const rows = n > 0 ? f.getRange(2, 1, n, 4).getValues() : [], key = it.key || cueBidsKey_(it.reference, it.agency, it.project);
-    rows.forEach((v, i) => { if (cueBidsKey_(v[2], v[1], v[3]) === key && cueBidsSameOrg_(v[1], it.agency)) f.getRange(i + 2, 17, 1, 1).setValues([[val]]); });
+    rows.forEach((v, i) => { if (cueBidsKey_(v[2], v[1], v[3]) === key && cueBidsSameOrg_(v[1], it.agency)) cuePutRows_(f.getRange(i + 2, 17, 1, 1), [[val]]); });
   } catch (e) { console.warn('Bid sheet Intake??: ' + e); }
 }
 
@@ -1235,7 +1235,7 @@ function cueBidsClarifyCancel(id, key) {
 function cueBidsNote_(it, line) {
   try {
     const f = cueBidsSheet_().getSheetByName(CUE_BIDS_TABS_.findings); if (!f) return;
-    cueBidsRows_(null).filter(r => r.key === it.key && cueBidsSameOrg_(r.agency, it.agency)).forEach(r => f.getRange(r.row, 15, 1, 1).setValues([[cueLiteralCell_((r.notes ? r.notes + '. ' : '') + line)]]));
+    cueBidsRows_(null).filter(r => r.key === it.key && cueBidsSameOrg_(r.agency, it.agency)).forEach(r => cuePutRows_(f.getRange(r.row, 15, 1, 1), [[(r.notes ? r.notes + '. ' : '') + line]]));
   } catch (e) { console.warn('Bid sheet note: ' + e); }
 }
 

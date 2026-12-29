@@ -36,7 +36,7 @@ const CUE_ST_SYSTEM_ = 'You build a writing style guide for Kiko, who runs BSE (
 function cueStyleSheet_(make) {
   const ss = SpreadsheetApp.openById(cueProp_('CUE_SHEET_ID', '') || 'none');
   let sh = ss.getSheetByName(CUE_STYLE_TAB_);
-  if (!sh && make) { sh = ss.insertSheet(CUE_STYLE_TAB_); sh.appendRow(CUE_STYLE_HEAD_); sh.setFrozenRows(1); }
+  if (!sh && make) { sh = ss.insertSheet(CUE_STYLE_TAB_); cueAddRow_(sh, CUE_STYLE_HEAD_); sh.setFrozenRows(1); }
   return sh;
 }
 const cueStyleOn_ = v => v === true || /^(true|yes|y|on|1|✓|x)$/i.test(String(v == null ? '' : v).trim());
@@ -96,7 +96,7 @@ function cueStyleStart_(text) {
   const id = 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0');
   const s = { id, version: CUE_VERSION_, kind: 'style', created: d.toISOString(), started: now, text: 'Learn my writing style' + (notes ? ' (with my old style notes)' : ''),
     files: [], status: 'Working', stage: 'Reading sent emails', ref: '', style: { notes }, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   const line = String(text || '').trim(), shown = line.length > 300 ? line.slice(0, 300) + '… (' + line.length + ' characters)' : line;
   cueChat_('Kiko', shown, ''); cueChat_('Cue', 'On it. I started a thread for your writing style.', '>' + id);
   cueChat_('Kiko', shown, id);
@@ -188,9 +188,9 @@ function cueStyleApprove_(id, edits) {
     if (!keep.length) throw new Error('Tick at least one line, or close this.');
     const sh = cueStyleSheet_(true), n = Math.max(0, sh.getLastRow() - 1);
     G.previous = n ? sh.getRange(2, 1, n, 4).getValues().map(r => r.map(v => String(v))) : [];
-    const rows = keep.map(x => [true, x.audience, x.kind, cueLiteralCell_(x.text)]);
+    const rows = keep.map(x => [true, x.audience, x.kind, x.text]);
     while (rows.length < n) rows.push(['', '', '', '']);   // blank out the old guide's leftover rows
-    sh.getRange(2, 1, rows.length, 4).setValues(rows);
+    cuePutRows_(sh.getRange(2, 1, rows.length, 4), rows);
     s.status = 'Done'; s.stage = 'Done'; s.approved_at = new Date(cueNow_()).toISOString(); s.ready_at = cueNow_();
     cueMetrics_(s); cueSave_(L.sh, L.row, s);
     const line = 'Saved ' + keep.length + ' lines to the Style tab in your Cue sheet. RFQs, requotes and follow-ups now use them. Edit or switch off any line there.';

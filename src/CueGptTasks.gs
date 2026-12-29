@@ -165,7 +165,7 @@ function cueGtStart_(key, text, how) {
   const title = D.title + ' ' + day.slice(5).replace('-', '/');
   const s = { id, version: CUE_VERSION_, kind: 'gtask', how: how || 'chat', created: d.toISOString(), started: cueNow_(), text: cueStr_(text || 'Run ' + D.title.toLowerCase(), 2000), files: [],
     status: 'Working', stage: 'Reading records', ref: '', gt: { key, title, day, acted: {} }, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   if (how !== 'scheduled') cueChat_('Kiko', s.text, '');
   cueChat_('Cue', (how === 'scheduled' ? D.when + ': ' : '') + 'Started "' + D.title + '" in its own thread. ChatGPT runs it; nothing is sent or changed.', '>' + id);
   return { request_id: id, task: '' };
@@ -498,8 +498,8 @@ function cueGtSeen_(key) {
 function cueGtSeenAdd_(s, list) {
   if (!list.length) return;
   try { const ss = SpreadsheetApp.openById(cueProp_('CUE_SHEET_ID', '')); let sh = ss.getSheetByName(CUE_GT_SEEN_TAB_);
-    if (!sh) { sh = ss.insertSheet(CUE_GT_SEEN_TAB_); sh.appendRow(['Shown', 'Task', 'Finding', 'Title', 'Company', 'Request']); sh.setFrozenRows(1); }
-    list.forEach(f => sh.appendRow([new Date(cueNow_()), s.gt.key, f.id, f.title, f.company, s.id].map(cueLiteralCell_))); }
+    if (!sh) { sh = ss.insertSheet(CUE_GT_SEEN_TAB_); cueAddRow_(sh, ['Shown', 'Task', 'Finding', 'Title', 'Company', 'Request']); sh.setFrozenRows(1); }
+    list.forEach(f => cueAddRow_(sh, [new Date(cueNow_()), s.gt.key, f.id, f.title, f.company, s.id])); }
   catch (e) { s.notes.push('The "' + CUE_GT_SEEN_TAB_ + '" tab could not be written, so these may show again: ' + cueStr_(e.message, 160)); }
 }
 

@@ -52,7 +52,7 @@ function cueRules_() {
 function cueRulesSheet_() {
   const ss = SpreadsheetApp.openById(cueProp_('CUE_SHEET_ID', ''));
   let sh = ss.getSheetByName('Rules');
-  if (!sh) { sh = ss.insertSheet('Rules'); sh.appendRow(CUE_TABS_.Rules); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet('Rules'); cueAddRow_(sh, CUE_TABS_.Rules); sh.setFrozenRows(1); }
   return sh;
 }
 /** The rule a kind runs on: its saved rule when it has one, else its own registration. */
@@ -91,7 +91,7 @@ function cueRulesSave(changes) {
     const sh = cueRulesSheet_(), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, 2).getValues() : [], now = new Date(cueNow_());
     Object.keys(put).forEach(k => {
       const i = rows.findIndex(r => String(r[0]) === k), was = i >= 0 ? rows[i][1] : '';
-      if (i >= 0) sh.getRange(i + 2, 1, 1, 4).setValues([[k, put[k], now, was]]); else { sh.appendRow([k, put[k], now, was]); rows.push([k, put[k]]); }
+      if (i >= 0) cuePutRows_(sh.getRange(i + 2, 1, 1, 4), [[k, put[k], now, was]]); else { cueAddRow_(sh, [k, put[k], now, was]); rows.push([k, put[k]]); }
     });
   });
   if ('general.build' in put) cueSweepTrigger_(put['general.build']);
@@ -136,7 +136,7 @@ cueKind_({ kind: 'tasks', label: 'Your tasks due', every: 1, max: 0, sendAllowed
 function cueChaseSheet_() {
   const ss = SpreadsheetApp.openById(cueProp_('CUE_SHEET_ID', ''));
   let sh = ss.getSheetByName('Chase log');
-  if (!sh) { sh = ss.insertSheet('Chase log'); sh.appendRow(CUE_TABS_['Chase log']); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet('Chase log'); cueAddRow_(sh, CUE_TABS_['Chase log']); sh.setFrozenRows(1); }
   return sh;
 }
 /** { key: { row, kind, project, who, last, times, next, muted, note } } */
@@ -155,9 +155,9 @@ function cueChaseWrite_(log, it, patch) {
   if (globalThis.CUE_CHECK_ON_) return Object.assign({}, log[it.key] || {}, patch);   // CUE-CLOUD-CHECK: a check never changes the Chase log
   const sh = cueChaseSheet_(), was = log[it.key] || { kind: it.kind, project: it.project || '', who: it.who || '', last: '', times: 0, next: '', muted: false, note: '' };
   const x = Object.assign({}, was, patch);
-  const row = [it.key, x.kind, x.project, x.who, x.last, x.times, x.next, !!x.muted, String(x.note || '').slice(0, 500)].map(cueLiteralCell_);
-  if (was.row) sh.getRange(was.row, 1, 1, row.length).setValues([row]);
-  else { sh.appendRow(row); x.row = sh.getLastRow(); }
+  const row = [it.key, x.kind, x.project, x.who, x.last, x.times, x.next, !!x.muted, String(x.note || '').slice(0, 500)];
+  if (was.row) cuePutRows_(sh.getRange(was.row, 1, 1, row.length), [row]);
+  else { cueAddRow_(sh, row); x.row = sh.getLastRow(); }
   log[it.key] = x;
   return x;
 }
@@ -193,7 +193,7 @@ function cueSweepStart_(how) {
       let x = null; try { x = JSON.parse(r.slice(10, 10 + CUE_CELLS_).join('')); } catch (e) { return; }
       if (x.kind === 'sweep' && x.day !== ph.day) { x.status = 'Closed'; x.closed_from = 'Needs you'; x.superseded = id; x.archived = true; x.archived_by = 'carry'; cueSave_(sh, i + 2, x); }   // ACC-2: archived too (assumption 11)
     });
-    sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s);
+    cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s);
   });
   return cueRunLeased_(id);
 }

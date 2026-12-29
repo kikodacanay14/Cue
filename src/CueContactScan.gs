@@ -83,7 +83,7 @@ function cueCsStart_(text, home) {
   want.forEach(w => { const m = byId[w.id], x = people[w.i]; if (!m || x.sig.length) return;   // the newest email with a signature wins
     const sig = cueCsSig_(cueStyleBody_(m.payload), own); if (sig.length) { x.sig = sig; x.date = m.internalDate ? cueMnlDay_(Number(m.internalDate)) : ''; } });
   const asked = people.filter(x => x.sig.length);
-  const stamp = new Date(cueNow_()), mark = list => { if (list.length) cueLocked_(() => list.forEach(x => log.appendRow([x.email, stamp, x.proposed || '', s.id]))); };
+  const stamp = new Date(cueNow_()), mark = list => { if (list.length) cueLocked_(() => list.forEach(x => cueAddRow_(log, [x.email, stamp, x.proposed || '', s.id]))); };
   if (!asked.length) { mark(people); return sayN('Checked ' + people.length + ' contacts with blank cells. None of their emails in the last ' + CUE_CS_.years + ' years has a signature to read. Nothing to fill.'); }
   // 3. One Claude call, signature lines and blank cells only.
   const user = asked.map((x, j) => 'P' + (j + 1) + ' (' + x.email + ') blank: ' + x.blanks.join(', ') + '\n' + x.sig.map(l => '  ' + l).join('\n')).join('\n\n');
