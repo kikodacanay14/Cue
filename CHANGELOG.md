@@ -1,5 +1,38 @@
 # Changelog
 
+## Cue: release package for CUE-PERSONAL-EXP-DOT-261223 (not deployed)
+
+Packages the two blocks below (Cue PR 570 and PR 571 at 4632285) as one release on main 2c5e4e6. BSE QA Support passed PR 571 at
+4632285 (it holds PR 570) merged with main 2c5e4e6, 30 December 2026, 12:24 AM Manila: 41 of 41 checks, 1,194 tests. Fix by BSE
+Senior Developer; packaged by BSE Dev Ops Cue. The version numbers 1.28.119 and 1.28.120 below were set before BSE-M-1388 also
+used 1.28.119; the Release Manager sets the final number.
+- Before release: UI UX Manager's pass, because the chat page changes how it behaves (QA's note).
+- Not tested: live, a real Google Drive, a real phone, two browser tabs at once.
+- Undo: Deploy Cue rollback to the version live before this release (Version 338 today, per CanvasWorkspace live.json), or revert
+  this release's merge on main and deploy again.
+
+## Cue 1.28.120: Batch files stay in the page until "done" (not deployed)
+
+Senior review of PR #570 (Dec 23 2026, Manila; ticket CUE-PERSONAL-EXP-DOT-261223) found four ways a personal receipt still reached Kiko's
+Drive or a task: an open batch, a Reply, a thread, and a trash step that could hit a file a saved task uses.
+- "More coming" uploads nothing. The page keeps the files; Cue holds only each one's name and size. They upload at "done", unless the
+  words are personal. After a page reload Cue says which files are gone, sends nothing and gives the text back.
+- A personal message with files is refused first, also with Reply, in a thread and while an intake card waits there. Nothing is uploaded.
+- A batch with personal and business files: nothing is uploaded or trashed. Files not called personal go back in the box to send again.
+- Trash: only one file, uploaded by Cue in the last day, that no saved task uses. In every other case the reply names the file.
+- If an upload fails at "done", the text and all files go back in the box; a second try uploads only what is missing.
+Tests: 12 new (PB1 to PB12, test/features/18-personal-page.js), PO6 and PO7 updated. Undo: revert this commit; PR #570 stays.
+
+## Cue 1.28.119: A personal receipt stays out of Drive (not deployed)
+
+QA found on PR #559 (Dec 23 2026, 3:14 AM Manila): with a receipt attached, the page put the file in Kiko's own Drive ("Cue uploads")
+first, and Cue then answered "Cue saved nothing". Kiko's rule: only Dot saves his personal records.
+- Main chat, also with "more coming": the page no longer uploads the file of a personal message. Cue sends Kiko to Dot; nothing is saved.
+- Files already uploaded before the personal words were known (a batch, a message in a thread) go to the Drive trash, and the reply says
+  so. If one cannot be removed, the reply names it. Only files Cue itself uploaded are touched.
+- Cue's chat instructions no longer say that Cue records personal expenses.
+Tests: 4 new (PO4 to PO7, test/features/18-personal-off.js), run through the page's own send code. Undo: revert this commit; PR #559 stays.
+
 ## Cue: saved text stays text in Routing examples, Schedule, and Closed (not deployed)
 
 ISS-CUE-CELL-TEXT-261223, P2 bug found in BSE Senior Developer review, filed 23 December 2026; routed by Service Delivery Triage 29 December 2026. Fix candidate by DSH Dev Ops - Canvas and Cue, 29 December 2026.
