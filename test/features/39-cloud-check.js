@@ -31,7 +31,7 @@ test('CK3 only the page\'s task functions run; settings, keys and schedules neve
   const t = checkBox(); const mine = t.ctx.cueSend('generate FSAs for ' + CHECK_PID, [], '').request_id;   // Kiko's own task, before the check
   ['cueSettings', 'cueFixAccess', 'cueRelayKeys', 'cueSetup', 'cueResume', 'eval'].forEach(fn => assert.ok(/is not part of a check/.test(t.call(fn).error), fn));
   const id = t.call('cueSend', 'generate FSAs for ' + CHECK_PID, [], '').result.request_id;
-  let st = t.call('cueState').result; deq(st.requests.map(r => r.id), [id]); assert.ok(st.chat.length && st.chat.every(c => c.request_id.replace('>', '') === id || c.request_id === ''), JSON.stringify(st.chat));
+  let st = t.call('cueState').result; deq(st.requests.map(r => r.id), [id]); assert.ok(st.chat.length && st.chat.every(c => c.request_id.replace(/>/g, '') === id || c.request_id === ''), JSON.stringify(st.chat));
   assert.ok(t.tabs.Chat.rows.filter(r => r[3] === id).every(r => r[4] === vm.runInContext('cueCheckTag_()', t.ctx)), 'check lines are tagged');
   t.ctx.CUE_CHECK_ON_ = false; st = t.ctx.cueState();
   deq(st.requests.map(r => r.id), [mine]); assert.ok(!st.chat.some(c => c.request_id === id), 'Kiko\'s page never shows the check');

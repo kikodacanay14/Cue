@@ -36,7 +36,7 @@ test('AUR2 an update with rows is one short card; the panel is shut until tapped
   assert.ok(!/class="facts"/.test(shut) && !/class="agdp"/.test(shut) && !/data-act="agd-read"/.test(shut), 'short card: no facts table, no panel, no buttons');
   ctx.agdRows[v.id] = 1; const open = ctx.agdUpdHtml(v);
   assert.ok(/<aside class="agdp"/.test(open) && /aria-label="Pandamart Likha · 3 requirements"/.test(open));
-  const heads = (open.match(/<th[^>]*>[^<]*<\/th>/g) || []).map(x => x.replace(/<[^>]+>/g, ''));
+  const heads = [...open.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1]);
   assert.deepStrictEqual(heads, ['#', 'Requirement', 'Execution', 'Qty', 'Occurrence (days)']);   // AGENT-CARD1-LAYOUT-2026-11-18
   assert.ok(!/Status|Handed to|Kind|Fabrication/.test(open), 'Kiko removed Status, Handed to and Kind');
   const order = (open.match(/class="rid">REQ26-11083-\d\d/g) || []).map(x => x.slice(12));   // AGENT-ROW-PICTURES-2026-11-18: rows also carry the ID in data-row

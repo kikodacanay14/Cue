@@ -496,8 +496,8 @@ test('MS21 Canvas down: the crew still get the "not sure" reply, as before', () 
 test('MS22 instant taps (Kiko 5 Nov 12:00Z "Yes, ship it"): the relay keeps Cue\'s exact words, gets the token and linked crew when they change, and Cue does not answer a tap twice', () => {
   const R = fs.readFileSync(path.join(__dirname, '..', 'relay', 'messenger-worker.js'), 'utf8');
   const SAY = vm.runInContext('CUE_MSGR_SAY_', msgrBox().ctx);
-  assert.ok(R.includes("TRI_CREW: '" + SAY.crew.replace(/'/g, "\\'") + "'"), 'crew words match');
-  assert.ok(R.includes("TRI_CLIENT: '" + SAY.help.replace(/'/g, "\\'") + "'"), 'client words match');
+  assert.ok(R.includes("TRI_CREW: '" + SAY.crew.replace(/[\\']/g, '\\$&') + "'"), 'crew words match');
+  assert.ok(R.includes("TRI_CLIENT: '" + SAY.help.replace(/[\\']/g, '\\$&') + "'"), 'client words match');
   const { t, door, sent, box } = msgrSandbox();
   door(msgrIn('1001', { ref: 'sealed.ref' }));
   deq(box.synced[0], { token: 'page-token', linked: [] });

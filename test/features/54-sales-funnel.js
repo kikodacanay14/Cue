@@ -133,7 +133,7 @@ test('FN6 the 3 checks kept from the pipeline review (Kiko 1 Nov: "add the 3 mis
     { kind: 'deal', id: 'D-3', name: 'Ayala Launch', client: 'Ayala', step: 'Inquiry', date: '', email: '', contact: '', priced: true },
     { kind: 'project', id: 'S-4', name: 'Won Gala', client: 'Acme', step: 'Won', date: '2026-10-25', email: 'x@acme.example' }] });
   const gm = req => {
-    const u = req.url; if (u.indexOf('gmail.googleapis.com') < 0) return null;
+    const u = req.url; if (!atHost(u, 'gmail.googleapis.com')) return null;
     if (/\/messages\?/.test(u)) return resp(200, { messages: /globe/.test(decodeURIComponent(u)) ? [{ id: 'g1' }] : /shell/.test(decodeURIComponent(u)) ? [{ id: 's1' }] : [] });
     if (/\/messages\/g1/.test(u)) return resp(200, { id: 'g1', internalDate: String(Date.parse('2026-10-16T02:00:00Z')), labelIds: ['INBOX'], payload: { headers: [{ name: 'From', value: 'Ana <ana@globe.example>' }, { name: 'Subject', value: 'Re: CE' }] } });
     if (/\/messages\/s1/.test(u)) return resp(200, { id: 's1', internalDate: String(Date.parse('2026-10-20T02:00:00Z')), labelIds: ['SENT'], payload: { headers: [{ name: 'From', value: 'kiko@example.com' }, { name: 'Subject', value: 'Quote' }] } });

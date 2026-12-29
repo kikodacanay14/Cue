@@ -32,7 +32,7 @@ test('ACK2 Admin check: one row per check with Missing and OK; a row opens to it
   const v = ackView(ackAdmin), ctx = ackGrab(), shut = ctx.agdUpdHtml(v);
   assert.ok(/Agent update · Admin check/.test(shut) && /Admin check · Kings Day/.test(shut) && /class="tag warn">2 missing/.test(shut));
   assert.ok(/2 items are missing something\. Open a row for the details\. Nothing was sent\./.test(shut));
-  const heads = (shut.match(/<th>[^<]*<\/th>/g) || []).map(x => x.replace(/<[^>]+>/g, ''));
+  const heads = [...shut.matchAll(/<th>([^<]*)<\/th>/g)].map(m => m[1]);
   assert.deepStrictEqual(heads, ['Check', 'Missing', 'OK']);
   assert.ok(/<td>FSAs not signed<\/td><td class="c">1<\/td><td class="c">59<\/td>/.test(shut) && /<td>Suppliers not accredited<\/td><td class="c">0<\/td><td class="c">11<\/td>/.test(shut));
   assert.ok(!/class="agdet"/.test(shut) && /data-act="agd-read"/.test(shut) && /data-act="agd-reply"/.test(shut));

@@ -29,7 +29,7 @@ function cnBox(o = {}) {
   const enc = s => Buffer.from(s, 'utf8').toString('base64url');
   const web = req => {
     const u = req.url;
-    if (u.indexOf('gmail.googleapis.com') >= 0) {
+    if (atHost(u, 'gmail.googleapis.com')) {
       const log = t.log; if (u.indexOf('/messages?') >= 0) { const q = decodeURIComponent(u.split('q=')[1].split('&')[0]); (log.cnQ = log.cnQ || []).push(q);
         if (/from:/.test(q)) { const who = q.match(/from:(\S+)/)[1]; return resp(200, { messages: (CN_SIG[who] || []).map(m => ({ id: m.id, threadId: m.id })) }); }
         if (o.listFail) return resp(500, {});
@@ -41,7 +41,7 @@ function cnBox(o = {}) {
       const s = [].concat(...Object.values(CN_SIG)).find(x => x.id === id);
       return s ? resp(200, { id, threadId: id, payload: { mimeType: 'multipart/alternative', parts: [{ mimeType: 'text/plain', body: { data: enc(s.body) } }] } }) : resp(404, {});
     }
-    if (u.indexOf('script.google.com') >= 0) { const body = JSON.parse(req.payload), log = t.log;
+    if (atHost(u, 'script.google.com')) { const body = JSON.parse(req.payload), log = t.log;
       if (body.action === 'contact_new_check') { (log.cnCheck = log.cnCheck || []).push(body.args); return resp(200, { ok: true, status: 'Completed', result: cnCanvas(body.args.people) }); }
       if (body.action === 'contact_add') { const pl = (log.plans_ || {})[body.task_id], cmds = pl ? JSON.parse(pl).commands : null;
         if (!cmds) return resp(200, { ok: false, status: 'Rejected', error: 'no claimed plan for this task' });

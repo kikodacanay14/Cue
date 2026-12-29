@@ -7,7 +7,7 @@ const MT_LIST = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'mes
 const MT_RENDER = { key: 'C6 Cost estimate ready', code: 'C6', who: 'C', channel: 'Email', subject: 'Your event starts taking shape | {{event}}',
   text: 'Hi {{first_name}},\n\nTake a look at your estimate: {{ce_url}}', html: '<div><img src="cid:mtbanner" width="600"><p>Hi {{first_name}},</p><p><a href="{{ce_url}}">Take a look</a></p></div>',
   banner: 'iVBORw0KGgo=', rev: '1762150000000', missing: ['first_name', 'ce_url', 'event'] };
-const mtBox = (o = {}) => sandbox({ web: req => o.fail && req.url.indexOf('script.google.com') >= 0 ? resp(200, { ok: false, status: 'Blocked', error: o.fail }) : null, bridgeFn: b => {
+const mtBox = (o = {}) => sandbox({ web: req => o.fail && atHost(req.url, 'script.google.com') ? resp(200, { ok: false, status: 'Blocked', error: o.fail }) : null, bridgeFn: b => {
   if (b.action === 'message_templates') return JSON.parse(JSON.stringify(o.list || MT_LIST));
   if (b.action === 'message_render') return Object.assign({}, MT_RENDER, { key: b.args.key }, o.render || {});
   if (b.action === 'message_template_save') return o.save || { ok: true, rev: '1762160000000', readBack: '' };

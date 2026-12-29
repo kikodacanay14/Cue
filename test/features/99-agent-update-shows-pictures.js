@@ -37,7 +37,7 @@ test('AUP2 the panel keeps the table; a row opens to show its details left and p
   // AGENT-CARD1-LAYOUT-2026-11-18 (Kiko 18 Nov 2026 04:39:37Z, 05:27:45Z; card 1 approved 05:32:00Z): no Images column, no page badge.
   const v = aupView({ file_id: aupId + 'BR', name: 'S-31753672PA client brief.pdf', pages: 14 }), { ctx } = aupGrab();
   ctx.agdRows[v.id] = 'all'; const shut = ctx.agdUpdHtml(v);
-  const heads = (shut.match(/<th[^>]*>[^<]*<\/th>/g) || []).map(x => x.replace(/<[^>]+>/g, ''));
+  const heads = [...shut.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1]);
   assert.deepStrictEqual(heads, ['#', 'Requirement', 'Execution', 'Qty', 'Occurrence (days)'], 'the approved card 1 columns');
   assert.ok(/<tr[^>]*data-act="agd-row"[^>]*data-row="REQ26-11083-04"[^>]*tabindex="0"[^>]*aria-expanded="false"/.test(shut), shut);
   assert.ok(!/class="agdet"/.test(shut), 'no row is open until tapped');

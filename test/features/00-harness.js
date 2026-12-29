@@ -23,6 +23,9 @@ function sheetMock() {
       setValues: v => v.forEach((vals, i) => { while (rows.length < r + i) rows.push([]); vals.forEach((x, j) => { rows[r - 1 + i][c - 1 + j] = stored(x); }); }) }) };
 }
 const Utilities_blob_ = buf => ({ getBytes: () => Array.from(buf).map(b => (b > 127 ? b - 256 : b)), getContentType: () => '', getName: () => '', getDataAsString: () => Buffer.from(buf).toString('utf8') });
+// True only when the address is really on one of these hosts: a mock must not answer for a look-alike such as x.example/?api.openai.com.
+const NodeURL = require('url').URL;   // `URL` is the test bridge address in this file
+const atHost = (u, ...hosts) => NodeURL.canParse(u) && hosts.includes(new NodeURL(u).hostname);
 const resp = (code, obj) => ({ getResponseCode: () => code, getContentText: () => (typeof obj === 'string' ? obj : JSON.stringify(obj)) });
 const gptOk = data => resp(200, { status: 'completed', model: 'gpt-5-mini', usage: { input_tokens: 900, output_tokens: 300 },
   output: [{ type: 'web_search_call' }, { type: 'message', content: [{ type: 'output_text', text: JSON.stringify(data) }] }] });
@@ -153,11 +156,11 @@ function sandbox(o = {}) {
     }
     // CUE-CLAUDE-BRAIN-2026-10-30: the chat agent (CueAgent.gs). o.agent(body, n) answers round n; without it the agent is not
     // reachable, so the chat falls back to the one form call these older tests check (GPT, or Claude in tutor mode).
-    if (u.indexOf('api.anthropic.com') >= 0 && body && (body.tools || []).some(x => x.name === 'answer')) {
+    if (atHost(u, 'api.anthropic.com') && body && (body.tools || []).some(x => x.name === 'answer')) {
       (log.agent = log.agent || []).push(body);
       return o.agent ? o.agent(body, log.agent.length) : resp(400, { type: 'error', error: { type: 'invalid_request_error', message: 'agent not mocked in this test' } });
     }
-    if (u.indexOf('api.openai.com') >= 0) {
+    if (atHost(u, 'api.openai.com')) {
       const n = body.text.format.name; log.gpt.push(body);
       if ((o.fail || {})[n]) return o.fail[n]();
       if ((o.gpt || {})[n]) { const g = o.gpt[n]; if (!Array.isArray(g)) return gptOk(g); log.gptN = log.gptN || {}; log.gptN[n] = (log.gptN[n] || 0) + 1; return gptOk(g[Math.min(log.gptN[n], g.length) - 1]); }
@@ -188,40 +191,40 @@ function sandbox(o = {}) {
       if (n === 'lookup') return gptOk(o.lookup || { found: [] });
       return gptOk(n === 'intake' ? (o.read || READ) : n === 'research' ? (o.research || RESEARCH) : o.rfqs || RFQS);
     }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You are Cue, the personal assistant/.test(body.system)) { log.claude.push(body); log.plans = (log.plans || 0) + 1;   // tutor mode's plan call
+    if (atHost(u, 'api.anthropic.com') && /^You are Cue, the personal assistant/.test(body.system)) { log.claude.push(body); log.plans = (log.plans || 0) + 1;   // tutor mode's plan call
       const g = o.plan || o.talk || { reply: 'Doing well! Ready when you are.', looks_like_inquiry: false };
       return claudeOk(Array.isArray(g) ? g[Math.min(log.plans, g.length) - 1] : g); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You rewrite one help answer/.test(body.system)) { log.claude.push(body); return claudeOk(o.rephrase || { reply: 'Hi! Mag-sign in ka po sa crew site, tapos open To sign.' }); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You turn one event inquiry/.test(body.system)) { log.claude.push(body); log.breaks = (log.breaks || 0) + 1;
+    if (atHost(u, 'api.anthropic.com') && /^You rewrite one help answer/.test(body.system)) { log.claude.push(body); return claudeOk(o.rephrase || { reply: 'Hi! Mag-sign in ka po sa crew site, tapos open To sign.' }); }
+    if (atHost(u, 'api.anthropic.com') && /^You turn one event inquiry/.test(body.system)) { log.claude.push(body); log.breaks = (log.breaks || 0) + 1;
       if ((o.fail || {}).breakdown) return o.fail.breakdown();
       return claudeOk(Array.isArray(o.breakdown) ? o.breakdown[Math.min(log.breaks, o.breakdown.length) - 1] : (o.breakdown || BREAKDOWN)); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You read conversations Kiko had/.test(body.system)) { log.claude.push(body); log.chatBatches = (log.chatBatches || 0) + 1;
+    if (atHost(u, 'api.anthropic.com') && /^You read conversations Kiko had/.test(body.system)) { log.claude.push(body); log.chatBatches = (log.chatBatches || 0) + 1;
       return (o.fail || {}).chats && (log.chatBatches === 2 || log.chatBatches === 4) ? o.fail.chats() : claudeOk(o.chatsOut || CHATS_OUT); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You turn a list Kiko pasted/.test(body.system)) { log.claude.push(body); return (o.fail || {}).memory ? o.fail.memory() : claudeOk(o.memory || MEMORY); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You turn Kiko's ChatGPT custom instructions/.test(body.system)) { log.claude.push(body); return claudeOk(o.process || PROCESS); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You build a writing style guide/.test(body.system)) { log.claude.push(body); return (o.fail || {}).style ? o.fail.style() : claudeOk(o.style || STYLE); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You are a role chat in Kiko's team inbox/.test(body.system)) { log.claude.push(body);   // team inbox role chats (CueInboxRoles.gs)
+    if (atHost(u, 'api.anthropic.com') && /^You turn a list Kiko pasted/.test(body.system)) { log.claude.push(body); return (o.fail || {}).memory ? o.fail.memory() : claudeOk(o.memory || MEMORY); }
+    if (atHost(u, 'api.anthropic.com') && /^You turn Kiko's ChatGPT custom instructions/.test(body.system)) { log.claude.push(body); return claudeOk(o.process || PROCESS); }
+    if (atHost(u, 'api.anthropic.com') && /^You build a writing style guide/.test(body.system)) { log.claude.push(body); return (o.fail || {}).style ? o.fail.style() : claudeOk(o.style || STYLE); }
+    if (atHost(u, 'api.anthropic.com') && /^You are a role chat in Kiko's team inbox/.test(body.system)) { log.claude.push(body);   // team inbox role chats (CueInboxRoles.gs)
       if (body.output_config.format.schema.properties.note) return claudeOk(typeof o.teamDaily === 'function' ? o.teamDaily(body) : o.teamDaily || { note: 'All fine.', requests: [] });   // team daily jobs (CueInboxTeam.gs)
       const want = body.output_config.format.schema.properties.decision ? 'inboxDecide' : 'inboxReply';
       if ((o.fail || {})[want]) return o.fail[want]();
       const v = o[want]; return claudeOk(typeof v === 'function' ? v(body) : v || (want === 'inboxDecide' ? { decision: 'Approve', reason: 'Clear and safe.' } : { reply: 'Claude answer.' })); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You write the daily release notes/.test(body.system)) { log.claude.push(body); return (o.fail || {}).relnotes ? o.fail.relnotes() : claudeOk(o.relnotes || RN_OUT); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You review an event project/.test(body.system)) { log.claude.push(body); return (o.fail || {}).review ? o.fail.review() : claudeOk(o.review || REVIEW); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You sort emails for Kiko/.test(body.system)) { log.claude.push(body); log.nmSorts = (log.nmSorts || 0) + 1;   // New mail (CueNewMail.gs)
+    if (atHost(u, 'api.anthropic.com') && /^You write the daily release notes/.test(body.system)) { log.claude.push(body); return (o.fail || {}).relnotes ? o.fail.relnotes() : claudeOk(o.relnotes || RN_OUT); }
+    if (atHost(u, 'api.anthropic.com') && /^You review an event project/.test(body.system)) { log.claude.push(body); return (o.fail || {}).review ? o.fail.review() : claudeOk(o.review || REVIEW); }
+    if (atHost(u, 'api.anthropic.com') && /^You sort emails for Kiko/.test(body.system)) { log.claude.push(body); log.nmSorts = (log.nmSorts || 0) + 1;   // New mail (CueNewMail.gs)
       return (o.fail || {}).nmSort ? o.fail.nmSort() : claudeOk(typeof o.nmSort === 'function' ? o.nmSort(body) : o.nmSort || { items: [] }); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You read one email for Kiko/.test(body.system)) { log.claude.push(body); log.mcReads = (log.mcReads || 0) + 1;   // ACC-6 email read
+    if (atHost(u, 'api.anthropic.com') && /^You read one email for Kiko/.test(body.system)) { log.claude.push(body); log.mcReads = (log.mcReads || 0) + 1;   // ACC-6 email read
       return claudeOk(typeof o.mcRead === 'function' ? o.mcRead(body) : o.mcRead || { want: 'They want a quote.', history: 'Nothing earlier.', next: 'Reply with a quote date.' }); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /^You read email signature lines/.test(body.system)) { log.claude.push(body); return claudeOk(o.csAi || CS_AI); }   // old-email contact scan
-    if (u.indexOf('api.anthropic.com') >= 0 && /one change to a Canvas sheet row/.test(body.system)) { log.claude.push(body); return claudeOk(o.edit || ED_PLAN); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /finance admin/.test(body.system)) { log.claude.push(body); return claudeOk(o.xplan || XPLAN); }
-    if (u.indexOf('api.anthropic.com') >= 0 && /Supplier Database/.test(body.system)) { log.claude.push(body); return claudeOk(o.supFit || SUP_FIT); }
-    if (u.indexOf('api.anthropic.com') >= 0 && body.output_config.format.schema.required.indexOf('ranking') >= 0) {
+    if (atHost(u, 'api.anthropic.com') && /^You read email signature lines/.test(body.system)) { log.claude.push(body); return claudeOk(o.csAi || CS_AI); }   // old-email contact scan
+    if (atHost(u, 'api.anthropic.com') && /one change to a Canvas sheet row/.test(body.system)) { log.claude.push(body); return claudeOk(o.edit || ED_PLAN); }
+    if (atHost(u, 'api.anthropic.com') && /finance admin/.test(body.system)) { log.claude.push(body); return claudeOk(o.xplan || XPLAN); }
+    if (atHost(u, 'api.anthropic.com') && /Supplier Database/.test(body.system)) { log.claude.push(body); return claudeOk(o.supFit || SUP_FIT); }
+    if (atHost(u, 'api.anthropic.com') && body.output_config.format.schema.required.indexOf('ranking') >= 0) {
       log.claude.push(body); return (o.fail || {}).compare ? o.fail.compare() : claudeOk(o.compare || VCOMPARE); }
-    if (u.indexOf('api.anthropic.com') >= 0) { log.claude.push(body);
+    if (atHost(u, 'api.anthropic.com')) { log.claude.push(body);
       if (body.output_config.format.schema.properties.not_money) { const f = Array.isArray(o.fin) ? o.fin[Math.min(log.claude.filter(b => b.output_config.format.schema.properties.not_money).length, o.fin.length) - 1] : o.fin;
         return (o.fail || {}).fin ? o.fail.fin() : claudeOk(f || FIN_ANSWER); }
       return (o.fail || {}).cost ? o.fail.cost() : claudeOk(o.cost || COST); }
-    if (u.indexOf('script.google.com') >= 0) {
+    if (atHost(u, 'script.google.com')) {
       const sig = u.split('?sig=')[1], want = crypto.createHmac('sha256', SECRET).update(String(body.ts) + '.' + req.payload).digest('hex');
       assert.strictEqual(sig, want, 'bridge signature'); log.bridge.push(body);
       const bad = bridgeCheck(body.action, body.args);
@@ -485,7 +488,7 @@ function sandbox(o = {}) {
     if (u.indexOf('www.googleapis.com/drive/v3/files?q=') >= 0) { log.driveQ = decodeURIComponent(u.split('q=')[1].split('&')[0]); log.driveUrl = u; return resp(200, { files: o.hits || HITS }); }
     if (/www\.googleapis\.com\/drive\/v3\/files\/OLD/.test(u)) { log.oldRead = (log.oldRead || []).concat([u.split('?')[0].split('/files/')[1]]);
       return { getResponseCode: () => 200, getContent: () => Array.from(Buffer.from('%PDF old 2303')), getContentText: () => '%PDF old 2303' }; }
-    if (u.indexOf('www.googleapis.com') >= 0) {
+    if (atHost(u, 'www.googleapis.com')) {
       log.drive = log.drive || []; log.drive.push((req.method || 'get') + ' ' + u.split('?')[0].replace(/^.*googleapis\.com/, ''));
       const m = (req.method || 'get').toLowerCase(), fileId = (u.split('?')[0].match(/files\/([^/]+)$/) || [])[1];
       if (m === 'post' && u.indexOf('/upload/') >= 0) { const id = 'f' + (++drive.n); drive.files[id] = Buffer.from(req.payload); drive.type[id] = req.contentType; drive.made[id] = now; return resp(200, { id }); }
@@ -536,7 +539,7 @@ function sandbox(o = {}) {
       return resp(200, { id: m.id, threadId: m.thread || m.id, payload: { mimeType: 'multipart/alternative', headers: [{ name: 'To', value: m.to }, { name: 'Subject', value: m.subject }].concat(m.headers || []),
         parts: m.html ? [{ mimeType: 'text/html', body: { data: enc(m.html) } }] : [{ mimeType: 'text/plain', body: { data: enc(m.body) } }, { mimeType: 'text/html', body: { data: enc('<p>ignored</p>') } }] } });
     }
-    if (u.indexOf('api.hubapi.com') >= 0) throw new Error('Cue must not call HubSpot: ' + u);   // HUBSPOT-REMOVAL-2026-11-01
+    if (atHost(u, 'api.hubapi.com')) throw new Error('Cue must not call HubSpot: ' + u);   // HUBSPOT-REMOVAL-2026-11-01
     if (u.indexOf('gmail.googleapis.com/gmail/v1/users/me/messages/batchModify') >= 0) {   // ACC-8: mark read (gmail.modify)
       if (o.noModify) return resp(403, { error: { code: 403, message: 'Request had insufficient authentication scopes.', status: 'PERMISSION_DENIED' } });
       const b = JSON.parse(req.payload); (log.markRead = log.markRead || []).push({ ids: b.ids, remove: b.removeLabelIds, add: b.addLabelIds }); return resp(204, {}); }
@@ -544,7 +547,7 @@ function sandbox(o = {}) {
     if (u.indexOf('gmail.googleapis.com/gmail/v1/users/me/history?') >= 0) { (log.history = log.history || []).push(u);   // New mail: what changed since startHistoryId
       if (o.historyGone) return resp(404, { error: { code: 404, message: 'Requested entity was not found.' } });
       const h = typeof o.history === 'function' ? o.history(u) : o.history || {}; return resp(200, Object.assign({ historyId: o.historyId || '500' }, h)); }
-    if (u.indexOf('gmail.googleapis.com') >= 0 && (req.method || 'get') === 'get') { const r = inboxRoute(o.inbox || [], u, log); if (r) return r; }   // an empty inbox unless a test gives one
+    if (atHost(u, 'gmail.googleapis.com') && (req.method || 'get') === 'get') { const r = inboxRoute(o.inbox || [], u, log); if (r) return r; }   // an empty inbox unless a test gives one
     if (o.award && u.indexOf('gmail.googleapis.com/gmail/v1/users/me/threads/') >= 0) {   // CE award chasers: thread headers (their own thread format)
       const id = decodeURIComponent(u.split('/threads/')[1].split('?')[0]), th = (o.threads || {})[id];
       (log.threads = log.threads || []).push(id); return th ? resp(200, Object.assign({ id }, th)) : resp(404, {});
@@ -583,12 +586,12 @@ function sandbox(o = {}) {
       log.sent = log.sent || []; log.sent.push(JSON.parse(req.payload).id);
       return (o.sendFail && log.sent.length === 1) ? resp(o.sendFail === true ? 500 : o.sendFail, {}) : resp(200, { id: 'sent' + log.sent.length + 'abcdef', threadId: 'thr' + log.sent.length + 'abcdef' });
     }
-    if (u.indexOf('gmail.googleapis.com') >= 0) {
+    if (atHost(u, 'gmail.googleapis.com')) {
       log.gmail.push(Buffer.from(JSON.parse(req.payload).message.raw, 'base64url').toString('utf8'));
       (log.draftThreads = log.draftThreads || []).push(JSON.parse(req.payload).message.threadId || '');
       return (o.gmailFail && log.gmail.length === 1) ? resp(500, {}) : resp(200, { id: 'draft-' + log.gmail.length });
     }
-    if (u.indexOf('ticktick.com') >= 0) {   // CueTickTick.gs
+    if (atHost(u, 'ticktick.com', 'api.ticktick.com')) {   // CueTickTick.gs
       (log.tt = log.tt || []).push({ url: u, method: (req.method || 'get').toLowerCase(), body: body || req.payload, auth: (req.headers || {}).Authorization });
       if (o.tt) return o.tt(u, req, body);
       if (/\/oauth\/token$/.test(u)) return resp(200, { access_token: 'tt-token-not-real', token_type: 'bearer' });

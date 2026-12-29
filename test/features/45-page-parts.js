@@ -16,7 +16,7 @@ test('PG1 every part is put in exactly once, in order, and each one is a file in
 // rule is checked on the page markup outside the script.
 test('PG2 the joined page is one page with one script, and that script is valid JavaScript', () => {
   const page = cuePage();
-  deq([(page.match(/<script>/g) || []).length, (page.match(/<\/script>/g) || []).length, (page.replace(page.slice(page.indexOf('<script>'), page.indexOf('</script>')), '').match(/<style>/g) || []).length, (page.match(/<\?/g) || []).length], [1, 1, 1, 0]);
+  deq([(page.match(/<script\b[^>]*>/gi) || []).length, (page.match(/<\/script\b[^>]*>/gi) || []).length, (page.replace(page.slice(page.indexOf('<script>'), page.indexOf('</script>')), '').match(/<style>/g) || []).length, (page.match(/<\?/g) || []).length], [1, 1, 1, 0]);
   const js = page.slice(page.indexOf('<script>') + 8, page.indexOf('</script>'));
   assert.doesNotThrow(() => new vm.Script(js), 'the parts join into one script');
   assert.ok(/^\n\(function \(\) \{/.test(js) && /\}\)\(\);\n$/.test(js), 'one function still wraps the whole script');
