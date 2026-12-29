@@ -683,7 +683,7 @@
   }
   // Supplier search (Kiko 07:54Z, specs/vendor-management.md). Canvas's facts first; Claude's lines are marked as Claude's.
   function vendorCardHtml(r) {
-    var V = r.vendor || {}, waiting = r.status === 'Needs you', again = r.status === 'Done, drafts incomplete', done = r.status === 'Done';
+    var V = r.vendor || {}, waiting = r.status === 'Needs you', again = r.status === 'Done, drafts incomplete', done = r.status === 'Done', heldAny = (V.rfqs || []).some(function (q) { return q.held; }), retryVendor = again && (V.rfqs || []).some(function (q) { return q.selected && !q.sent && !q.held && (V.send || !q.made); });
     var h = '<div class="card' + (NEED[r.status] ? ' need' : '') + '"><div class="label" style="margin-top:0">Supplier search</div><b style="font-size:17px;color:var(--white)">' + esc(V.ask || 'Suppliers') + '</b>';
     if (r.status === 'Failed') return h + '<div class="err">' + esc(r.error) + '</div><div class="actions"><button class="btn" data-act="retry" data-id="' + esc(r.id) + '">Try again</button></div></div>';
     var st = V.stats, range = function (q) { return q && q.count ? esc(q.count) + ' quote' + (q.count === 1 ? '' : 's') + ', median ' + peso(q.median) + (q.count > 1 ? ' (' + peso(q.low) + ' to ' + peso(q.high) + ')' : '') + (q.awarded ? ', awarded ' + esc(q.awarded) + '×' : '') : ''; };
@@ -721,13 +721,13 @@
     (V.rfqs || []).forEach(function (q) {
       h += '<div class="card" style="margin:10px 0 0;background:var(--input)"><label style="display:flex;gap:8px;align-items:flex-start">'
         + (waiting && !q.made ? '<input type="checkbox" data-ck="' + esc(r.id) + '" value="' + esc(q.k) + '"' + (q.selected ? ' checked' : '') + '>' : '<span>' + (q.made ? '✓' : '•') + '</span>')
-        + '<span><b>' + esc(q.supplier) + '</b> ' + (q.sent ? '<span class="tag good">sent</span>' : q.made ? '<span class="tag warn">in Drafts</span>' : '') + '<br><span class="small muted">' + esc(q.to || 'no email: stays a draft') + ' · ' + esc(q.subject) + '</span></span></label>'
+        + '<span><b>' + esc(q.supplier) + '</b> ' + (q.sent ? '<span class="tag good">sent</span>' : q.held ? '<span class="tag crit">delivery uncertain</span>' : q.made ? '<span class="tag warn">in Drafts</span>' : '') + '<br><span class="small muted">' + esc(q.to || 'no email: stays a draft') + ' · ' + esc(q.subject) + '</span></span></label>'
         + (waiting && !q.made ? '<textarea class="mail" data-body="' + esc(r.id) + '" data-k="' + esc(q.k) + '" aria-label="RFQ to ' + esc(q.supplier) + '">' + esc(q.body) + '</textarea>' : '<pre style="margin-top:8px">' + esc(q.body) + '</pre>')
         + (q.error ? '<div class="err">' + esc(q.error) + '</div>' : '') + '</div>';
     });
     h += '<div class="actions">'
       + (waiting ? '<button class="btn" data-act="send-vendor" data-id="' + esc(r.id) + '">Approve and send</button><button class="btn ghost" data-act="approve-vendor" data-id="' + esc(r.id) + '">Drafts only</button><button class="btn bad" data-act="reject" data-id="' + esc(r.id) + '">Close RFQs</button>' : '')
-      + (again ? '<button class="btn" data-act="approve-vendor" data-id="' + esc(r.id) + '">' + (V.send ? 'Retry the ones not sent' : 'Make the missing drafts') + '</button>' : '')
+      + (retryVendor ? '<button class="btn" data-act="approve-vendor" data-id="' + esc(r.id) + '">' + (V.send ? (heldAny ? 'Retry only failed sends' : 'Retry the ones not sent') : 'Make the missing drafts') + '</button>' : '')
       + (ticks && (V.cands || []).length ? '<button class="btn" data-act="vendor-rfqs" data-id="' + esc(r.id) + '">Draft RFQs for the ticked suppliers</button>' : '') + '</div>'
       + '<div class="small muted">Read only: Cue changed nothing in Canvas. ' + esc(V.rule) + '</div>' + metricLine(r) + '</div>';
     return h;

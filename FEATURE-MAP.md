@@ -194,7 +194,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueInboxTeam.gs` | `get_project_board` | Job Runs, Team Daily, Team Requests | 1 | 1 | 1 | 8 |
 | `CueIntake.gs` | `apply_intake`, `description`, `find_similar_projects`, `intake_evidence`, `make_project_folders`, `number`, `occurrence`, `phone`, `project`, `status`, `subject`, `submit_intake`, `suppliers`, `unit_cost` |  | 3 | 1 | 3 | 9 |
 | `CueIntakeCheck.gs` |  | Requests, Triage log | 0 | 0 | 1 | 6 |
-| `CueIntakePhases.gs` | `client_check`, `find_similar_projects`, `intake_add_lines`, `intake_add_project`, `intake_evidence`, `intake_log_rfqs`, `intake_remove`, `intake_save_costs`, `number`, `phone`, `search_projects`, `status`, `unit_cost` |  | 1 | 3 | 4 | 9 |
+| `CueIntakePhases.gs` | `client_check`, `find_similar_projects`, `intake_add_lines`, `intake_add_project`, `intake_evidence`, `intake_log_rfqs`, `intake_remove`, `intake_save_costs`, `number`, `phone`, `search_projects`, `status`, `unit_cost` |  | 1 | 3 | 5 | 9 |
 | `CueJobs.gs` | `number` | Job Runs | 0 | 0 | 6 | 19 |
 | `CueLive.gs` |  |  | 0 | 0 | 2 | 2 |
 | `CueLookup.gs` | `description`, `from`, `number` |  | 0 | 0 | 2 | 5 |
@@ -235,7 +235,7 @@ not calls per run. "Used by" and "Uses" count other files.
 | `CueTriage.gs` | `mail_waiting` | Triage log, Triage rules | 1 | 1 | 12 | 8 |
 | `CueTutor.gs` |  | Patterns | 1 | 0 | 4 | 6 |
 | `CueUsage.gs` |  | AI Runs, Requests | 0 | 0 | 2 | 4 |
-| `CueVendor.gs` | `subject`, `supplier_lookup`, `suppliers` | Requests | 2 | 1 | 3 | 7 |
+| `CueVendor.gs` | `subject`, `supplier_lookup`, `suppliers` | Requests | 2 | 1 | 3 | 8 |
 | `CueWorkflow.gs` | `number` | Requests, Workflows | 2 | 1 | 3 | 4 |
 
 ## 5. Shared helpers
