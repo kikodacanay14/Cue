@@ -78,7 +78,7 @@ function cueAcRun_() {
   });
   let posted = 0;
   Object.keys(by).forEach(k => { posted += cueAcPost_(by[k].co, by[k].items); });
-  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows.map(row => row.map(cueLiteralCell_)));
+  if (rows.length) cuePutRows_(sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length), rows);
   return posted;
 }
 
@@ -96,7 +96,7 @@ function cueAcPost_(co, items) {
       s = { id: 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0'), version: CUE_VERSION_,
         kind: 'accred', how: 'job', created: d.toISOString(), started: cueNow_(), text: 'Accreditation · ' + co.name, files: [], ref: '', status: 'Needs you', stage: 'Needs you',
         acc: { key: co.key, company: co.name, p: co.p, items: [] }, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-      sh.appendRow([s.id]); at = sh.getLastRow();
+      cueAddRow_(sh, [s.id]); at = sh.getLastRow();
     }
     const have = {}; s.acc.items.forEach(x => { have[x.id] = 1; });
     const add = items.filter(x => !have[x.id]);

@@ -424,7 +424,7 @@ function cueAgdSync_(drafts) {
         const s = { id, version: CUE_VERSION_, kind: 'agentdraft', created: d.toISOString(), started: now, card_at: now, status: 'Needs you', stage: 'Needs you',
           text: 'Agent draft ' + a.draft_id + ' · ' + cueAgdLabel_(a.agent) + ' · ' + a.type_label + ' · ' + a.item, files: [], ref: R.roots[k] || '', agd: a,
           metrics: { ai_calls: 0, calls: [] }, notes: [] };
-        sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s);
+        cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s);
         R.by[a.draft_id] = { row: sh.getLastRow(), s }; if (!s.ref) R.roots[k] = id;
         alerts.push([R.roots[k] || id, id, cueAgdLabel_(a.agent) || 'Agent', upd ? 'Handover update: ' + a.item : a.type_label + ' waits for you: ' + a.item]);   // CUE-ALERTS-2026-11-16
         said.push([id, upd ? cueAgdLabel_(a.agent) + ' posted a handover update: ' + a.item + ' · ' + ((a.handover && a.handover.state) || 'Blocked') + (a.project ? ' (' + a.project + ')' : '') + '.'

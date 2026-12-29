@@ -5,7 +5,7 @@ function manualFixture() {
   c.PropertiesService.getScriptProperties = ()=>({getProperty:k=>k==='MANUAL_INTAKE_BOOK'?'fixture':owner});
   const sheet = {getRange:key=>{
     const i = key.charCodeAt(0)-65;
-    return {getValues:()=>[row.slice()], setValues:v=>Object.assign(row,v[0]), setNumberFormat:()=>{},
+    return {getValues:()=>[row.slice()], setValues:v=>v[0].forEach((x,k)=>{ row[i+k]=x; }), setNumberFormat:()=>{},
       getValue:()=>row[i],setValue:v=>row[i]=v};
   }};
   c.SpreadsheetApp.openById = ()=>({getSheetByName:job=>{state.job=job;return sheet;}});

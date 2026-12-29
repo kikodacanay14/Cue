@@ -70,7 +70,7 @@ function cueVendorStart_(v, ref, text) {
   if (!V.item && !V.names.length && !V.project) throw new Error('Say what the supplier should provide, which suppliers to compare, or which project\'s quotes.');
   const s = { id, version: CUE_VERSION_, kind: 'vendor', created: d.toISOString(), started: now, text: cueStr_(text, 2000) || cueVendorAsk_(V), files: [],
     status: 'Working', stage: 'Reading Canvas', ref: ref || '', vendor: V, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueChat_('Cue', 'Looking up ' + cueVendorAsk_(V) + '. Supplier Database first.', id);
   return { request_id: id, task: ref || '' };
 }
@@ -166,7 +166,7 @@ function cueVendorResearch_(s) {
   V.research.note = cueStr_(r.data.note, 300);
   // Prospects: remembered so a later search shows them instead of researching them again (spec question 4).
   try { const sh = cueVendorTab_('Prospects');
-    found.forEach(c => sh.appendRow([new Date(cueNow_()), c.name, V.item, c.city || V.city, c.email, c.website, (c.links || []).join(' '), c.why[0] || '', s.id].map(cueLiteralCell_))); }
+    found.forEach(c => cueAddRow_(sh, [new Date(cueNow_()), c.name, V.item, c.city || V.city, c.email, c.website, (c.links || []).join(' '), c.why[0] || '', s.id])); }
   catch (e) { s.notes.push('New finds could not be saved to Prospects (' + String((e && e.message) || e).slice(0, 150) + ').'); }
   s.stage = 'Claude comparing';
 }
@@ -200,7 +200,7 @@ function cueVendorCompare_(s) {
     : C.length + ' supplier' + (C.length === 1 ? '' : 's') + ' for ' + cueVendorAsk_(V) + (fresh ? ' (' + fresh + ' new from the web, not accredited)' : '') + '.'
       + (pick ? ' Claude\'s pick: ' + pick.name + (pick.preferred ? ' (Preferred)' : '') + '.' : '') + (V.summary ? ' ' + V.summary : '')
       + ' Tick suppliers on the card to draft RFQs.', s.id);
-  try { cueVendorTab_('Vendor runs').appendRow([new Date(cueNow_()), s.id, V.job, cueVendorAsk_(V), C.length, fresh, pick ? pick.name : '', (s.metrics || {}).ai_calls || 0,
+  try { cueAddRow_(cueVendorTab_('Vendor runs'), [new Date(cueNow_()), s.id, V.job, cueVendorAsk_(V), C.length, fresh, pick ? pick.name : '', (s.metrics || {}).ai_calls || 0,
     Math.round((cueNow_() - s.started) / 100) / 10]); } catch (e) { console.error('Vendor runs log: ' + e); }
   cueSummary_(s);
 }
@@ -308,7 +308,7 @@ function cueVendorClose_(id) {
 function cueVendorTab_(name) {
   const ss = SpreadsheetApp.openById(cueKey_('CUE_SHEET_ID'));
   let sh = ss.getSheetByName(name);
-  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(CUE_VENDOR_TABS_[name]); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet(name); cueAddRow_(sh, CUE_VENDOR_TABS_[name]); sh.setFrozenRows(1); }
   return sh;
 }
 

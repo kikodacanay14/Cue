@@ -43,3 +43,11 @@ const cueTerm_ = t => String(t || '').replace(/[^\p{L}\p{N} .&'-]/gu, ' ').repla
 function cueLiteralCell_(v) {
   return typeof v === 'string' && /^[\s\x00-\x1f]*[=+@-]/.test(v) ? "'" + v : v;
 }
+/* Every cell Cue writes goes through these two functions (ISS-CUE-CELL-TEXT-261223). Never call appendRow, setValue or setValues
+ * anywhere else: test/features/99-safe-sheet-writes.js fails. Text stays text; numbers, dates and yes/no keep their type. */
+function cueAddRow_(sh, row) { sh.appendRow(row.map(cueCell_)); }
+function cuePutRows_(range, rows) { range.setValues(rows.map(r => r.map(cueCell_))); }
+/** A formula Cue itself builds, from cell addresses only. Never pass text from a person, an email, a website or an AI. */
+function cueFormula_(f) { return { mark: CUE_FORMULA_, f }; }
+const CUE_FORMULA_ = {};   // compared by identity, so data read from JSON can never pass as a formula
+const cueCell_ = v => (v && v.mark === CUE_FORMULA_ ? v.f : cueLiteralCell_(v));

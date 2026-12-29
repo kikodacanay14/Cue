@@ -52,10 +52,10 @@ function cueTeamDaily_() {
     const call = chat.v[1] === 'ChatGPT API' ? cueGpt_(o) : cueClaude_(Object.assign(o, { effort: 'low' }));
     const r = cueAiAll_({ id: 'TEAM-' + day + '-' + j[0], metrics: { ai_calls: 0, calls: [] } }, [call])[0];
     ran++;
-    if (!r.ok) { cueSheet_('Team Daily').appendRow([day, j[0], 'Did not run: ' + cueStr_(r.error, 300), 0]); return; }
+    if (!r.ok) { cueAddRow_(cueSheet_('Team Daily'), [day, j[0], 'Did not run: ' + cueStr_(r.error, 300), 0]); return; }
     const reqs = (r.data.requests || []).filter(q => q && chats.some(c => c.v[2].toLowerCase() === String(q.to || '').trim().toLowerCase())).slice(0, 2);
-    reqs.forEach((q, i) => cueSheet_('Team Requests').appendRow([cueInboxId_('TR'), String(q.to).trim(), q.kind, '', cueStr_(q.message, 3000), j[0], '', '', '', '', '', ''].map(cueLiteralCell_)));
-    cueSheet_('Team Daily').appendRow([day, j[0], cueStr_(r.data.note, 2000), reqs.length].map(cueLiteralCell_));
+    reqs.forEach((q, i) => cueAddRow_(cueSheet_('Team Requests'), [cueInboxId_('TR'), String(q.to).trim(), q.kind, '', cueStr_(q.message, 3000), j[0], '', '', '', '', '', '']));
+    cueAddRow_(cueSheet_('Team Daily'), [day, j[0], cueStr_(r.data.note, 2000), reqs.length]);
   });
   return ran;
 }

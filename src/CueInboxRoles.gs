@@ -46,7 +46,7 @@ function cueInboxSetupRolesCore_() {
   let added = 0;
   CUE_INBOX_ROLE_CHATS_.forEach(r => {
     if (have[r[0] + '|' + r[1]]) return;
-    cueSheet_('Inbox Chats').appendRow([cueInboxId_('CH'), r[2], r[0], 'Active', '', '', now, '', r[1]]);
+    cueAddRow_(cueSheet_('Inbox Chats'), [cueInboxId_('CH'), r[2], r[0], 'Active', '', '', now, '', r[1]]);
     added++;
   });
   return { added };

@@ -115,7 +115,7 @@ function cueAiCost_(provider, model, inTok, outTok, web) {
 function cueAiLog_(s, c, model, inTok, outTok, secs, status, note) {
   const m = s.metrics || (s.metrics = { ai_calls: 0, calls: [] });
   (m.calls || (m.calls = [])).push({ step: c.step, provider: c.provider, seconds: secs, status });
-  try { cueSheet_('AI Runs').appendRow([new Date(cueNow_()), s.id, c.step, c.provider, model || '', inTok, outTok,
+  try { cueAddRow_(cueSheet_('AI Runs'), [new Date(cueNow_()), s.id, c.step, c.provider, model || '', inTok, outTok,
     cueAiCost_(c.provider, model, inTok, outTok, cueUsageWeb_(note)), secs, status, String(note || '').slice(0, 300)]); }
   catch (e) { console.error('AI Runs log: ' + e); }
 }

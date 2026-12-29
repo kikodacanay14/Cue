@@ -106,7 +106,7 @@ function cueFinance_(t, ref) {
   }
   s.ready_at = s.card_at = cueNow_();
   cueMetrics_(s);
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   if (!ref) { cueChat_('Kiko', t, ''); cueChat_('Cue', s.status === 'Done' ? 'Answered in the ' + s.fin.title + ' thread.' : line, '>' + id); }
   cueChat_('Kiko', t, id);
   cueChat_('Cue', line, id);
@@ -358,17 +358,17 @@ function cueFinSheet(id) {
   const L = cueLoad_(id);
   if (!L || L.s.kind !== 'finance' || !L.s.fin) throw new Error('No such money answer.');
   const f = L.s.fin, T = f.tables, ss = SpreadsheetApp.create('Cue · ' + f.title + ' · ' + String(L.s.created).slice(0, 10));
-  const put = (name, head, rows) => { const sh = ss.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]);
-    if (rows.length) sh.getRange(2, 1, rows.length, head.length).setValues(rows); sh.setFrozenRows(1); return sh; };
+  const put = (name, head, rows) => { const sh = ss.insertSheet(name); cuePutRows_(sh.getRange(1, 1, 1, head.length), [head]);
+    if (rows.length) cuePutRows_(sh.getRange(2, 1, rows.length, head.length), rows); sh.setFrozenRows(1); return sh; };
   put('Projects', ['Project', 'Client', 'Event', 'CE price', 'Billed', 'Collected (gross)', 'Costs requested', 'Contribution', 'Margin %', 'Measured on'],
     T.projects.map((x, i) => { const r = i + 2; return [x.name, x.account, x.date, x.price == null ? '' : x.price, x.billed, x.collected, x.cost,
-      '=IF(E' + r + '>0,E' + r + ',D' + r + ')-G' + r, '=IFERROR(H' + r + '/IF(E' + r + '>0,E' + r + ',D' + r + '),"")', x.on]; }));
+      cueFormula_('=IF(E' + r + '>0,E' + r + ',D' + r + ')-G' + r), cueFormula_('=IFERROR(H' + r + '/IF(E' + r + '>0,E' + r + ',D' + r + '),"")'), x.on]; }));
   put('Receivables', ['Client', 'Project', 'BI', 'Billed on', 'Due', 'Open', 'Days late'], T.ar.map(x => [x.account, x.project, x.bi, x.billed_on, x.due, x.open, x.days_late == null ? '' : x.days_late]));
   put('Payables', ['Supplier', 'Project', 'Item', 'Due', 'Open', 'Approval'], T.ap.map(x => [x.supplier, x.project, x.item, x.due, x.open, x.approval]));
   const st = f.settings || {};
   put('Cash 13 weeks', ['Week of', 'Collections', 'Expected billings (estimate)', 'Suppliers', 'Overhead', 'Net', 'Closing'],
     [['Opening', '', '', '', '', '', T.cash_known ? st.cash : 0]].concat(T.weeks.map((w, i) => { const r = i + 3; return [w.week, w.collections, w.expected_billings, w.suppliers, w.overhead,
-      '=B' + r + '+C' + r + '-D' + r + '-E' + r, '=G' + (r - 1) + '+F' + r]; })));
+      cueFormula_('=B' + r + '+C' + r + '-D' + r + '-E' + r), cueFormula_('=G' + (r - 1) + '+F' + r)]; })));
   try { const first = ss.getSheets()[0]; if (first.getName() !== 'Projects') ss.deleteSheet(first); } catch (e) { /* the blank first tab stays */ }
   f.sheet_url = ss.getUrl();
   cueLocked_(() => { const M = cueLoad_(id); if (M) { M.s.fin.sheet_url = f.sheet_url; cueSave_(M.sh, M.row, M.s); } });

@@ -39,7 +39,7 @@ function cueCecStart_(text, ref) {
   const id = 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0');
   const s = { id, version: CUE_VERSION_, kind: 'cecost', created: d.toISOString(), started: now, text: cueStr_(t, 2000), files: [], status: 'Working', stage: 'Finding project',
     ref: ref || '', cec: { ask: cueStr_(t, 600), person: cueCecPerson_(t), hint: cueCecProject_(t) }, metrics: { ai_calls: 0, calls: [], canvas: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   if (!ref) { cueChat_('Kiko', t, ''); cueChat_('Cue', 'On it. I started a thread to update the CE costs.', '>' + id); }
   cueChat_('Kiko', t, id);
   cueChat_('Cue', 'Updating CE costs' + (s.cec.hint ? ' for ' + s.cec.hint : '') + (s.cec.person ? ' from ' + s.cec.person + '\'s email' : '')

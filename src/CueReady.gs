@@ -56,7 +56,7 @@ function cueReadyStart_(ask, ref, match, quiet) {
   // 1.25.6: a check asked inside a thread that already knows its Canvas project reuses that project (no find_similar_projects).
   if (!match && ref) { const m = cueReadyThreadMatch_(ref, ask); if (m) { s.ready.match = m; s.ready.from_thread = true; } }
   if (s.ready.match) s.stage = 'Reading Canvas';
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   if (!quiet) cueChat_('Cue', 'Checking readiness for ' + s.ready.ask + '. Canvas first.', id);
   return { request_id: id, task: ref || '' };
 }

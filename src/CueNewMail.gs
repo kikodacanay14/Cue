@@ -123,7 +123,7 @@ function cueNmAdd_(run, found) {
     add.forEach(l => { l.text = l.inbox === 'info' ? l._m.text || '' : ''; delete l._m; N.items.push(l); });
     junk.forEach(l => { delete l._m; N.skipped.push({ key: l.key, inbox: l.inbox, thread_id: l.thread_id, who: l.who, sender: l.sender, subject: l.subject, why: l.why, ms: l.ms }); });
     const t = new Date(cueNow_()), log = cueSheet_('Triage log');
-    add.concat(junk).forEach(l => log.appendRow([t, l.key.replace(/^inbox:/, ''), l.thread_id, l.sender, cueStr_(l.subject, 200), l.group, cueStr_(l.summary || l.why, 300), L.s.id].map(cueLiteralCell_)));
+    add.concat(junk).forEach(l => cueAddRow_(log, [t, l.key.replace(/^inbox:/, ''), l.thread_id, l.sender, cueStr_(l.subject, 200), l.group, cueStr_(l.summary || l.why, 300), L.s.id]));
     N.added = add.length; cueNmStatus_(L.s); cueSave_(L.sh, L.row, L.s);
     return add.length ? L.s : null;
   });
@@ -159,7 +159,7 @@ function cueNmToday_(day) {
     o.s.archived = true; o.s.archived_by = 'carry'; cueSave_(sh, o.row, o.s);
   });
   cueNmStatus_(s);
-  sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s);
+  cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s);
   return { sh, row: sh.getLastRow(), s };
 }
 
@@ -263,7 +263,7 @@ function cueNmTyped_(run, typed, types) {
   if (!typed) return;
   typed.oneLine.forEach(x => cueChat_('Cue', cueMtLine_(x), '', cueMailSrc_(x, 'mail-type')));
   cueMtMarkRead_(run, typed.read);
-  if (typed.learn.length) { const sh = cueSheet_('Triage rules'), t = new Date(cueNow_()); typed.learn.forEach(p => sh.appendRow([String(p[0]).toLowerCase(), 'type:' + p[1], t, 'typed by Claude'].map(cueLiteralCell_))); }
+  if (typed.learn.length) { const sh = cueSheet_('Triage rules'), t = new Date(cueNow_()); typed.learn.forEach(p => cueAddRow_(sh, [String(p[0]).toLowerCase(), 'type:' + p[1], t, 'typed by Claude'])); }
   if (typed.newTypes.length) {
     cueMtSave_(Object.keys(types).map(k => ({ type: k, setting: types[k], why: typed.newTypes.indexOf(k) >= 0 ? 'new kind of email' : 'Cue Admin' })));
     typed.newTypes.forEach(t => cueMcAskType_(t, typed.firstOf[t]));   // ACC-5: asked once, in its own short chat
@@ -275,7 +275,7 @@ function cueNmProject_(proj) {
   const t = new Date(cueNow_()), log = cueSheet_('Triage log');
   proj.forEach(l => {
     cueChat_('Cue', cueMtProjectLine_(l, l.pid), '', cueMailSrc_(l, 'mail-project'));
-    log.appendRow([t, l.key.replace(/^inbox:/, ''), l.thread_id, l.sender, cueStr_(l.subject, 200), 'project', l.pid, ''].map(cueLiteralCell_));
+    cueAddRow_(log, [t, l.key.replace(/^inbox:/, ''), l.thread_id, l.sender, cueStr_(l.subject, 200), 'project', l.pid, '']);
   });
 }
 
@@ -355,7 +355,7 @@ function cueNmReply_(nm, it, ask, ready) {   // ask: Kiko's own words from an em
     M.draft = { to: M.to_addr || '', subject: T ? (/^re:/i.test(T.subject) ? T.subject : 'Re: ' + T.subject) : M.reply_subject || cueStr_(subject, 200), body };
     s.status = 'Needs you'; s.stage = 'Needs you'; s.card_at = now;
   }
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueChat_('Cue', body ? 'Your reply to ' + (it.who || it.sender) + ' is on the card' + (it.inbox === 'info' ? ' and goes from your Gmail, not info@' : '') + '. Edit it if you like, then Send or Save to Drafts. Nothing is sent before you tap.'
     : 'Drafting a reply to ' + (it.who || it.sender) + (it.inbox === 'info' ? '. It goes from your Gmail, not info@' : '') + '. Nothing is sent before you tap.', id);
   return { request_id: id, task: nm.id };

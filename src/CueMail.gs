@@ -26,7 +26,7 @@ function cueMailStart_(e, ref, text, found) {
     canvas: found && !/^(none|the Canvas search failed)/.test(found) ? cueStr_(found, 2000) : '' };
   const s = { id, version: CUE_VERSION_, kind: 'email', created: d.toISOString(), started: now, text: cueStr_(text, 4000), files: [], status: 'Working',
     stage: 'Finding the thread', ref: ref || '', mail: M, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueChat_('Cue', 'Drafting the email to ' + (M.to || 'them') + '. Looking for your thread with them first.', id);
   return { request_id: id, task: ref || '' };
 }

@@ -59,7 +59,7 @@ function cueCnRead_() {
 }
 /** A row as written: every text cell after the email starts with ' so Sheets keeps it as typed. */
 const cueCnRow_ = r => r.map((v, j) => [1, 3, 4, 5, 7, 8, 9].indexOf(j) >= 0 && String(v) !== '' ? "'" + v : v);
-function cueCnPut_(T, i) { T.sh.getRange(i + 2, 1, 1, 12).setValues([cueCnRow_(T.rows[i])]); }
+function cueCnPut_(T, i) { cuePutRows_(T.sh.getRange(i + 2, 1, 1, 12), [cueCnRow_(T.rows[i])]); }
 
 /** One page of the window's message list. Every other live run on 29 Oct failed here with no reason shown, so one retry after
  *  2 seconds, and the error names Gmail's HTTP status and message. */
@@ -93,7 +93,7 @@ function cueCnCollect_(st, T, until) {
       const r = i < T.rows.length ? T.rows[i] : fresh[i - T.rows.length];
       if (r[6] === 'Waiting' && p.date > String(r[4])) { r[2] = p.via; r[3] = p.subject; r[4] = p.date; r[5] = p.thread; if (!r[1]) r[1] = p.name; if (i < T.rows.length) cueCnPut_(T, i); }
     }));
-    if (fresh.length) { T.sh.getRange(T.rows.length + 2, 1, fresh.length, 12).setValues(fresh.map(cueCnRow_)); T.rows = T.rows.concat(fresh); added += fresh.length; }
+    if (fresh.length) { cuePutRows_(T.sh.getRange(T.rows.length + 2, 1, fresh.length, 12), fresh.map(cueCnRow_)); T.rows = T.rows.concat(fresh); added += fresh.length; }
     pages++;
     if (failed && (st.tries || 0) + 1 < CUE_CN_.tries) { st.tries = (st.tries || 0) + 1; break; }   // read this page again next time; the people already found stay
     st.tries = 0; st.token = list.nextPageToken || ''; st.read = (st.read || 0) + ids.length;

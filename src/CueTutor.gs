@@ -60,7 +60,7 @@ function cueTutorCode_(t) {
 function cuePatTab_() {
   const ss = SpreadsheetApp.openById(cueKey_('CUE_SHEET_ID'));
   let sh = ss.getSheetByName(CUE_PAT_TAB_);
-  if (!sh) { sh = ss.insertSheet(CUE_PAT_TAB_); sh.appendRow(CUE_PAT_HEAD_); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet(CUE_PAT_TAB_); cueAddRow_(sh, CUE_PAT_HEAD_); sh.setFrozenRows(1); }
   return sh;
 }
 function cuePatRows_() {
@@ -84,13 +84,13 @@ function cuePatApprove_(key, cmd, phrase, data) {
     const ph = (p ? p.phrasings : []).filter(x => x && x.p !== cueName_(phrase));
     if (data) ph.push({ p: cueName_(phrase), d: data });
     const row = [key, cmd, n, grad, new Date(cueNow_()), JSON.stringify(ph.slice(-CUE_TUTOR_MAX_.phrasings)).slice(0, 45000)];
-    if (p) sh.getRange(p.row, 1, 1, 6).setValues([row]); else sh.appendRow(row);
+    if (p) cuePutRows_(sh.getRange(p.row, 1, 1, 6), [row]); else cueAddRow_(sh, row);
     return { n, graduated: grad };
   });
 }
 /** Change, Not that, or "Ask me again next time": the count starts again and the pattern shows its card again. */
 function cuePatReset_(key) {
-  try { cueLocked_(() => { const p = cuePatFind_(key); if (p) cuePatTab_().getRange(p.row, 3, 1, 2).setValues([[0, false]]); }); }
+  try { cueLocked_(() => { const p = cuePatFind_(key); if (p) cuePutRows_(cuePatTab_().getRange(p.row, 3, 1, 2), [[0, false]]); }); }
   catch (e) { console.warn('Pattern reset: ' + e); }
 }
 

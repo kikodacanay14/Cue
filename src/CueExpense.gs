@@ -94,7 +94,7 @@ function cueExpense(text, files, ref) {
   const s = { id, version: CUE_VERSION_, kind: 'expense', created: d.toISOString(), started: now, text: t || 'Record this expense.', status: 'Working', stage: 'GPT reading', ref,
     files: fs.map(f => ({ name: f.name, type: f.type, size: f.size, sha: f.sha })), metrics: { ai_calls: 0, calls: [] }, notes: [],
     lease_until: now + CUE_LEASE_MS_ };   // cueResume leaves it alone while this call runs
-  const L = cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); const row = sh.getLastRow(); cueSave_(sh, row, s); return { sh, row }; });
+  const L = cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); const row = sh.getLastRow(); cueSave_(sh, row, s); return { sh, row }; });
   const save = () => cueSave_(L.sh, L.row, s);
   const line = s.text + (fs.length ? '\n📎 ' + fs.map(f => f.name).join(', ') : '');
   if (!ref) { cueChat_('Kiko', line, ''); cueChat_('Cue', 'On it. I started a thread to record this expense.', '>' + id); }

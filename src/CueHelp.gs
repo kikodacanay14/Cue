@@ -104,7 +104,7 @@ function cueHelpSaid_(text, ref) {
   const d = new Date(cueNow_()), id = 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0');
   const s = { id, version: CUE_VERSION_, kind: 'help', created: d.toISOString(), started: cueNow_(), text: cueStr_(String(text).trim(), 2000), files: [],
     status: 'Working', stage: 'Working', ref: ref || '', help: { ask, audience, hits: [], pick: 0, reply: '', added: null }, metrics: { ai_calls: 0, calls: [], canvas: [] }, notes: [] };
-  const sh = cueSheet_('Requests'); sh.appendRow([id]); const row = sh.getLastRow(); cueSave_(sh, row, s);
+  const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); const row = sh.getLastRow(); cueSave_(sh, row, s);
   cueChat_('Kiko', String(text).trim(), id);
   if (!ref) cueChat_('Cue', 'Help answer: ' + cueStr_(ask, 80), '>' + id);
   cueRunLeased_(id);   // one Canvas read at most (none from the cache), so it runs now; a stopped one re-runs with Try again

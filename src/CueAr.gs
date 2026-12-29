@@ -22,7 +22,7 @@ function cueArStart_(project, text, ref) {
   const id = 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0');
   const s = { id, version: CUE_VERSION_, kind: 'ar', created: d.toISOString(), started: now, text: String(text || '').slice(0, 2000), files: [],
     status: 'Working', stage: 'Finding the project', ref: ref || '', ar: { doc, asked: cueStr_(project, 200).trim() }, metrics: { ai_calls: 0, calls: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   cueChat_('Cue', 'Getting the ' + CUE_DOC_[doc].many + ' list for ' + s.ar.asked + ' from Canvas.', id);
   return id;
 }

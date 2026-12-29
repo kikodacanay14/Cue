@@ -42,7 +42,7 @@ function cueLiveManualIntake_(p) {
       return {sheet, state:row[0], result:row[5], messageId:row[6]};
     }
     sheet.getRange('G1:H1').setNumberFormat('@');
-    sheet.getRange('A1:H1').setValues([['prepared',cueLiteralCell_(p.name),p.mime,p.bytes.length,cueLiteralCell_(p.note),'','',p.digest]]);
+    cuePutRows_(sheet.getRange('A1:H1'), [['prepared',p.name,p.mime,p.bytes.length,p.note,'','',p.digest]]);
     SpreadsheetApp.flush();
     return {sheet, state:'prepared'};
   });
@@ -61,7 +61,7 @@ function cueLiveManualIntake_(p) {
       const mayInsert = cueLocked_(() => {
         const cell = claim.sheet.getRange('A1');
         if (cell.getValue() !== 'prepared') return false;
-        cell.setValue('inserting');
+        cuePutRows_(cell, [['inserting']]);
         return true;
       });
       if (mayInsert) {
@@ -70,9 +70,9 @@ function cueLiveManualIntake_(p) {
           // Only a rejection returned by Google is evidence that Gmail did not accept the document.
           const code = Number(e && e.httpStatus);
           const diagnostic = code ? 'HTTP ' + code + (e.gmailReason ? ' ' + e.gmailReason : '') : 'No HTTP response';
-          claim.sheet.getRange('I1').setValue(diagnostic);
+          cuePutRows_(claim.sheet.getRange('I1'), [[diagnostic]]);
           if ([400,401,403,404,405,411,413,414,415,422,429].includes(code)) {
-            claim.sheet.getRange('A1').setValue('prepared');
+            cuePutRows_(claim.sheet.getRange('A1'), [['prepared']]);
             SpreadsheetApp.flush();
             throw new Error('Gmail refused the inbox import (' + diagnostic + '). Nothing was routed.');
           }
@@ -83,11 +83,11 @@ function cueLiveManualIntake_(p) {
     }
     if (!messageId) return {chat:true,suggest_intake:false,intake_job:p.job,route:null,
       reply:'The inbox copy of ' + p.name + ' is awaiting verification. Check again with the same document and context.'};
-    claim.sheet.getRange('G1').setValue(String(messageId));
+    cuePutRows_(claim.sheet.getRange('G1'), [[String(messageId)]]);
     SpreadsheetApp.flush();
   }
   cueVerifyManualOriginal_(messageId, stableId, p);
-  claim.sheet.getRange('A1').setValue('ready');
+  cuePutRows_(claim.sheet.getRange('A1'), [['ready']]);
   SpreadsheetApp.flush();
   return cueLiveManualReply_(p, String(messageId), claim.sheet.getRange('F1').getValue());
 }

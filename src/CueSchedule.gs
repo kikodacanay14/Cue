@@ -20,7 +20,7 @@ const CUE_SCHED_LIST_RE_ = /^\s*(show|list|see)\s+(me\s+)?(all\s+)?(my\s+|the\s+
 function cueSchedSheet_() {
   const ss = SpreadsheetApp.openById(cueKey_('CUE_SHEET_ID'));
   let sh = ss.getSheetByName(CUE_SCHED_TAB_);
-  if (!sh) { sh = ss.insertSheet(CUE_SCHED_TAB_); sh.appendRow(CUE_SCHED_HEAD_); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet(CUE_SCHED_TAB_); cueAddRow_(sh, CUE_SCHED_HEAD_); sh.setFrozenRows(1); }
   return sh;
 }
 const cueSchedMs_ = v => v instanceof Date ? v.getTime() : typeof v === 'number' ? v : (Date.parse(String(v || '')) || 0);
@@ -33,8 +33,8 @@ function cueSchedRead_(sh) {
     result: String(r[13] || ''), task: String(r[14] || ''), created: cueSchedMs_(r[15]) })).filter(x => x.id) : [];
 }
 function cueSchedWrite_(sh, x) {
-  sh.getRange(x.row, 1, 1, CUE_SCHED_HEAD_.length).setValues([[x.id, x.name, x.type, x.repeat, x.days.join(','), x.dom || '', x.date || '', x.time ? "'" + x.time : '', x.command, x.run,
-    !!x.on, x.next ? new Date(x.next) : '', x.last ? new Date(x.last) : '', cueStr_(x.result, 300), x.task || '', x.created ? new Date(x.created) : new Date(cueNow_())]].map(r => r.map(cueLiteralCell_)));
+  cuePutRows_(sh.getRange(x.row, 1, 1, CUE_SCHED_HEAD_.length), [[x.id, x.name, x.type, x.repeat, x.days.join(','), x.dom || '', x.date || '', x.time ? "'" + x.time : '', x.command, x.run,
+    !!x.on, x.next ? new Date(x.next) : '', x.last ? new Date(x.last) : '', cueStr_(x.result, 300), x.task || '', x.created ? new Date(x.created) : new Date(cueNow_())]]);
 }
 /** The soonest time any row that is on comes due, kept in a property so a tick with nothing due never opens the sheet. */
 function cueSchedNextSave_(list) {
@@ -225,7 +225,7 @@ function cueSchedSeed_() {
     sys.filter(x => have.indexOf(x.id) < 0).forEach(x => {
       const r = { row: sh.getLastRow() + 1, id: x.id, name: x.name, type: 'system', repeat: x.repeat, days: x.days || [], dom: x.dom || 0, date: '', time: x.time,
         command: x.command, run: x.run, on: x.on, next: 0, last: 0, result: '', task: '', created: now };
-      r.next = cueSchedNextAt_(r, now); sh.appendRow([r.id]); cueSchedWrite_(sh, r);
+      r.next = cueSchedNextAt_(r, now); cueAddRow_(sh, [r.id]); cueSchedWrite_(sh, r);
     });
     cueSchedNextSave_(cueSchedRead_(sh));
     PropertiesService.getScriptProperties().setProperty('CUE_SCHED_SEED', sig);
@@ -382,7 +382,7 @@ function cueSchedAdd_(o) {
       next: 0, last: 0, result: '', task: '', created: now };
     x.next = cueSchedNextAt_(x, now);
     if (!x.next) throw new Error('That time has already passed.');
-    sh.appendRow([x.id]); cueSchedWrite_(sh, x); cueSchedNextSave_(list.concat([x]));
+    cueAddRow_(sh, [x.id]); cueSchedWrite_(sh, x); cueSchedNextSave_(list.concat([x]));
     return x;
   });
 }

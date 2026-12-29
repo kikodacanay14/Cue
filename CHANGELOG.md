@@ -1,5 +1,20 @@
 # Changelog
 
+## Cue: every sheet write goes through one safe route, so saved text never becomes a formula (not deployed)
+
+ISS-CUE-CELL-TEXT-261223, P2 bug, second failed version (BSE QA Support on live Version 340, 30 December 2026). Written by BSE Senior Developer.
+- Cause: each save had to remember to protect its own text, so Closed, Routing examples and Schedule were missed first, then Workflows, then
+  Triage types and Inbox Chats. Every cell Cue writes now goes through `cueAddRow_` or `cuePutRows_` in `src/CueText.gs`.
+- Newly protected: Triage types, Triage rules (set in Cue Admin), Inbox Chats (new project, added chat, role chat), Vendor runs, Contact scan,
+  New contacts (the email address), AI Runs, Job Runs, Release Notes, Patterns, the sheet that Save as Sheet makes, and the switched-off
+  personal expense save.
+- Numbers, dates, yes/no and blanks keep their type, and text reads back exactly as typed. The contribution, margin and weekly closing
+  formulas in Save as Sheet are still real formulas.
+- A new test fails when any file in `src/` writes a cell another way.
+- Tests: `node test/cue.test.js` 1,207 passed (12 new in test/features/99-safe-sheet-writes.js; 11 of them fail on Version 340's code).
+  Synthetic data only. Built on main `1ea48a8` (live Version 340 plus PR 586, the block below). Undo: revert
+  this PR's merge on main, then run Deploy Cue check and deploy with the live version as the base.
+
 ## Cue: release package for CUE-PERSONAL-EXP-DOT-261223 (not deployed)
 
 Packages the two blocks below (Cue PR 570 and PR 571 at 4632285) as one release on main 9c8320e (Version 340). BSE QA Support passed PR 571 at

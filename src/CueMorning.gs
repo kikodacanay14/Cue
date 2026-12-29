@@ -261,7 +261,7 @@ function cueK0Run_(manual, mode) {
   const d = new Date(now), id = 'cue-' + Utilities.formatDate(d, 'Asia/Manila', 'yyyyMMddHHmmss') + '-' + Math.floor(Math.random() * 65536).toString(16).padStart(4, '0');
   const s = { id, version: CUE_VERSION_, kind: 'k0', created: d.toISOString(), started: now, text: cueK0Title_(day, mode), files: [], status: 'Done', stage: 'Done', ref: '', day,
     metrics: { ai_calls: 0, calls: [], canvas: [] }, notes: [] };
-  cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([id]); cueSave_(sh, sh.getLastRow(), s); });
+  cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [id]); cueSave_(sh, sh.getLastRow(), s); });
   let contacts = { people: [] };
   if (mode === 'am') try { contacts = cueK0Contacts_(s); } catch (e) { s.notes.push('New contacts: ' + cueStr_((e && e.message) || e, 200)); }
   // CUE-K0-WORK-2026-11-01: the Tracker and the ongoing projects' timelines. "Moved" compares with the due dates kept at the last 8 AM.
@@ -284,7 +284,7 @@ function cueK0Run_(manual, mode) {
   if (mode === 'pm' && K.fn_text) {
     const fid = id + '-fn', f = { id: fid, version: CUE_VERSION_, kind: 'k0fn', created: d.toISOString(), started: now, text: K.fn_title, files: [], status: 'Done', stage: 'Done', ref: '', day,
       metrics: { ai_calls: 0, calls: [], canvas: [] }, notes: [] };
-    cueLocked_(() => { const sh = cueSheet_('Requests'); sh.appendRow([fid]); cueSave_(sh, sh.getLastRow(), f); });
+    cueLocked_(() => { const sh = cueSheet_('Requests'); cueAddRow_(sh, [fid]); cueSave_(sh, sh.getLastRow(), f); });
     cueChat_('Cue', K.fn_text, fid);
     cueChat_('Cue', 'Your 2 PM sales funnel check found ' + K.funnel + ' follow-up' + (K.funnel === 1 ? '' : 's') + ' due.', '>' + fid);   // CUE-PLAIN-STATUS-2026-11-18
   }
