@@ -1,5 +1,25 @@
 # Changelog
 
+## Cue 1.28.119: The Email card asks when the person or the email thread is unclear (not deployed)
+
+Ticket BSE-M-1388, scope approval apr-pnd-1388-scope-261223 (Kiko, 23 December 2026), rules CUE-007.2 and CUE-026.2.
+[ASSUMPTION: version 1.28.119 is the next free number; the Release Manager sets the final number with the other waiting builds.]
+- When two contacts fit a name, the name is spelled a little differently, or Cue cannot look the person up, Send stays off. The card
+  lists the people it found (name, email, company) and Kiko picks one, or types the address in To himself.
+- A reply goes into an email thread only when Cue is sure which one. If Kiko's words point to one of several threads, Cue uses it.
+  Otherwise the card lists them (subject, date, who wrote last) with "Send as a new email", and Send stays off until he picks.
+- While Send is off, a line under the buttons says what is missing. "Try again" re-checks after a lookup fails. Older cards are
+  checked again when they open. Picking keeps the text Kiko already edited. Changing the person clears the old thread.
+- Cue checks again on the server when Send is tapped, so a forced send while unclear is refused and nothing is sent.
+- "Save to Gmail drafts" still works while unclear. Replies from New mail, agent drafts, RFQs and follow-ups are unchanged.
+Tests: 1,192/1,192 on main 05ab61c (21 new in test/features/86-unclear-recipient.js; UR21 checks the block with main's Gmail refusal rule from BSE-M-1392).
+- QA fix (first failed version, BSE QA Support, 30 December 2026): Send now also stays off, with the reason and Try again, when
+  Canvas contacts could not be read but Gmail found someone by that name, when Gmail could not be searched for a person who is on
+  file in Canvas (Cue checks Gmail with a search that names nobody), and when Gmail lists a person's emails but will not open some
+  of them (Cue no longer treats the one it could open as the only thread). An address Kiko typed stays clear.
+Tests after the fix: 1,196/1,196 on main 2c5e4e6 (UR22 to UR24 new; the draft-email tests now have Canvas P0 Contacts on the
+allow-list, as live has).
+
 ## Cue: saved text stays text in Routing examples, Schedule, and Closed (not deployed)
 
 ISS-CUE-CELL-TEXT-261223, P2 bug found in BSE Senior Developer review, filed 23 December 2026; routed by Service Delivery Triage 29 December 2026. Fix candidate by DSH Dev Ops - Canvas and Cue, 29 December 2026.
