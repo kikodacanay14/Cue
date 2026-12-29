@@ -313,7 +313,7 @@ function cueTeachApprove_(id, edits) {
       keep.forEach(p => {
         const key = cueName_(p.name), version = rows.filter(r => cueName_(r[1]) === key).reduce((v, r) => Math.max(v, Number(r[2]) || 0), 0) + 1;
         sh.appendRow([at, p.name, version, 'Cue', 'Approved', p.trigger, cueProcLines_(p.steps), p.flags.map(f => (f.step ? 'Step ' + f.step + ': ' : '') + f.text).join('\n'),
-          p.steps.filter(x => x.who === 'Claude' || x.who === 'ChatGPT').length, '', JSON.stringify(p.steps), id, true]);
+          p.steps.filter(x => x.who === 'Claude' || x.who === 'ChatGPT').length, '', JSON.stringify(p.steps), id, true].map(cueLiteralCell_));
         p.version = version;
       });
       P.saved = keep.length;

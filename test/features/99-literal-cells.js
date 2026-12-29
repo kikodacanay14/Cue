@@ -83,3 +83,24 @@ test('Literal cells: saved routing examples, scheduled tasks and closed inbox ro
   assert.strictEqual(raw[1][5], "'" + F);
   assert.strictEqual(raw[1][7], 'Done');
 });
+test('Literal cells: Workflows approvals protect formula-looking names and triggers while keeping dates and counts typed', () => {
+  const F = '=HYPERLINK("https://example.com","x")', T = '+SUM(1,2)';
+  const headers = ['Saved', 'Name', 'Version', 'Target', 'Status', 'Trigger', 'Steps', 'Flags', 'AI calls', 'Zap build steps', 'Steps JSON', 'Request', 'Use in prompts'];
+  const p = { summary: 'One process', processes: [{ name: F, goal: 'x', trigger: T, steps: [{ title: 'Do it', who: 'ChatGPT' }], questions: [], updates: '' }] };
+  const t = teachRun('learn my process\n' + 'x'.repeat(40), { process: p });
+  t.tabs.Workflows = sheetMock(); t.tabs.Workflows.appendRow(headers);
+  const raw = rawWrites(t.tabs.Workflows);
+  t.ctx.cueApprove(t.id, {});
+  assert.strictEqual(raw[0][1], "'" + F);
+  assert.strictEqual(raw[0][5], "'" + T);
+  assert.ok(raw[0][0] instanceof Date); assert.strictEqual(typeof raw[0][2], 'number'); assert.strictEqual(raw[0][12], true);
+
+  const map = Object.assign({}, MAP, { name: F, trigger: T, steps: MAP.steps.map((x, i) => i ? x : Object.assign({}, x, { title: '=1+1' })) });
+  const m = mapToCard({ cost: map });
+  m.tabs.Workflows = sheetMock(); m.tabs.Workflows.appendRow(headers);
+  const mraw = rawWrites(m.tabs.Workflows);
+  m.ctx.cueApprove(m.id, {});
+  assert.strictEqual(mraw[0][1], "'" + F);
+  assert.strictEqual(mraw[0][5], "'" + T);
+  assert.ok(mraw[0][0] instanceof Date); assert.strictEqual(typeof mraw[0][2], 'number'); assert.strictEqual(mraw[0][12], false);
+});
