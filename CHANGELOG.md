@@ -2,14 +2,12 @@
 
 ## Cue: release package for CUE-PERSONAL-EXP-DOT-261223 (not deployed)
 
-Packages the two blocks below (Cue PR 570 and PR 571 at 4632285) as one release on main 2c5e4e6. BSE QA Support passed PR 571 at
-4632285 (it holds PR 570) merged with main 2c5e4e6, 30 December 2026, 12:24 AM Manila: 41 of 41 checks, 1,194 tests. Fix by BSE
-Senior Developer; packaged by BSE Dev Ops Cue. The version numbers 1.28.119 and 1.28.120 below were set before BSE-M-1388 also
-used 1.28.119; the Release Manager sets the final number.
-- Before release: UI UX Manager's pass, because the chat page changes how it behaves (QA's note).
+Packages the two blocks below (Cue PR 570 and PR 571 at 4632285) as one release on main 9c8320e (Version 340). BSE QA Support passed PR 571 at
+4632285 (it holds PR 570) merged with main 2c5e4e6, 30 December 2026, 12:24 AM Manila: 41 of 41 checks, 1,194 tests. Refreshed on main 9c8320e on 30 December 2026 after Version 340 shipped: only CHANGELOG.md conflicted (all entries kept) and FEATURE-MAP.md was regenerated; src/CueTeach.gs and src/CueWorkflow.gs from Version 340 are kept, src/IndexThreads.html is unchanged from the UI UX Manager pass at 4632285. Post-refresh local checks: node test/cue.test.js 1,195/1,195 passed; node tools/map.mjs --check current; git diff --check clean. The new commit needs independent QA on its exact head. Fix by BSE
+Senior Developer; packaged by BSE Dev Ops Cue. The Release Manager settled that this release keeps 1.28.119 and 1.28.120; BSE-M-1388 (PR 576, not merged) takes the next free number.
+- UI UX Manager's pass at 4632285 covers this refresh because src/IndexThreads.html is unchanged.
 - Not tested: live, a real Google Drive, a real phone, two browser tabs at once.
-- Undo: Deploy Cue rollback to the version live before this release (Version 339 today: Deploy Cue run 52556427550 put main 2c5e4e6 live as Version 339, rollback 338), or revert
-  this release's merge on main and deploy again.
+- Undo: Deploy Cue has no rollback mode. Cancel any open batch; revert this release's merge on main through a pull request, then run Deploy Cue `mode=check` and `mode=deploy` with `base_version` set to the live version. This restores the prior live code as a new version. Undo owner: BSE Release Manager.
 
 ## Cue 1.28.120: Batch files stay in the page until "done" (not deployed)
 
@@ -35,11 +33,13 @@ Tests: 4 new (PO4 to PO7, test/features/18-personal-off.js), run through the pag
 
 ## Cue: saved text stays text in Routing examples, Schedule, and Closed (not deployed)
 
-ISS-CUE-CELL-TEXT-261223, P2 bug found in BSE Senior Developer review, filed 23 December 2026; routed by Service Delivery Triage 29 December 2026. Fix candidate by DSH Dev Ops - Canvas and Cue, 29 December 2026.
-- Cue now protects text saved in Routing examples, Schedule and Closed inbox copies when it begins with `=`, `+`, `-` or `@` (ignoring leading whitespace/control characters), so Google Sheets stores it as text instead of evaluating it as a formula. Numbers, dates, booleans and ordinary text keep their existing types.
-- The existing `cueLiteralCell_` helper now protects the saved Routing examples row, every Schedule cell, and the values copied to Closed. No spreadsheet schema, production data, sending behavior, automatic trigger or Canvas behavior changed.
-- Tests: `node test/cue.test.js` 1178/1178 passed, including new regression assertions in `test/features/99-literal-cells.js` for Routing examples, Schedule and Closed copies; `node tools/map.mjs --check` current. Synthetic/mocked data only; no real formula cell or production sheet was changed and no live Apps Script behavior was tested.
-- Release package: candidate fix `ae1bf98f9240f71adb4447ccd49d572db1ae7807` on `fix/ISS-CUE-CELL-TEXT-261223`, based on main `05ab61c771f43e9d8d54726906e9fa8c44d056ac` (live Version 338); this release-notes commit adds only this CHANGELOG block. Rollback target: Version 338. Rollback owner: DSH Release Manager gate and the authorised Cue release operator/Data and Record Keeper; Dev Ops does not merge or deploy directly. The approved release workflow (`Ship Cue` or `Deploy Cue` mode=deploy with `base_version=338` from protected `main`) captures the prior live Version and automatically restores it if after-deploy verification fails; for any later incident the Release Manager/authorised operator restores Version 338 through the approved workflow and records the live receipt. No workflow or deployment configuration change. Named-release authority must be recorded by Kiko or a Manager before merge/deploy.
+## Cue: saved text stays text in Workflow approvals (not deployed)
+
+ISS-CUE-CELL-TEXT-261223, P2 bug found in BSE Senior Developer review, filed 23 December 2026; routed by Service Delivery Triage 29 December 2026. Workflows follow-up fix candidate by DSH Dev Ops - Canvas and Cue, 30 December 2026. The earlier Routing examples, Schedule and Closed fix is already live in Cue Version 339 (main `2c5e4e6`, PR #581).
+- Cue now protects text saved in the Workflows saved-rule and process-map approval rows when it begins with `=`, `+`, `-` or `@` (ignoring leading whitespace/control characters), so Google Sheets stores it as text instead of evaluating it as a formula. Numbers, dates, booleans and ordinary text keep their existing types.
+- The existing `cueLiteralCell_` helper now protects the appended values in both Workflow approval paths (`cueTeachApprove_` and `cueWorkflowApprove_`). No spreadsheet schema, production data, sending behavior, automatic trigger or Canvas behavior changed.
+- Tests: `node test/cue.test.js` 1179/1179 passed, including new regression assertions in `test/features/99-literal-cells.js` for both Workflow approval paths; `node tools/map.mjs --check` current. Synthetic/mocked data only; no real formula cell or production sheet was changed and no live Apps Script behavior was tested.
+- Release package: candidate fix `87dcc34ba5b7a1c6b380009d7dfe9c13a76be5ad` on `fix/ISS-CUE-CELL-TEXT-261223-workflows` (PR #587), based on main `2c5e4e60ea09f72fd7fedda219e15cfbe4e3fca2` (live Version 339); this release-notes commit adds only this CHANGELOG block. Rollback target: Version 339. Rollback owner: DSH Release Manager gate and the authorised Cue release operator/Data and Record Keeper; Dev Ops does not merge or deploy directly. The approved release workflow (`Ship Cue` or `Deploy Cue` mode=deploy with `base_version=339` from protected `main`) captures the prior live Version and automatically restores it if after-deploy verification fails; for any later incident the Release Manager/authorised operator restores Version 339 through the approved workflow and records the live receipt. No workflow or deployment configuration change. Deployment requires the applicable checks (Senior Developer review where required, independent QA and Release Manager gate) and must not wait for a separate Kiko command once those checks pass.
 
 ## Cue BSE-M-1392: two RFQs sent together no longer undo each other (not deployed)
 

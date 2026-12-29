@@ -219,7 +219,7 @@ function cueWorkflowApprove_(id) {
     const version = prev.reduce((v, r) => Math.max(v, Number(r[2]) || 0), 0) + 1;
     const lines = m.steps.map(x => x.n + '. ' + x.block + ' (' + x.who + '): ' + x.title).join('\n');
     sh.appendRow([new Date(cueNow_()), m.name, version, m.target, 'Approved', m.trigger, lines, (W.flags || []).map(f => (f.step ? 'Step ' + f.step + ': ' : '') + f.text).join('\n'),
-      m.steps.filter(x => x.who === 'Claude' || x.who === 'ChatGPT').length, m.zap_steps.join('\n'), JSON.stringify(m.steps), s.id, false]);
+      m.steps.filter(x => x.who === 'Claude' || x.who === 'ChatGPT').length, m.zap_steps.join('\n'), JSON.stringify(m.steps), s.id, false].map(cueLiteralCell_));
     W.saved = { version, at: new Date(cueNow_()).toISOString() };
     s.status = 'Done'; s.stage = 'Done'; s.approved_at = W.saved.at; s.ready_at = cueNow_();
     cueMetrics_(s); cueSave_(L.sh, L.row, s);
