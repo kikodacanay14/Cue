@@ -268,6 +268,8 @@ function cueSendWith_(text, files, mode, ref, forced, reply, mid) {
   // AGENT-REPLIES-2026-11-14 (Kiko's card 14 Nov 15:36:53Z "No, all goes to the agent"): in an agent's thread every line goes to that
   // agent and nothing else runs (no word checks, no GPT call, no intake). CueAgentDrafts.gs cueAgdSay_.
   if (ref && ((cueLoad_(ref) || {}).s || {}).kind === 'agentdraft') return cueAgdSay_(ref, text, has, !!reply, mid);
+  // PERSONAL-HELD-2026-12-23: a personal receipt is refused before a Reply, a waiting intake card or any other route can keep it.
+  if (has && CUE_PE_OFF_ && cuePersonalFiles_(text, mode, exactReply)) return cuePersonalOff_(String(text || ''), files, exactReply ? '' : ref, exactReply);
   if (exactReply && has) return cueExactReplyFiles_(replyTask, text, files);
   // Slash intent inside a selected reply is content for that exact target, not a new intake command.
   if (exactReply && /^\s*\//.test(String(text || ''))) {
@@ -464,9 +466,8 @@ const CUE_TALK_SYSTEM_ = 'You are Cue, the personal assistant of Kiko, who runs 
   + 'GPT searches the web only when needed, and Claude compares them in the task\'s thread. Cue also maps workflows: when Kiko asks to '
   + 'map a workflow, process or Zap as steps, or pastes a Zap, set workflow.job to "map" and reply in one short line that Claude is mapping '
   + 'it in its own thread; Claude names each step\'s block and owner and Cue checks it against Kiko\'s rules. "Register a supplier" (with their '
-  + 'documents attached) adds a new supplier to the Canvas Supplier Database with every contact person, after Kiko approves the card. Personal expenses: when Kiko says '
-  + '"personal expense" (or "record this as personal") with the receipt or GCash/bank screenshot, Cue reads it, checks for duplicates and '
-  + 'project expenses, and saves it to Kiko\'s Personal Expense 2 sheet after Kiko approves on the card.'
+  + 'documents attached) adds a new supplier to the Canvas Supplier Database with every contact person, after Kiko approves the card. Personal expenses: Cue does '
+  + 'not record them or save their receipts; Dot keeps Kiko\'s personal records. '
   + 'Cue writes emails in Kiko\'s style: when Kiko asks Cue to learn or update it, say to type "learn my style" (old style notes can be '
   + 'pasted after those words); Cue then reads Kiko\'s sent emails, Claude drafts a guide, and Kiko approves it on a card before it is saved '
   + 'to the Style tab of the Cue sheet. Cue also learns Kiko\'s memory and processes: when Kiko asks Cue to learn what ChatGPT knows, '
