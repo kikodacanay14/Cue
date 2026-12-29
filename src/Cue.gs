@@ -1267,7 +1267,8 @@ function cueView_(s) {
         priority: it.priority || 'normal', times: it.times || 0, subject: it.subject || '', body: it.body || '', task_id: it.task_id || '', no_email: !!it.no_email,
         send_ok: !!it.send_ok, selected: !!it.selected, removed: it.removed || '', group: it.group || '', action: it.action || '', acted: !!it.acted, sender: it.sender || '', summary: it.summary || '',
         skipped: (it.skipped || []).slice(0, 50).map(x => ({ key: x.key || '', who: x.who || '', sender: x.sender || '', subject: x.subject || '', why: x.why || '' })), made: !!it.draft_id, sent: !!it.sent_id, error: it.error || '', in_thread: !!it.thread_id, drafted_by: it.drafted_by || '',
-        tap: !!it.tap, short: it.short || '', canvas_url: it.canvas_url || '' })),   // AWARD-TAP-2026-10-30: Send follow-up, Open in Canvas, folded summary
+        tap: !!it.tap, short: it.short || '', canvas_url: it.canvas_url || '',
+        unsure: it.unsure || '', reused: !!it.reused, draft_msg: it.draft_msg || '', failed: !!it.failed, mailbox: (cueKinds_().filter(x => x.kind === it.kind)[0] || {}).mailbox || '' })),   // BSE-M-1385   // AWARD-TAP-2026-10-30: Send follow-up, Open in Canvas, folded summary
       stopped: (b.stopped || []).map(it => ({ key: it.key, label: it.label || it.kind, project: it.project || '', who: it.who || '', why: it.why || '', times: it.times || 0, removed: it.removed || '' })) },
     change: !(ch && s.kind === 'change') ? null : { project: (ch.match && ch.match.name) || ch.project, what_changed: ch.what_changed, note: ch.note || '', found: (ch.found || []).length,
       match: ch.match || null, others: ch.others || [], attach: (ch.attach || []).map(f => ({ id: f.id, name: f.name, size: f.size, from: f.from, selected: !!f.selected })), folder_url: ch.folder_url || '', project_files: ch.project_files || [], files_more: !!ch.files_more,

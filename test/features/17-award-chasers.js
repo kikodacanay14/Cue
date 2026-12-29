@@ -111,11 +111,12 @@ test('A7 no CE email in Sent: chase by hand (only once it is due); projects in o
   const u = awardBox({ thread: null, projects: [AW({ awaiting: { since: '2026-10-20' } })] }); u.ctx.cueSweep();
   assert.ok(u.tabs.Chat.rows.some(r => /nothing to chase today/.test(r[2])));
 });
-test('A8 Canvas without awaiting (before the next release): waiting since falls back to the CE email date; Drafts only counts as a chaser in the log', () => {
+test('A8 Canvas without awaiting (before the next release): waiting since falls back to the CE email date; Drafts only is not a chaser (BSE-M-1385)', () => {
   const t = awardBox({ projects: [AW({ awaiting: undefined })] }); t.ctx.cueSweep(); const [it] = awItems(t);
   assert.strictEqual(it.due_since, '2026-10-15'); assert.ok(/CE sent 2026-10-15, 4 business days/.test(it.why));
   t.ctx.cueApprove(batchOf(t).id, { send: false }); assert.ok(!t.log.sent);
-  t.at('2026-10-22', 7, 0); t.ctx.cueSweep(); assert.ok(t.tabs.Chat.rows.some(r => /nothing to chase today/.test(r[2])), 'the draft counts: next one in 5 business days');
+  t.at('2026-10-22', 7, 0); t.ctx.cueSweep(); const again = awItems(t); assert.strictEqual(again.length, 1, 'the draft does not count: still due');
+  assert.ok(again[0].reused && again[0].draft_id, 'the draft already in Gmail is reused, not made again');
 });
 test('A9 Gmail access missing is a note on the batch, not a crash; the kind file loads after CueSweep.gs (Apps Script file order)', () => {
   const t = awardBox({ gmailScope: true }); t.ctx.cueSweep();
