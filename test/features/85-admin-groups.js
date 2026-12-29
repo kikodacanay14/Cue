@@ -25,6 +25,18 @@ test('AG4 the For Approval frame is Canvas\'s address, escaped, with an Open in 
   assert.match(AG_PAGE, /<iframe class="apfr" title="For Approval \(Canvas\)" src="' \+ esc\(u\) \+ '"><\/iframe>/);
   assert.match(AG_PAGE, /Canvas\\'s address is not set \(CUE_CANVAS_URL\)/);
 });
+test('AG4b For Approval waits for Canvas ready, then shows a plain message with the Open link (ISS-EMBED-FRAMES-261223)', () => {
+  assert.match(AG_PAGE, /f\._wait = setTimeout\(function \(\) \{/);
+  assert.match(AG_PAGE, /if \(f\._ready \|\| !f\.isConnected\) return;/);
+  assert.match(AG_PAGE, /f\.remove\(\)[\s\S]{0,260}Canvas did not finish opening inside Cue in time[\s\S]{0,160}Open in Canvas/);
+  assert.match(AG_PAGE, /return to For Approval to try again/);
+  assert.match(AG_PAGE, /\}, 45000\);/);
+  assert.doesNotMatch(AG_PAGE, /You may be signed out, or the browser blocked the page/);
+  assert.match(AG_PAGE, /box\._h = null;\s*setHtml\(box,/);
+  assert.match(AG_PAGE, /box\.appendChild\(n\); box\._u = null; box\._h = null;/);
+  assert.match(AG_PAGE, /e\.data\.canvasWs !== 'ready' \|\| !apprFrameOwns\(f\.contentWindow, e\.source, 0\)/);
+  assert.match(AG_PAGE, /f\._ready = true; clearTimeout\(f\._wait\);/);
+});
 test('AG5 a section opened alone for Canvas hides its own title, because Canvas shows it above the frame (brand check, 5 Nov)', () => {
   const S = fs.readFileSync(path.join(__dirname, '..', 'src', 'IndexStyle.html'), 'utf8');
   assert.match(S, /body\.admin-bare #settings \.smain > section > \.label:first-child \{ display:none; \}/);

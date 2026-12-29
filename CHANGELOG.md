@@ -1,5 +1,19 @@
 # Changelog
 
+## Cue: For Approval shows Canvas's list, or a true message when it cannot (not deployed)
+
+ISS-EMBED-FRAMES-261223, P2 bug: on 23 December 2026 Cue Admin > For Approval showed Chrome's broken-page box where Canvas's
+approval list should be (seen by BSE UI UX Manager on live Cue Version 338). Routed by Service Delivery Triage on 29 December 2026.
+Fix by DSH Dev Ops - Canvas and Cue (commits 2116808, 11d22ac); packaged by BSE Dev Ops Cue.
+- For Approval waits up to 45 seconds for Canvas's approval page to say it is ready. If it never does, Cue removes the empty frame
+  and says so plainly, with the Open in Canvas link next to it. Going to another section and back tries again.
+- Only src/IndexPages.html (apprFrame) changes. Approve and Reject still happen in Canvas. Nothing is sent or saved.
+- QA: BSE QA Support, PASS on the second version, 30 December 2026 12:10 AM Manila (11d22ac merged with main 2c5e4e6), sandbox,
+  made-up data, works with today's live Canvas too (the Canvas half is I-0140 and is not needed first).
+- Tests: node test/cue.test.js, with the new For Approval checks in test/features/85-admin-groups.js.
+- Undo: Deploy Cue rollback to the Version that is live before this release (Version 339 today: Deploy Cue run 52556427550 put main 2c5e4e6 live as Version 339, rollback 338),
+  or revert this pull request on main and deploy again.
+
 ## Cue: saved text stays text in Routing examples, Schedule, and Closed (not deployed)
 
 ISS-CUE-CELL-TEXT-261223, P2 bug found in BSE Senior Developer review, filed 23 December 2026; routed by Service Delivery Triage 29 December 2026. Fix candidate by DSH Dev Ops - Canvas and Cue, 29 December 2026.
