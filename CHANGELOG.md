@@ -1,5 +1,14 @@
 # Changelog
 
+## Cue: hold supplier-search RFQs after unclear Gmail results (not deployed)
+
+29 December 2026. Supplier-search RFQ approval could report that a send had failed and invite a retry after an unclear Gmail answer, even though the first email may have been sent. This is a follow-up to the hold already used by intake RFQs, queued RFPs and Messenger papers in live Version 339 (BSE-M-1392).
+
+- Before sending, each selected supplier RFQ is marked `delivery_pending` and saved. A successful send clears the reservation.
+- A clear Gmail refusal (HTTP 4xx except 408, `refused: true`) clears the reservation and remains retryable. An unclear answer (5xx, 408, timeout, or 200 without a message id) keeps the RFQ held, skips it on retry, and reports delivery uncertain without inviting another send.
+- The card shows a `delivery uncertain` tag. A retry button appears only when at least one selected RFQ is still retryable, labelled `Retry only failed sends` when held RFQs are also present.
+- Tests: `node test/cue.test.js` 1,181 passed, including synthetic mocked-Gmail cases in `test/features/99-vendor-rfq-hold.js`: clear 403 retry sends once; 408/500/503/200-without-id each hold and retry sends nothing; one held plus one sent leaves the held RFQ untouched. No real RFQ, draft, retry or test email was sent.
+
 ## Cue: saved text stays text in Routing examples, Schedule, and Closed (not deployed)
 
 ISS-CUE-CELL-TEXT-261223, P2 bug found in BSE Senior Developer review, filed 23 December 2026; routed by Service Delivery Triage 29 December 2026. Fix candidate by DSH Dev Ops - Canvas and Cue, 29 December 2026.

@@ -274,19 +274,30 @@ function cueVendorApprove_(id, edits) {
     cueSave_(L.sh, L.row, s);
     return L;
   });
-  const s = L.s, V = s.vendor, bad = [];
+  const s = L.s, V = s.vendor, bad = [], held = [];
   V.rfqs.filter(q => q.selected).forEach(q => {
+    if (q.delivery_pending) { q.error = CUE_RFQ_HELD_; held.push(q.supplier); return; }
     try { if (!q.draft_id) q.draft_id = cueGmailDraft_(q.to, q.subject, q.body); q.error = ''; } catch (e) { q.error = cueStr_((e && e.message) || e, 200); bad.push(q.supplier); return; }
     // A supplier with no email stays a draft for Kiko to address, as with intake RFQs.
-    if (s.send && q.to && !q.sent_id) { try { q.sent_id = cueGmailSend_(q.draft_id); q.sent_at = new Date(cueNow_()).toISOString(); } catch (e) { q.error = cueStr_((e && e.message) || e, 200); bad.push(q.supplier); } }
+    if (s.send && q.to && !q.sent_id) {
+      // BSE-M-1392: reserve before Gmail is called. Only a clear refusal can be retried; an unclear result stays held.
+      q.delivery_pending = true; q.error = CUE_RFQ_HELD_;
+      cueLocked_(() => cueSave_(L.sh, L.row, s));
+      try { q.sent_id = cueGmailSend_(q.draft_id); q.sent_at = new Date(cueNow_()).toISOString(); delete q.delivery_pending; q.error = ''; }
+      catch (e) {
+        if (e && e.refused) { delete q.delivery_pending; q.error = cueStr_((e && e.message) || e, 200); bad.push(q.supplier); }
+        else { q.delivery_pending = true; q.error = CUE_RFQ_HELD_; held.push(q.supplier); }
+      }
+    }
     cueLocked_(() => cueSave_(L.sh, L.row, s));
   });
-  const sel = V.rfqs.filter(q => q.selected), sent = sel.filter(q => q.sent_id).length, made = sel.filter(q => q.draft_id && !q.sent_id).length;
-  s.status = bad.length ? 'Done, drafts incomplete' : 'Done'; s.stage = s.status; s.ready_at = cueNow_();
+  const sel = V.rfqs.filter(q => q.selected), sent = sel.filter(q => q.sent_id).length, made = sel.filter(q => q.draft_id && !q.sent_id && !q.delivery_pending).length;
+  s.status = (bad.length || held.length) ? 'Done, drafts incomplete' : 'Done'; s.stage = s.status; s.ready_at = cueNow_();
   cueMetrics_(s);
   cueLocked_(() => cueSave_(L.sh, L.row, s));
   cueChat_('Cue', (sent ? 'Sent ' + sent + ' RFQ' + (sent === 1 ? '' : 's') + ' from your Gmail. ' : '') + (made ? made + ' RFQ' + (made === 1 ? '' : 's') + ' in your Gmail Drafts, not sent. ' : '')
-    + 'Nothing changed in Canvas.' + (bad.length ? ' Not done yet: ' + bad.join(', ') + '. Tap the button again to retry those.' : ''), s.id);
+    + 'Nothing changed in Canvas.' + (bad.length ? ' Not done yet: ' + bad.join(', ') + '. Tap the button again to retry those.' : '')
+    + (held.length ? ' Delivery uncertain for ' + held.join(', ') + '. Check Gmail Sent before taking any further action.' : ''), s.id);
   cueSummary_(s);
   return s;
 }
@@ -314,12 +325,15 @@ function cueVendorTab_(name) {
 
 function cueVendorSummaryLine_(s) {
   const V = s.vendor || {}, byK = {}; (V.cands || []).forEach(c => { byK[c.k] = c; });
-  const q = (V.rfqs || []).filter(x => x.selected), sent = q.filter(x => x.sent_id).length, wait = q.filter(x => x.draft_id && !x.sent_id).length, out = [];
+  const q = (V.rfqs || []).filter(x => x.selected), sent = q.filter(x => x.sent_id).length,
+    held = q.filter(x => x.delivery_pending).length, wait = q.filter(x => x.draft_id && !x.sent_id && !x.delivery_pending).length, out = [];
   out.push((V.cands || []).length + ' supplier' + ((V.cands || []).length === 1 ? '' : 's'));
   if (V.pick && byK[V.pick.k]) out.push('Claude\'s pick ' + byK[V.pick.k].name);
   if (sent) out.push('sent ' + sent + ' RFQ' + (sent === 1 ? '' : 's'));
+  if (held) out.push(held + ' RFQ' + (held === 1 ? '' : 's') + ' delivery uncertain');
   if (wait) out.push(wait + ' RFQ' + (wait === 1 ? '' : 's') + ' in your Gmail Drafts');
-  return 'Supplier search for ' + cueVendorAsk_(V) + ': ' + out.join('; ') + '. Nothing was written to Canvas.';
+  return 'Supplier search for ' + cueVendorAsk_(V) + ': ' + out.join('; ') + '. Nothing was written to Canvas.'
+    + (held ? ' Check Gmail Sent before taking any further action.' : '');
 }
 
 function cueVendorView_(s) {
@@ -331,5 +345,5 @@ function cueVendorView_(s) {
     not_found: ((V.canvas && V.canvas.not_found) || []).filter(n => !(V.cands || []).some(c => cueName_(c.name) === cueName_(n.name))).map(n => n.name),
     summary: V.summary || '', pick: V.pick || null, research_note: (V.research && V.research.note) || '', searched_web: !!(V.research && (V.research.find || (V.research.about || []).length)),
     cands: order.map(k => byK[k]), rfqs: (V.rfqs || []).map(q => ({ k: q.k, supplier: q.supplier, to: q.to, subject: q.subject, body: q.body, selected: q.selected,
-      made: !!q.draft_id, sent: !!q.sent_id, error: q.error || '' })), rfq_done: (V.rfqs || []).some(q => q.draft_id), send: !!s.send };
+      made: !!q.draft_id, sent: !!q.sent_id, held: !!q.delivery_pending, error: q.error || '' })), rfq_done: (V.rfqs || []).some(q => q.draft_id), send: !!s.send };
 }
