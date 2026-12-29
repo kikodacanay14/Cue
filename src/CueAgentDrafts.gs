@@ -662,7 +662,11 @@ function cueAgdDecide_(id, o) {
       if (dec === 'reply' && res.draft && Array.isArray(res.draft.replies) && res.draft.replies.length) t.agd.replies = d.replies;
       else if (dec === 'reply' && !res.again) {
         const had = (prev.replies || []).length ? prev.replies : (prev.status === 'Replied' && prev.note ? [{ at: cueStr_(prev.decided, 30), text: prev.note }] : []);
-        t.agd.replies = had.concat([{ at: cueStr_((res.message && res.message.at) || t.agd.decided, 30), text: note }]).slice(-50);
+        const rmsg = res.message || {};   // EMAIL-DEST-WAITING-2026-12-03: Canvas returns the saved route on the message; keep it now, not on the next read
+        const rrep = { at: cueStr_(rmsg.at || t.agd.decided, 30), text: cueStr_(rmsg.text || note, 6000) };
+        if (rmsg.route_correction) rrep.route_correction = rmsg.route_correction;
+        if (rmsg.replacement_outcome) rrep.replacement_outcome = rmsg.replacement_outcome;
+        t.agd.replies = had.concat([rrep]).slice(-50);
       }
       t.status = t.stage = cueAgdCueStatus_(t.agd.status); t.error = '';
       if (t.status !== 'Sending') t.ready_at = cueNow_();
