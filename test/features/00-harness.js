@@ -542,6 +542,19 @@ function sandbox(o = {}) {
     if (u.indexOf('gmail.googleapis.com/gmail/v1/users/me/history?') >= 0) { (log.history = log.history || []).push(u);   // New mail: what changed since startHistoryId
       if (o.historyGone) return resp(404, { error: { code: 404, message: 'Requested entity was not found.' } });
       const h = typeof o.history === 'function' ? o.history(u) : o.history || {}; return resp(200, Object.assign({ historyId: o.historyId || '500' }, h)); }
+    // BSE-M-1385: a Cue draft's state. Drafts are there unless o.draftGone names them; { sent: true, ms } means Kiko sent it from
+    // Gmail (its message 'm-<draft id>' is then SENT unless newMsg is set, when Gmail gives it a new id and thread lookup finds it).
+    // o.draftGetFail answers 500; o.draftEdited changes the draft message id; o.threadFail answers that code for thread reads.
+    if (/gmail\/v1\/users\/me\/drafts\/[^/?]+\?format=minimal/.test(u) && (req.method || 'get') === 'get') {
+      const id = decodeURIComponent(u.split('/drafts/')[1].split('?')[0]); (log.draftGet = log.draftGet || []).push(id);
+      if (o.draftGetFail) return resp(500, {});
+      return (o.draftGone || {})[id] ? resp(404, { error: { code: 404 } })
+        : resp(200, { id, message: { id: (o.draftEdited || {})[id] || ('m-' + id), threadId: 'thr-' + id } });
+    }
+    if (/gmail\/v1\/users\/me\/messages\/m-[^/?]+\?format=minimal/.test(u)) {
+      const id = decodeURIComponent(u.split('/messages/m-')[1].split('?')[0]), g = (o.draftGone || {})[id];
+      return g && g.sent && !g.newMsg ? resp(200, { id: 'm-' + id, labelIds: ['SENT'], internalDate: String(g.ms) }) : resp(404, { error: { code: 404 } });
+    }
     if (u.indexOf('gmail.googleapis.com') >= 0 && (req.method || 'get') === 'get') { const r = inboxRoute(o.inbox || [], u, log); if (r) return r; }   // an empty inbox unless a test gives one
     if (o.award && u.indexOf('gmail.googleapis.com/gmail/v1/users/me/threads/') >= 0) {   // CE award chasers: thread headers (their own thread format)
       const id = decodeURIComponent(u.split('/threads/')[1].split('?')[0]), th = (o.threads || {})[id];
@@ -565,12 +578,23 @@ function sandbox(o = {}) {
         payload: { headers: [{ name: 'From', value: m.from || 'Kiko <kiko@example.com>' }, { name: 'To', value: m.to }, { name: 'Subject', value: m.subject }, { name: 'Message-ID', value: '<' + m.id + '@mail>' }] } });
     }
     if (u.indexOf('gmail.googleapis.com/gmail/v1/users/me/threads/') >= 0) {
-      const id = u.split('/threads/')[1].split('?')[0]; (log.threads = log.threads || []).push(id);
-      return o.threads && o.threads[id] ? resp(200, { id, messages: o.threads[id] }) : resp(404, {});
+      const id = decodeURIComponent(u.split('/threads/')[1].split('?')[0]); (log.threads = log.threads || []).push(id);
+      if (o.threadFail) return resp(o.threadFail, {});
+      if (o.threads && o.threads[id]) return resp(200, { id, messages: o.threads[id] });
+      const sent = [];
+      Object.keys(o.draftGone || {}).forEach(k => { const g = o.draftGone[k];
+        if (g && g.sent && g.newMsg && (g.threadId || ('thr-' + k)) === id) { const info = (log.draftInfo || {})[k] || {};
+          sent.push({ id: g.newId || ('m-sent-' + k), threadId: id, labelIds: ['SENT'], internalDate: String(g.ms),
+            payload: { headers: [{ name: 'To', value: g.to || info.to || '' }, { name: 'From', value: 'Kiko <kiko@example.com>' }] } }); } });
+      if (sent.length) return resp(200, { id, messages: sent });
+      if (id.indexOf('thr-') === 0) return resp(200, { id, messages: [] });
+      return resp(404, {});
     }
     if (u.indexOf('upload/gmail/v1/users/me/drafts') >= 0) {
       log.replies = log.replies || []; log.replies.push({ type: req.contentType, payload: req.payload });
-      return (o.replyFail && log.replies.length === 1) ? resp(500, {}) : resp(200, { id: 'reply-' + log.replies.length });
+      const rid = 'reply-' + log.replies.length;
+      (log.draftInfo = log.draftInfo || {})[rid] = { to: ((String(req.payload || '').match(/^To:\s*([^\r\n]+)/mi) || [])[1] || '').trim() };
+      return (o.replyFail && log.replies.length === 1) ? resp(500, {}) : resp(200, { id: rid });
     }
     if (/gmail\/v1\/users\/me\/drafts\/[^/?]+$/.test(u) && /^(put|delete)$/i.test(req.method || '')) {   // CueGmail.gs cueGmailDraftPut_ / cueGmailDraftDelete_
       const id = decodeURIComponent(u.split('/drafts/')[1]);
@@ -579,12 +603,15 @@ function sandbox(o = {}) {
     }
     if (u.indexOf('/drafts/send') >= 0) {
       log.sent = log.sent || []; log.sent.push(JSON.parse(req.payload).id);
+      if (o.sendCode && log.sent.length === 1) return resp(o.sendCode, { error: { code: o.sendCode, message: o.sendWhy || 'Bad request' } });
       return (o.sendFail && log.sent.length === 1) ? resp(o.sendFail === true ? 500 : o.sendFail, {}) : resp(200, { id: 'sent' + log.sent.length + 'abcdef', threadId: 'thr' + log.sent.length + 'abcdef' });
     }
     if (u.indexOf('gmail.googleapis.com') >= 0) {
       log.gmail.push(Buffer.from(JSON.parse(req.payload).message.raw, 'base64url').toString('utf8'));
       (log.draftThreads = log.draftThreads || []).push(JSON.parse(req.payload).message.threadId || '');
-      return (o.gmailFail && log.gmail.length === 1) ? resp(500, {}) : resp(200, { id: 'draft-' + log.gmail.length });
+      const gid = 'draft-' + log.gmail.length, raw = log.gmail[log.gmail.length - 1];
+      (log.draftInfo = log.draftInfo || {})[gid] = { to: ((raw.match(/^To:\s*([^\r\n]+)/mi) || [])[1] || '').trim() };
+      return (o.gmailFail && log.gmail.length === 1) ? resp(500, {}) : resp(200, { id: gid });
     }
     if (u.indexOf('ticktick.com') >= 0) {   // CueTickTick.gs
       (log.tt = log.tt || []).push({ url: u, method: (req.method || 'get').toLowerCase(), body: body || req.payload, auth: (req.headers || {}).Authorization });
