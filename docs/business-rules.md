@@ -28,7 +28,7 @@ All source links pin the inspected snapshot. Runtime configuration, deployed cod
 | ID | Rule, evidence and status | Acceptance example |
 |---|---|---|
 | CUE-006 | Implemented: mail approval needs Needs you plus a draft; validated edits precede draft creation. Sending needs send selection; stored draft/sent IDs support retry. [CueMail](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueMail.gs#L116-L145). | Draft-only does not send; recorded sent ID is not resent. |
-| CUE-007 | Implemented: missing reply thread can fall back to new email with a note; multiple named recipients become To recipients. Confirmation policy for ambiguous recipient/thread fallback needs decision. [CueMail](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueMail.gs#L73-L90). | Missing original thread is not represented as verified reply. |
+| CUE-007 | **Superseded 23 Dec 2026 by CUE-007.2** (approved, not yet built; this older text is kept as history). See "Kiko-approved rules, 23 December 2026" at the end of this file. Implemented: missing reply thread can fall back to new email with a note; multiple named recipients become To recipients. Confirmation policy for ambiguous recipient/thread fallback needs decision. [CueMail](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueMail.gs#L73-L90). | Missing original thread is not represented as verified reply. |
 | CUE-008 | Implemented: RFP outbox sends previously queued items as Kiko with lock/lease and batch limits. Persistent send markers allow Canvas-report retry without resend. Crash after Gmail send but before marker remains uncertain, not guaranteed exactly once. [CueRfpSend](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueRfpSend.gs). | Recorded send + Canvas outage causes report retry only. |
 | CUE-009 | Implemented: mail categories have Own chat/One line/Ignore defaults; known sender/domain rules precede AI. One line/Ignore may remove UNREAD; project-ID mail retains unread for Team Cue. This differs from dot's preserve-read-state automation and cannot override it. [CueMailTypes](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueMailTypes.gs). | Test read state per application/category, not a universal rule. |
 | CUE-010 | Implemented: separate approvals for project registration, scope lines without costs, costs/prices, and individual RFQs. Unknown date becomes TBC; missing folders are reported. [CueIntakePhases](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueIntakePhases.gs#L316-L388). | Scope approval cannot send RFQs. |
@@ -56,13 +56,13 @@ All source links pin the inspected snapshot. Runtime configuration, deployed cod
 | CUE-022 | Implemented: readiness follow-ups require waiting-on-others item and found mail; deduplicate recipient; approval replies in thread. Bounded snippets/metadata search does not verify every attachment. Configured generated reply-by dates are proposals, not commitments. [CueReady](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueReady.gs). | State unchecked attachment/deadline assumptions explicitly. |
 | CUE-023 | Implemented: Manila schedules process bounded due jobs; next/last advanced before execution; no unlimited replay backlog. This is not guaranteed successful completion of every occurrence. [CueSchedule](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueSchedule.gs). | Error is recorded; failed business work is not marked complete. |
 | CUE-024 | Documented wording conflict: scheduler “never sends” has an explicit RFP outbox exception for previously approved sends. Defaults are not proof of currently enabled schedules. [CueSchedule](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueSchedule.gs). | Ordinary review jobs cannot borrow the outbox's send authority. |
-| CUE-025 | Implemented: per-kind configurable chase timing, dedup/mute/next-date/max/cap gates. Draft-only can increment chase count and advance next chase without actual contact. Defaults differ from dot's five-business-day rule. [CueSweep](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueSweep.gs#L317-L374). | Distinguish prepared drafts from sent follow-ups; decide whether a draft consumes chase allowance. |
+| CUE-025 | **Superseded 23 Dec 2026 by CUE-025.2** (approved, not yet built; this older text is kept as history). See "Kiko-approved rules, 23 December 2026" at the end of this file. Implemented: per-kind configurable chase timing, dedup/mute/next-date/max/cap gates. Draft-only can increment chase count and advance next chase without actual contact. Defaults differ from dot's five-business-day rule. [CueSweep](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueSweep.gs#L317-L374). | Distinguish prepared drafts from sent follow-ups; decide whether a draft consumes chase allowance. |
 
 ## Contacts, CRM and Messenger
 
 | ID | Rule, evidence and status | Acceptance example |
 |---|---|---|
-| CUE-026 | Implemented: P0 then bounded Gmail contact lookup; fuzzy names/ranking are supported, not exhaustive or guaranteed identity verification. [CueContacts](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueContacts.gs). | Two plausible same-name people are not silently called verified. |
+| CUE-026 | **Superseded 23 Dec 2026 by CUE-026.2** (approved, not yet built; this older text is kept as history). See "Kiko-approved rules, 23 December 2026" at the end of this file. Implemented: P0 then bounded Gmail contact lookup; fuzzy names/ranking are supported, not exhaustive or guaranteed identity verification. [CueContacts](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueContacts.gs). | Two plausible same-name people are not silently called verified. |
 | CUE-027 | Implemented: signature scan proposes blank title/company/phone fills from bounded recent evidence. Values match cited signature; phones validated; BSE own values excluded. Approved exact fills use bridge/server results. [CueContactScan](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueContactScan.gs). | Preserve existing manually supplied contact title. |
 | CUE-028 | Implemented: HubSpot fixes selected/bounded; pipeline review read-only. Header says every open deal but implementation caps fetched/AI-reviewed evidence and reports truncation. [Hubspot](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueHubspot.gs), [Pipeline](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CuePipeline.gs). | Truncated review cannot claim complete coverage. |
 | CUE-029 | Documented scoped automatic exception + implemented: known-client email metadata log, not bodies, bounded hours/batches; thread/email/day identity and bridge requests support dedup. Current standing approval unverified. [CueCrmLog](https://github.com/kikodacanay14/Cue/blob/3080b1cb1f2dcafacf41e3b60ccd79fe8fb83b20/src/CueCrmLog.gs). | Repeat identity does not create a second log; no general automatic CRM editing. |
@@ -654,3 +654,50 @@ cards in Kiko's browser is pending, and Cue's live deploy needs the PC check and
 ### Ask Cue chat provider (3 December 2026)
 
 Ask Cue uses GPT for the main and tutor conversations, including read-only lookups and the structured reply passed to Cue�s existing approval cards. Kiko may explicitly restore the earlier chat route with the CUE_CHAT_PROVIDER script property set to Claude. Other specialist calls retain their own configuration.
+
+## Kiko-approved rules, 23 December 2026 (approved, not yet built)
+
+Written by the BSE Records Auditor on 23 December 2026 from Kiko's own approvals on the Approvals tab of "Decisions Log - Main".
+These rules are approved but not yet built: the live code still behaves as the older CUE-007, CUE-025 and CUE-026 rows above
+describe. Those older rows are kept as history and marked Superseded. The BSE Data and Record Keeper still has to check these
+entries.
+
+### CUE-025.2: Only a sent email counts as a follow-up (replaces CUE-025)
+
+- Only an email with a sent receipt adds 1 to the chase count and moves the next follow-up date.
+- Making, keeping, editing, deleting or cancelling a draft changes neither the count nor the date.
+- A draft that Kiko sends from Gmail counts once, on the day it is sent.
+- An item that was not sent stays due and reuses its existing draft.
+- An uncertain send is not counted and not sent again; the card shows "Check Gmail".
+- A clear Gmail refusal is not counted and not sent again automatically; the card shows it as failed, with the reason.
+- Payment follow-ups sent from info@ count only when Canvas confirms they were sent; the note names the info@ mailbox.
+- Each kind of follow-up keeps its own timing and limit. BSE-M-0023 (at most 2 follow-ups for proposals) is unchanged.
+- Past follow-ups that were counted from a draft are left as they are.
+
+Decision: answers CUE-D04 (sent contact only). Ticket: BSE-M-1385. Approvals (all decided by Kiko): apr-pnd-1385-261223
+(22 Dec 2026, 18:35Z, "A": count only sent emails), apr-pnd-1385-past-261223 (22 Dec 2026, 20:19Z, "B": leave past counts
+as they are) and apr-pnd-1385-scope-261223 (23 Dec 2026, 05:44Z, "Approve all, with the info@ part"). Scope:
+https://drive.google.com/file/d/1HZhafKYc7HOpG3s5ausPzRCdT7bh1gQb/view
+
+### CUE-007.2: Send stays off while the person or thread is unclear (replaces CUE-007)
+
+- When the person or the reply thread is unclear, Send stays off until Kiko picks the person or thread, types an address, or
+  taps "Send as a new email".
+- The person is unclear when more than one contact fits, the match is loose, nobody is found, or Gmail or the contacts cannot
+  be read.
+- The thread is unclear when a reply was asked for and none is found, when several threads fit and Kiko's words do not point
+  to one, or when the search failed.
+- Every clear name goes in To. If one name is unclear, Send stays off for the whole email.
+- The server checks again when Send is pressed.
+- "Save to Gmail drafts" stays on. "Send it now" follows the same rule.
+
+### CUE-026.2: A loose contact match never turns Send on (replaces CUE-026)
+
+- Contact lookup and ranking stay as they are, but a loose or fuzzy match never counts as a clear person, so it never turns
+  Send on by itself (see CUE-007.2).
+
+Decision for CUE-007.2 and CUE-026.2: answers CUE-D07. Ticket: BSE-M-1388. Approvals (all decided by Kiko):
+apr-pnd-1388-261223 (22 Dec 2026, 18:35Z, "A": Send stays off until Kiko chooses when the person or thread is unclear),
+apr-pnd-1388-threads-261223 (22 Dec 2026, 20:19Z, "A": ask only when Kiko's words do not point to one thread) and
+apr-pnd-1388-scope-261223 (23 Dec 2026, 05:46Z, "Approve all, with the rule change": one unclear person keeps Send off for
+the whole email). Scope: https://drive.google.com/file/d/1BrMxjZ-YJX1Vp4EdluYqF4zsHkqfBOdE/view
