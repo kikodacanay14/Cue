@@ -1,0 +1,10 @@
+{
+  "name": "cue-ci-tools",
+  "private": true,
+  "description": "Exact versions of the tools the Cue workflows install. Install with npm ci so every nested package matches package-lock.json.",
+  "dependencies": {
+    "@google/clasp": "3.4.1",
+    "playwright": "1.48.2",
+    "wrangler": "4.168.0"
+  }
+}

@@ -43,9 +43,11 @@ jobs:
       - name: Skip if main has moved on
         if: github.event_name == 'workflow_run'
         id: fresh
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           tip=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$tip" != "${{ github.event.workflow_run.head_sha }}" ]; then
+          if [ "$tip" != "$TESTED_SHA" ]; then
             echo "main is now at $tip; its own test run will preview it. Skipping this older commit."
             echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
@@ -57,7 +59,7 @@ jobs:
         if: steps.fresh.outputs.skip != '1'
         run: node test/cue.test.js
       - if: steps.fresh.outputs.skip != '1'
-        run: npm install -g @google/clasp@3.4.1
+        run: npm ci --prefix tools/ci --ignore-scripts && echo "$GITHUB_WORKSPACE/tools/ci/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Load the saved Google sign-in
         if: steps.fresh.outputs.skip != '1'
         env:
